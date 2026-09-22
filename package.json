@@ -1,0 +1,33 @@
+{
+  "name": "ssp-motor-trading",
+  "version": "1.0.0",
+  "description": "Internal vehicle trading management system and public vehicle catalogue for SSP Motor Trading (Pvt) Ltd, Sri Lanka.",
+  "main": "index.js",
+  "directories": {
+    "doc": "docs"
+  },
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "dev": "nuxt dev",
+    "build": "nuxt build"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/forvanta-solutions/SSP-Motor-Trading.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/forvanta-solutions/SSP-Motor-Trading/issues"
+  },
+  "homepage": "https://github.com/forvanta-solutions/SSP-Motor-Trading#readme",
+  "private": true,
+  "dependencies": {
+    "nuxt": "4.7.1"
+  },
+  "devDependencies": {
+    "wrangler": "4.171.1"
+  }
+}

@@ -2,8 +2,8 @@
   "folders": [
     {
       "name": "SSP Motor Trading",
-      "path": "."
-    }
+      "path": ".",
+    },
   ],
   "settings": {
     "editor.tabSize": 2,
@@ -16,10 +16,10 @@
     "editor.defaultFormatter": "esbenp.prettier-vscode",
 
     "editor.codeActionsOnSave": {
-      "source.fixAll.eslint": "explicit"
+      "source.fixAll.eslint": "explicit",
     },
 
-    "files.autoSave": "off",
+    "files.autoSave": "afterDelay",
     "files.eol": "\n",
     "files.insertFinalNewline": true,
     "files.trimTrailingWhitespace": true,
@@ -29,7 +29,7 @@
       "**/.nuxt": true,
       "**/.output": true,
       "**/.wrangler": true,
-      "**/node_modules": true
+      "**/node_modules": true,
     },
 
     "search.exclude": {
@@ -39,7 +39,7 @@
       "**/.wrangler": true,
       "**/coverage": true,
       "**/dist": true,
-      "**/package-lock.json": true
+      "**/package-lock.json": true,
     },
 
     "typescript.tsdk": "node_modules/typescript/lib",
@@ -53,17 +53,17 @@
     "explorer.confirmDelete": true,
 
     "[vue]": {
-      "editor.defaultFormatter": "Vue.volar"
+      "editor.defaultFormatter": "Vue.volar",
     },
 
     "[markdown]": {
       "editor.wordWrap": "on",
       "editor.formatOnSave": false,
-      "files.trimTrailingWhitespace": false
+      "files.trimTrailingWhitespace": false,
     },
 
     "markdown.preview.scrollPreviewWithEditor": true,
-    "markdown.preview.scrollEditorWithPreview": true
+    "markdown.preview.scrollEditorWithPreview": true,
   },
 
   "extensions": {
@@ -79,7 +79,7 @@
       "eamodio.gitlens",
       "usernamehw.errorlens",
       "EditorConfig.EditorConfig",
-      "mikestead.dotenv"
-    ]
-  }
+      "mikestead.dotenv",
+    ],
+  },
 }
