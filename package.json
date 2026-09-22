@@ -25,7 +25,9 @@
   "homepage": "https://github.com/forvanta-solutions/SSP-Motor-Trading#readme",
   "private": true,
   "dependencies": {
-    "nuxt": "4.7.1"
+    "@nuxt/ui": "4.13.1",
+    "nuxt": "4.7.1",
+    "tailwindcss": "4.3.5"
   },
   "devDependencies": {
     "wrangler": "4.171.1"

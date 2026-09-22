@@ -1,5 +1,12 @@
 export default defineNuxtConfig({
   compatibilityDate: '2026-12-08',
+  modules: ['@nuxt/ui'],
+  css: ['~/assets/css/main.css'],
+
+  ui: {
+    colorMode: false,
+  },
+
   nitro: {
     preset: 'cloudflare_module',
     cloudflare: {
