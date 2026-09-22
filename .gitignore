@@ -1,0 +1,31 @@
+# npm dependencies and logs
+node_modules/
+npm-debug.log*
+
+# Nuxt and Vite build output
+.nuxt/
+.output/
+.vite/
+dist/
+*.tsbuildinfo
+
+# Wrangler local state and secrets
+.wrangler/
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Test output
+coverage/
+playwright-report/
+test-results/
+
+# OS files
+.DS_Store
+Thumbs.db
+AGENTS.md
