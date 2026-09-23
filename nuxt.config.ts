@@ -1,6 +1,6 @@
 export default defineNuxtConfig({
   compatibilityDate: '2026-12-08',
-  modules: ['@nuxt/ui'],
+  modules: ['@nuxt/ui', '@nuxt/eslint'],
   css: ['~/assets/css/main.css'],
 
   ui: {

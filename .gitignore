@@ -1,6 +1,7 @@
 # npm dependencies and logs
 node_modules/
 npm-debug.log*
+node_modules*
 
 # Nuxt and Vite build output
 .nuxt/
