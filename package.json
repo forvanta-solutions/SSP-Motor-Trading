@@ -10,7 +10,8 @@
     "test": "echo \"Error: no test specified\" && exit 1",
     "dev": "nuxt dev",
     "build": "nuxt build",
-    "lint": "nuxt prepare && eslint ."
+    "lint": "nuxt prepare && eslint .",
+    "typecheck": "nuxt typecheck"
   },
   "repository": {
     "type": "git",
@@ -33,6 +34,8 @@
   "devDependencies": {
     "@nuxt/eslint": "1.17.0",
     "eslint": "10.16.0",
+    "typescript": "6.0.3",
+    "vue-tsc": "3.3.10",
     "wrangler": "4.171.1"
   }
 }
