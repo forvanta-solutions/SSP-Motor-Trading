@@ -2,6 +2,19 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "ssp-motor-trading-local",
   "compatibility_date": "2026-12-08",
+
+  "main": ".output/server/index.mjs",
+  "assets": {
+    "binding": "ASSETS",
+    "directory": ".output/public"
+  },
+
+  "compatibility_flags": ["no_nodejs_compat_v2"],
+
+  "vars": {
+    "ENABLE_D1_SMOKE_CHECK": "true"
+  },
+  
   "d1_databases": [
     {
       "binding": "DB",
