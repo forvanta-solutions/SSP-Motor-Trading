@@ -12,7 +12,8 @@
   "compatibility_flags": ["no_nodejs_compat_v2"],
 
   "vars": {
-    "ENABLE_D1_SMOKE_CHECK": "true"
+    "ENABLE_D1_SMOKE_CHECK": "true",
+    "ENABLE_R2_SMOKE_CHECK": "true"
   },
 
   "r2_buckets": [
