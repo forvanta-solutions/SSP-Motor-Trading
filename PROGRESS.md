@@ -14,15 +14,15 @@ Status: repository audit and targeted documentation reconciliation verified. Nux
 
 ### Foundation
 
-- [ ] Phase 1: Preserve old project and initialize fresh Nuxt
-  - [ ] Acceptance: preserve legacy references, pin versions and commit the lockfile, verify clean install, dev startup, and local Workers output
-  - [ ] Relevant checks pass; commit and record evidence.
-- [ ] Phase 2: UI and shared tooling
-  - [ ] Acceptance: Nuxt UI/Tailwind/Geist, responsive layouts, lint/typecheck/test scripts
-  - [ ] Relevant checks pass; commit and record evidence.
-- [ ] Phase 3: D1/R2 foundations
-  - [ ] Acceptance: isolated bindings, Drizzle migrations, private/public file access, guarded write proof
-  - [ ] Relevant checks pass; commit and record evidence.
+- [x] Phase 1: Preserve old project and initialize fresh Nuxt
+  - [x] Acceptance: preserve legacy references, pin versions and commit the lockfile, verify clean install, dev startup, and local Workers output
+  - [x] Relevant checks pass; commit and record evidence.
+- [x] Phase 2: UI and shared tooling
+  - [x] Acceptance: Nuxt UI/Tailwind/Geist, responsive layouts, lint/typecheck/test scripts
+  - [x] Relevant checks pass; commit and record evidence.
+- [x] Phase 3: D1/R2 foundations
+  - [x] Acceptance: isolated bindings, Drizzle migrations, private/public file access, guarded write proof
+  - [x] Relevant checks pass; commit and record evidence.
 - [ ] Phase 4: Authentication and accounts
   - [ ] Acceptance: invitations, reset, TOTP, fixed sessions, unique users/CEO constraint
   - [ ] Relevant checks pass; commit and record evidence.
