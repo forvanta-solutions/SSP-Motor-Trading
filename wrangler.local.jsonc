@@ -15,6 +15,19 @@
     "ENABLE_D1_SMOKE_CHECK": "true"
   },
 
+  "r2_buckets": [
+    {
+      "binding": "PUBLIC_FILES",
+      "bucket_name": "ssp-public-files-local",
+      "remote": false
+    },
+    {
+      "binding": "PRIVATE_FILES",
+      "bucket_name": "ssp-private-files-local",
+      "remote": false
+    }
+  ],
+
   "d1_databases": [
     {
       "binding": "DB",
