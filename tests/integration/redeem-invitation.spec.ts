@@ -8,6 +8,7 @@ import { users } from '../../database/schema/users'
 import { createInvitationToken } from '../../server/services/auth/invitation-token'
 import { verifyPassword } from '../../server/services/auth/password'
 import { redeemInvitation } from '../../server/services/auth/redeem-invitation'
+import { bootstrapAdmin } from '../../server/services/auth/bootstrap-admin'
 
 let emulator: Miniflare | undefined
 let db: ReturnType<typeof drizzle>
@@ -114,4 +115,33 @@ describe('invitation redemption in D1', () => {
     expect(invitation?.consumedAt).toBeNull()
     expect(invitation?.redemptionId).toBeNull()
   })
+
+  it('creates one pending Admin and one invitation under concurrent setup', async () => {
+  const attempts = ['first', 'second'].map(label => bootstrapAdmin(db.$client, {
+    name: 'Synthetic Admin',
+    username: `bootstrap-${label}`,
+    email: `bootstrap-${label}@example.test`,
+    phone: '0000000000',
+  }))
+
+  const results = await Promise.all(attempts)
+  const created = results.find(result => result !== null)
+
+  expect(results.filter(result => result !== null)).toHaveLength(1)
+
+  if (!created) {
+    throw new Error('Expected one successful Admin bootstrap')
+  }
+
+  const admins = await db.select().from(users).where(eq(users.role, 'admin'))
+  const invitations = await db.select().from(userInvitations)
+    .where(eq(userInvitations.userId, created.userId))
+
+  expect(admins).toHaveLength(1)
+  expect(admins[0]?.id).toBe(created.userId)
+  expect(admins[0]?.activatedAt).toBeNull()
+  expect(admins[0]?.passwordHash).toBeNull()
+  expect(invitations).toHaveLength(1)
+  expect(invitations[0]?.tokenDigest).not.toBe(created.token)
+})
 })
