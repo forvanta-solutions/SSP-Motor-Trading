@@ -4,12 +4,15 @@ import { drizzle } from 'drizzle-orm/d1'
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { userInvitations } from '../../database/schema/user-invitations'
+import { userTotp } from '../../database/schema/user-totp'
 import { users } from '../../database/schema/users'
 import { createInvitationToken } from '../../server/services/auth/invitation-token'
 import { verifyPassword } from '../../server/services/auth/password'
 import { redeemInvitation } from '../../server/services/auth/redeem-invitation'
 import { bootstrapAdmin } from '../../server/services/auth/bootstrap-admin'
 import { verifyLogin } from '../../server/services/auth/verify-login'
+import { confirmTotpEnrollment } from '../../server/services/auth/confirm-totp-enrollment'
+import { encryptTotpSecret, importTotpEncryptionKey } from '../../server/services/auth/totp-secret'
 
 let emulator: Miniflare | undefined
 let db: ReturnType<typeof drizzle>
@@ -70,6 +73,40 @@ async function createFixture(state: 'valid' | 'expired' | 'revoked') {
 
   return { userId, invitationId, token: invitation.token }
 }
+
+it('confirms an eligible TOTP enrollment once and records the accepted step', async () => {
+  const { userId } = await createFixture('valid')
+  const now = 59_000
+  const key = await importTotpEncryptionKey('ab'.repeat(32))
+  const secret = new TextEncoder().encode('12345678901234567890')
+
+  await db.insert(userTotp).values({
+    userId,
+    encryptedSecret: await encryptTotpSecret(key, userId, secret),
+  })
+
+  expect(await confirmTotpEnrollment(db, key, userId, '287082', now)).toBe(false)
+
+  await db.update(users).set({
+    role: 'ceo',
+    activatedAt: now,
+    passwordHash: 'synthetic activation fixture',
+  }).where(eq(users.id, userId))
+
+  expect(await confirmTotpEnrollment(db, key, userId, '287083', now)).toBe(false)
+  expect(await db.select().from(userTotp).where(eq(userTotp.userId, userId)).get())
+    .toMatchObject({ confirmedAt: null, lastAcceptedStep: null })
+
+  const results = await Promise.all([
+    confirmTotpEnrollment(db, key, userId, '287082', now),
+    confirmTotpEnrollment(db, key, userId, '287082', now),
+  ])
+
+  expect(results.filter(Boolean)).toHaveLength(1)
+  expect(await db.select().from(userTotp).where(eq(userTotp.userId, userId)).get())
+    .toMatchObject({ confirmedAt: now, lastAcceptedStep: 1 })
+  expect(await confirmTotpEnrollment(db, key, userId, '287082', now)).toBe(false)
+})
 
 describe('invitation redemption in D1', () => {
   it('accepts exactly one concurrent attempt and preserves the winning password', async () => {
