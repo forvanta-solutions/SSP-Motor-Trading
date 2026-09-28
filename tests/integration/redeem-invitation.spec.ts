@@ -3,15 +3,18 @@ import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { totpEnrollmentChallenges } from '../../database/schema/totp-enrollment-challenges'
 import { userInvitations } from '../../database/schema/user-invitations'
 import { userTotp } from '../../database/schema/user-totp'
 import { users } from '../../database/schema/users'
 import { createInvitationToken } from '../../server/services/auth/invitation-token'
-import { verifyPassword } from '../../server/services/auth/password'
+import { hashPassword, verifyPassword } from '../../server/services/auth/password'
 import { redeemInvitation } from '../../server/services/auth/redeem-invitation'
 import { bootstrapAdmin } from '../../server/services/auth/bootstrap-admin'
 import { verifyLogin } from '../../server/services/auth/verify-login'
 import { confirmTotpEnrollment } from '../../server/services/auth/confirm-totp-enrollment'
+import { issueTotpEnrollmentChallenge } from '../../server/services/auth/issue-totp-enrollment-challenge'
+import { digestOpaqueToken } from '../../server/services/auth/opaque-token'
 import { encryptTotpSecret, importTotpEncryptionKey } from '../../server/services/auth/totp-secret'
 
 let emulator: Miniflare | undefined
@@ -79,6 +82,8 @@ it('confirms an eligible TOTP enrollment once and records the accepted step', as
   const now = 59_000
   const key = await importTotpEncryptionKey('ab'.repeat(32))
   const secret = new TextEncoder().encode('12345678901234567890')
+  const username = `test-${userId}`
+  const password = 'synthetic enrollment password'
 
   await db.insert(userTotp).values({
     userId,
@@ -90,8 +95,25 @@ it('confirms an eligible TOTP enrollment once and records the accepted step', as
   await db.update(users).set({
     role: 'ceo',
     activatedAt: now,
-    passwordHash: 'synthetic activation fixture',
+    passwordHash: await hashPassword(password),
   }).where(eq(users.id, userId))
+
+  expect(await issueTotpEnrollmentChallenge(db, username, 'incorrect password')).toBeNull()
+  const first = await issueTotpEnrollmentChallenge(db, username, password)
+  const replacement = await issueTotpEnrollmentChallenge(db, username, password)
+
+  if (!first || !replacement) {
+    throw new Error('Expected the active CEO to receive enrollment challenges')
+  }
+
+  const stored = await db.select().from(totpEnrollmentChallenges)
+    .where(eq(totpEnrollmentChallenges.userId, userId)).get()
+
+  expect(replacement.token).not.toBe(first.token)
+  expect(stored?.tokenDigest).toBe(await digestOpaqueToken(replacement.token))
+  expect(stored?.tokenDigest).not.toBe(replacement.token)
+  expect(stored?.expiresAt).toBe(replacement.expiresAt)
+  expect(replacement.expiresAt - (stored?.createdAt ?? 0)).toBe(300_000)
 
   expect(await confirmTotpEnrollment(db, key, userId, '287083', now)).toBe(false)
   expect(await db.select().from(userTotp).where(eq(userTotp.userId, userId)).get())
@@ -106,6 +128,7 @@ it('confirms an eligible TOTP enrollment once and records the accepted step', as
   expect(await db.select().from(userTotp).where(eq(userTotp.userId, userId)).get())
     .toMatchObject({ confirmedAt: now, lastAcceptedStep: 1 })
   expect(await confirmTotpEnrollment(db, key, userId, '287082', now)).toBe(false)
+  expect(await issueTotpEnrollmentChallenge(db, username, password)).toBeNull()
 })
 
 describe('invitation redemption in D1', () => {
