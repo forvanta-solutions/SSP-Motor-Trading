@@ -12,7 +12,8 @@
     "build": "nuxt build",
     "lint": "nuxt prepare && eslint .",
     "typecheck": "nuxt typecheck",
-    "db:generate": "drizzle-kit generate"
+    "db:generate": "drizzle-kit generate",
+    "auth:bootstrap-local": "tsx scripts/bootstrap-admin-local.ts"
   },
   "repository": {
     "type": "git",
@@ -40,6 +41,7 @@
     "drizzle-kit": "0.31.11",
     "eslint": "10.16.0",
     "miniflare": "5.20261203.0-beta",
+    "tsx": "4.23.15",
     "typescript": "6.0.3",
     "vitest": "5.1.2",
     "vue-tsc": "3.3.10",
