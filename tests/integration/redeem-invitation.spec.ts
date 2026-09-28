@@ -9,6 +9,7 @@ import { createInvitationToken } from '../../server/services/auth/invitation-tok
 import { verifyPassword } from '../../server/services/auth/password'
 import { redeemInvitation } from '../../server/services/auth/redeem-invitation'
 import { bootstrapAdmin } from '../../server/services/auth/bootstrap-admin'
+import { verifyLogin } from '../../server/services/auth/verify-login'
 
 let emulator: Miniflare | undefined
 let db: ReturnType<typeof drizzle>
@@ -143,5 +144,26 @@ describe('invitation redemption in D1', () => {
   expect(admins[0]?.passwordHash).toBeNull()
   expect(invitations).toHaveLength(1)
   expect(invitations[0]?.tokenDigest).not.toBe(created.token)
-})
+  })
+
+  it('verifies an active account and rejects pending, unknown, or disabled accounts', async () => {
+  const { userId, token } = await createFixture('valid')
+  const username = `test-${userId}`
+  const password = 'synthetic login password'
+
+  expect(await verifyLogin(db, username, password)).toBeNull()
+  expect(await verifyLogin(db, 'unknown-user', password)).toBeNull()
+
+  expect(await redeemInvitation(db, token, password)).toBe(true)
+
+  expect(await verifyLogin(db, username.toUpperCase(), password)).toEqual({
+    userId,
+    requiresTotp: false,
+  })
+  expect(await verifyLogin(db, username, 'incorrect password')).toBeNull()
+
+  await db.update(users).set({ disabledAt: Date.now() }).where(eq(users.id, userId))
+
+  expect(await verifyLogin(db, username, password)).toBeNull()
+  })
 })

@@ -10,6 +10,7 @@ export const users = sqliteTable('users', {
   role: text('role').notNull(),
   passwordHash: text('password_hash'),
   activatedAt: integer('activated_at'),
+  disabledAt: integer('disabled_at'),
 }, table => [
   check(
     'users_valid_role',
