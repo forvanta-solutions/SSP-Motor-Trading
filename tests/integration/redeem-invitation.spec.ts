@@ -1,0 +1,117 @@
+import { readdir, readFile } from 'node:fs/promises'
+import { eq } from 'drizzle-orm'
+import { drizzle } from 'drizzle-orm/d1'
+import { convertV4MiniflareOptions, Miniflare } from 'miniflare'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { userInvitations } from '../../database/schema/user-invitations'
+import { users } from '../../database/schema/users'
+import { createInvitationToken } from '../../server/services/auth/invitation-token'
+import { verifyPassword } from '../../server/services/auth/password'
+import { redeemInvitation } from '../../server/services/auth/redeem-invitation'
+
+let emulator: Miniflare | undefined
+let db: ReturnType<typeof drizzle>
+
+beforeAll(async () => {
+  emulator = new Miniflare(convertV4MiniflareOptions({
+    modules: true,
+    script: 'export default { fetch() { return new Response("test") } }',
+    d1Databases: ['DB'],
+  }))
+
+  const binding = await emulator.getD1Database('DB')
+  db = drizzle(binding)
+
+  const directory = new URL('../../database/migrations/', import.meta.url)
+  const files = (await readdir(directory)).filter(file => file.endsWith('.sql')).sort()
+
+  for (const file of files) {
+    const migration = await readFile(new URL(file, directory), 'utf8')
+    const statements = migration
+      .split('--> statement-breakpoint')
+      .map(statement => statement.trim())
+      .filter(Boolean)
+
+    await binding.batch(statements.map(statement => binding.prepare(statement)))
+  }
+}, 30_000)
+
+afterAll(async () => {
+  await emulator?.dispose()
+})
+
+async function createFixture(state: 'valid' | 'expired' | 'revoked') {
+  const userId = crypto.randomUUID()
+  const invitationId = crypto.randomUUID()
+  const now = Date.now()
+  const invitation = await createInvitationToken(
+    state === 'expired' ? now - 25 * 60 * 60 * 1000 : now,
+  )
+
+  await db.insert(users).values({
+    id: userId,
+    name: 'Synthetic user',
+    username: `test-${userId}`,
+    email: `${userId}@example.test`,
+    phone: '0000000000',
+    role: 'staff',
+  })
+
+  await db.insert(userInvitations).values({
+    id: invitationId,
+    userId,
+    tokenDigest: invitation.tokenDigest,
+    createdAt: invitation.createdAt,
+    expiresAt: invitation.expiresAt,
+    revokedAt: state === 'revoked' ? now : null,
+  })
+
+  return { userId, invitationId, token: invitation.token }
+}
+
+describe('invitation redemption in D1', () => {
+  it('accepts exactly one concurrent attempt and preserves the winning password', async () => {
+    const { userId, invitationId, token } = await createFixture('valid')
+    const passwords = ['synthetic first password', 'synthetic second password']
+    const results = await Promise.all(
+      passwords.map(password => redeemInvitation(db, token, password)),
+    )
+
+    expect(results.filter(Boolean)).toHaveLength(1)
+
+    const account = await db.select().from(users).where(eq(users.id, userId)).get()
+    const invitation = await db.select().from(userInvitations)
+      .where(eq(userInvitations.id, invitationId)).get()
+
+    const winningPassword = passwords[results.indexOf(true)]
+
+    if (!account?.passwordHash || !winningPassword) {
+      throw new Error('Expected the winning attempt to store a password hash')
+    }
+
+    expect(await verifyPassword(winningPassword, account.passwordHash)).toBe(true)
+    expect(account.activatedAt).toEqual(expect.any(Number))
+    expect(invitation?.consumedAt).toBe(account.activatedAt)
+    expect(invitation?.redemptionId).toEqual(expect.any(String))
+
+    expect(await redeemInvitation(db, token, 'synthetic replay password')).toBe(false)
+
+    const afterReplay = await db.select().from(users).where(eq(users.id, userId)).get()
+    expect(afterReplay?.passwordHash).toBe(account.passwordHash)
+  })
+
+  it.each(['expired', 'revoked'] as const)('rejects a %s invitation without changing either row', async (state) => {
+    const { userId, invitationId, token } = await createFixture(state)
+
+    expect(await redeemInvitation(db, token, 'synthetic test password')).toBe(false)
+
+    const account = await db.select().from(users).where(eq(users.id, userId)).get()
+    const invitation = await db.select().from(userInvitations)
+      .where(eq(userInvitations.id, invitationId)).get()
+
+    expect(account?.activatedAt).toBeNull()
+    expect(account?.passwordHash).toBeNull()
+    expect(invitation?.consumedAt).toBeNull()
+    expect(invitation?.redemptionId).toBeNull()
+  })
+})

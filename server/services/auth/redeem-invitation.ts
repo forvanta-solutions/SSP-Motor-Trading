@@ -1,5 +1,7 @@
-import { sql } from 'drizzle-orm'
+import { and, eq, gt, inArray, isNull } from 'drizzle-orm'
 import type { drizzle } from 'drizzle-orm/d1'
+import { userInvitations } from '../../../database/schema/user-invitations'
+import { users } from '../../../database/schema/users'
 import { digestInvitationToken } from './invitation-token'
 import { hashPassword } from './password'
 
@@ -19,30 +21,33 @@ export async function redeemInvitation(
   const redemptionId = crypto.randomUUID()
   const now = Date.now()
 
-  const [, activated] = await db.batch([
-    db.run(sql`
-      UPDATE user_invitations
-      SET consumed_at = ${now}, redemption_id = ${redemptionId}
-      WHERE token_digest = ${tokenDigest}
-        AND consumed_at IS NULL
-        AND revoked_at IS NULL
-        AND expires_at > ${now}
-        AND EXISTS (
-          SELECT 1 FROM users
-          WHERE users.id = user_invitations.user_id
-            AND users.activated_at IS NULL
-        )
-    `),
-    db.run(sql`
-      UPDATE users
-      SET password_hash = ${passwordHash}, activated_at = ${now}
-      WHERE id = (
-        SELECT user_id FROM user_invitations
-        WHERE redemption_id = ${redemptionId}
-      )
-      AND activated_at IS NULL
-    `),
-  ])
+  const pendingAccounts = db.select({ id: users.id })
+    .from(users)
+    .where(isNull(users.activatedAt))
 
-  return activated.meta.changes === 1
+  const claimInvitation = db.update(userInvitations)
+    .set({ consumedAt: now, redemptionId })
+    .where(and(
+      eq(userInvitations.tokenDigest, tokenDigest),
+      isNull(userInvitations.consumedAt),
+      isNull(userInvitations.revokedAt),
+      gt(userInvitations.expiresAt, now),
+      inArray(userInvitations.userId, pendingAccounts),
+    ))
+
+  const claimedAccount = db.select({ id: userInvitations.userId })
+    .from(userInvitations)
+    .where(eq(userInvitations.redemptionId, redemptionId))
+
+  const activateAccount = db.update(users)
+    .set({ passwordHash, activatedAt: now })
+    .where(and(
+      inArray(users.id, claimedAccount),
+      isNull(users.activatedAt),
+    ))
+    .returning({ id: users.id })
+
+  const [, activated] = await db.batch([claimInvitation, activateAccount])
+
+  return activated.length === 1
 }
