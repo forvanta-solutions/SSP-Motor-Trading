@@ -7,6 +7,7 @@ import { convertV4MiniflareOptions, Miniflare } from 'miniflare'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { totpEnrollmentChallenges } from '../../database/schema/totp-enrollment-challenges'
 import { userInvitations } from '../../database/schema/user-invitations'
+import { sessionLifetimeMs, userSessions } from '../../database/schema/user-sessions'
 import { userTotp } from '../../database/schema/user-totp'
 import { users } from '../../database/schema/users'
 import { createInvitationToken } from '../../server/services/auth/invitation-token'
@@ -16,7 +17,8 @@ import { bootstrapAdmin } from '../../server/services/auth/bootstrap-admin'
 import { verifyLogin } from '../../server/services/auth/verify-login'
 import { confirmTotpEnrollment } from '../../server/services/auth/confirm-totp-enrollment'
 import { issueTotpEnrollmentChallenge } from '../../server/services/auth/issue-totp-enrollment-challenge'
-import { digestOpaqueToken } from '../../server/services/auth/opaque-token'
+import { digestOpaqueToken, generateOpaqueToken } from '../../server/services/auth/opaque-token'
+import { resolveSession, revokeSession } from '../../server/services/auth/session'
 import { startTotpEnrollment } from '../../server/services/auth/start-totp-enrollment'
 import { decryptTotpSecret, importTotpEncryptionKey } from '../../server/services/auth/totp-secret'
 import { verifyLoginTotp } from '../../server/services/auth/verify-login-totp'
@@ -197,6 +199,49 @@ it('confirms TOTP with a current challenge and accepts each later login step onc
   await db.update(users).set({ disabledAt: loginTime }).where(eq(users.id, userId))
   expect(await verifyLoginTotp(db, key, userId, codeForStep(loginStep + 1), loginTime + 30_000))
     .toBe(false)
+})
+
+it('enforces fixed session expiry, current account eligibility, and one-time revocation', async () => {
+  const { userId } = await createFixture('valid')
+  const createdAt = Date.now()
+  const expiresAt = createdAt + sessionLifetimeMs
+  const token = generateOpaqueToken()
+  const id = crypto.randomUUID()
+  const fixture = { id, userId, tokenDigest: await digestOpaqueToken(token), createdAt, expiresAt }
+
+  await expect(db.insert(userSessions).values({ ...fixture, expiresAt: expiresAt + 1 }))
+    .rejects.toThrow()
+  await db.insert(userSessions).values(fixture)
+
+  expect(await resolveSession(db, token, createdAt)).toBeNull()
+
+  await db.update(users).set({
+    activatedAt: createdAt,
+    passwordHash: 'synthetic session fixture',
+  }).where(eq(users.id, userId))
+
+  expect(await resolveSession(db, token, createdAt - 1)).toBeNull()
+  expect(await resolveSession(db, token, expiresAt - 1)).toEqual({
+    id, userId, role: 'staff', expiresAt,
+  })
+  expect(await resolveSession(db, token, expiresAt)).toBeNull()
+
+  await db.update(users).set({ role: 'admin' }).where(eq(users.id, userId))
+
+  expect(await resolveSession(db, token, createdAt)).toBeNull()
+
+  await db.update(userSessions).set({ mfaVerifiedAt: createdAt }).where(eq(userSessions.id, id))
+  expect(await resolveSession(db, token, createdAt)).toMatchObject({ role: 'admin' })
+  await db.update(users).set({ role: 'staff', disabledAt: createdAt + 1 }).where(eq(users.id, userId))
+
+  expect(await resolveSession(db, token, createdAt + 1)).toBeNull()
+  await db.update(users).set({ disabledAt: null }).where(eq(users.id, userId))
+
+  expect(await revokeSession(db, token, createdAt + 1)).toBe(true)
+  expect(await resolveSession(db, token, createdAt + 1)).toBeNull()
+  expect(await revokeSession(db, token, createdAt + 2)).toBe(false)
+  expect(await db.select().from(userSessions).where(eq(userSessions.id, id)).get())
+    .toMatchObject({ revokedAt: createdAt + 1, expiresAt })
 })
 
 describe('invitation redemption in D1', () => {
