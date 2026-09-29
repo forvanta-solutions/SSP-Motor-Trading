@@ -19,6 +19,7 @@ import { confirmTotpEnrollment } from '../../server/services/auth/confirm-totp-e
 import { issueTotpEnrollmentChallenge } from '../../server/services/auth/issue-totp-enrollment-challenge'
 import { digestOpaqueToken, generateOpaqueToken } from '../../server/services/auth/opaque-token'
 import { resolveSession, revokeSession } from '../../server/services/auth/session'
+import { signIn } from '../../server/services/auth/sign-in'
 import { startTotpEnrollment } from '../../server/services/auth/start-totp-enrollment'
 import { decryptTotpSecret, importTotpEncryptionKey } from '../../server/services/auth/totp-secret'
 import { verifyLoginTotp } from '../../server/services/auth/verify-login-totp'
@@ -196,9 +197,31 @@ it('confirms TOTP with a current challenge and accepts each later login step onc
   expect(await db.select().from(userTotp).where(eq(userTotp.userId, userId)).get())
     .toMatchObject({ confirmedAt: now, lastAcceptedStep: loginStep })
 
+  expect(await signIn(db, { username, password })).toBeNull()
+
+  const signInStep = loginStep + 3
+  const signInTime = signInStep * 30_000
+  const totpCode = codeForStep(signInStep)
+  const credentials = { username, password, totpCode }
+  const signInClock = () => signInTime
+
+  expect(await signIn(db, { ...credentials, password: 'incorrect password' }, key, signInClock))
+    .toBeNull()
+  const session = await signIn(db, credentials, key, signInClock)
+
+  if (!session) {
+    throw new Error('Expected a session after password and TOTP verification')
+  }
+
+  expect(session.expiresAt).toBe(signInTime + sessionLifetimeMs)
+  expect(await resolveSession(db, session.token, signInTime))
+    .toMatchObject({ userId, role: 'ceo', expiresAt: session.expiresAt })
+  expect(await signIn(db, credentials, key, signInClock)).toBeNull()
+
   await db.update(users).set({ disabledAt: loginTime }).where(eq(users.id, userId))
   expect(await verifyLoginTotp(db, key, userId, codeForStep(loginStep + 1), loginTime + 30_000))
     .toBe(false)
+  expect(await resolveSession(db, session.token, signInTime)).toBeNull()
 })
 
 it('enforces fixed session expiry, current account eligibility, and one-time revocation', async () => {
@@ -335,8 +358,27 @@ describe('invitation redemption in D1', () => {
   })
   expect(await verifyLogin(db, username, 'incorrect password')).toBeNull()
 
+  const now = Date.now()
+  const session = await signIn(db, { username, password }, undefined, () => now)
+
+  if (!session) {
+    throw new Error('Expected a session for the active Staff account')
+  }
+
+  const storedSession = await db.select().from(userSessions)
+    .where(eq(userSessions.userId, userId)).get()
+
+  expect(storedSession).toMatchObject({
+    tokenDigest: await digestOpaqueToken(session.token),
+    mfaVerifiedAt: null,
+    expiresAt: now + sessionLifetimeMs,
+  })
+  expect(await resolveSession(db, session.token, now))
+    .toMatchObject({ userId, role: 'staff' })
+
   await db.update(users).set({ disabledAt: Date.now() }).where(eq(users.id, userId))
 
   expect(await verifyLogin(db, username, password)).toBeNull()
+  expect(await signIn(db, { username, password })).toBeNull()
   })
 })

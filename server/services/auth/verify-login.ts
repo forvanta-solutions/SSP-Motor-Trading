@@ -8,7 +8,8 @@ type Database = ReturnType<typeof drizzle>
 // A valid hash record for doing comparable work when no usable account exists.
 const dummyHash = `pbkdf2-sha256-v1$${'0'.repeat(32)}$${'0'.repeat(64)}`
 
-export async function verifyLogin(
+/** Server-only credential snapshot for guarded authentication writes. */
+export async function verifyLoginCredentials(
   db: Database,
   username: string,
   password: string,
@@ -37,6 +38,14 @@ export async function verifyLogin(
 
   return {
     userId: account.id,
+    role: account.role,
+    passwordHash: usableHash,
     requiresTotp: account.role === 'admin' || account.role === 'ceo',
   }
+}
+
+export async function verifyLogin(db: Database, username: string, password: string) {
+  const account = await verifyLoginCredentials(db, username, password)
+
+  return account ? { userId: account.userId, requiresTotp: account.requiresTotp } : null
 }
