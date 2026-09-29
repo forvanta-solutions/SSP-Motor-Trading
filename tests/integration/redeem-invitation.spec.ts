@@ -1,3 +1,5 @@
+import { Buffer } from 'node:buffer'
+import { createHmac } from 'node:crypto'
 import { readdir, readFile } from 'node:fs/promises'
 import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
@@ -15,7 +17,8 @@ import { verifyLogin } from '../../server/services/auth/verify-login'
 import { confirmTotpEnrollment } from '../../server/services/auth/confirm-totp-enrollment'
 import { issueTotpEnrollmentChallenge } from '../../server/services/auth/issue-totp-enrollment-challenge'
 import { digestOpaqueToken } from '../../server/services/auth/opaque-token'
-import { encryptTotpSecret, importTotpEncryptionKey } from '../../server/services/auth/totp-secret'
+import { startTotpEnrollment } from '../../server/services/auth/start-totp-enrollment'
+import { decryptTotpSecret, importTotpEncryptionKey } from '../../server/services/auth/totp-secret'
 
 let emulator: Miniflare | undefined
 let db: ReturnType<typeof drizzle>
@@ -77,18 +80,12 @@ async function createFixture(state: 'valid' | 'expired' | 'revoked') {
   return { userId, invitationId, token: invitation.token }
 }
 
-it('confirms an eligible TOTP enrollment once and records the accepted step', async () => {
+it('starts TOTP with the current challenge and confirms it once', async () => {
   const { userId } = await createFixture('valid')
   const now = 59_000
   const key = await importTotpEncryptionKey('ab'.repeat(32))
-  const secret = new TextEncoder().encode('12345678901234567890')
   const username = `test-${userId}`
   const password = 'synthetic enrollment password'
-
-  await db.insert(userTotp).values({
-    userId,
-    encryptedSecret: await encryptTotpSecret(key, userId, secret),
-  })
 
   expect(await confirmTotpEnrollment(db, key, userId, '287082', now)).toBe(false)
 
@@ -115,19 +112,54 @@ it('confirms an eligible TOTP enrollment once and records the accepted step', as
   expect(stored?.expiresAt).toBe(replacement.expiresAt)
   expect(replacement.expiresAt - (stored?.createdAt ?? 0)).toBe(300_000)
 
-  expect(await confirmTotpEnrollment(db, key, userId, '287083', now)).toBe(false)
-  expect(await db.select().from(userTotp).where(eq(userTotp.userId, userId)).get())
-    .toMatchObject({ confirmedAt: null, lastAcceptedStep: null })
+  expect(await startTotpEnrollment(db, key, first.token)).toBeNull()
+  const [setup, retry] = await Promise.all([
+    startTotpEnrollment(db, key, replacement.token),
+    startTotpEnrollment(db, key, replacement.token),
+  ])
+
+  if (!setup) {
+    throw new Error('Expected the current challenge to start enrollment')
+  }
+
+  expect(retry).toEqual(setup)
+  expect(setup.secret).toMatch(/^[A-Z2-7]{32}$/)
+  const uri = new URL(setup.uri)
+  expect(uri.protocol).toBe('otpauth:')
+  expect(uri.hostname).toBe('totp')
+  expect(uri.searchParams.get('secret')).toBe(setup.secret)
+  expect(uri.searchParams.get('issuer')).toBe('SSP Motor Trading')
+
+  const enrollment = await db.select().from(userTotp).where(eq(userTotp.userId, userId)).get()
+
+  if (!enrollment) {
+    throw new Error('Expected an encrypted enrollment in D1')
+  }
+
+  expect(enrollment.encryptedSecret).not.toContain(setup.secret)
+  expect(enrollment).toMatchObject({ confirmedAt: null, lastAcceptedStep: null })
+
+  const secret = await decryptTotpSecret(key, userId, enrollment.encryptedSecret)
+  const counter = Buffer.alloc(8)
+  counter.writeBigUInt64BE(1n)
+  const digest = createHmac('sha1', secret).update(counter).digest()
+  const offset = digest.readUInt8(digest.length - 1) & 0x0f
+  const value = (digest.readUInt32BE(offset) & 0x7fff_ffff) % 1_000_000
+  const code = String(value).padStart(6, '0')
+  const wrongCode = String((value + 1) % 1_000_000).padStart(6, '0')
+
+  expect(await confirmTotpEnrollment(db, key, userId, wrongCode, now)).toBe(false)
 
   const results = await Promise.all([
-    confirmTotpEnrollment(db, key, userId, '287082', now),
-    confirmTotpEnrollment(db, key, userId, '287082', now),
+    confirmTotpEnrollment(db, key, userId, code, now),
+    confirmTotpEnrollment(db, key, userId, code, now),
   ])
 
   expect(results.filter(Boolean)).toHaveLength(1)
   expect(await db.select().from(userTotp).where(eq(userTotp.userId, userId)).get())
     .toMatchObject({ confirmedAt: now, lastAcceptedStep: 1 })
-  expect(await confirmTotpEnrollment(db, key, userId, '287082', now)).toBe(false)
+  expect(await confirmTotpEnrollment(db, key, userId, code, now)).toBe(false)
+  expect(await startTotpEnrollment(db, key, replacement.token)).toBeNull()
   expect(await issueTotpEnrollmentChallenge(db, username, password)).toBeNull()
 })
 
