@@ -80,18 +80,17 @@ async function createFixture(state: 'valid' | 'expired' | 'revoked') {
   return { userId, invitationId, token: invitation.token }
 }
 
-it('starts TOTP with the current challenge and confirms it once', async () => {
+it('requires a current, unexpired challenge to confirm TOTP once', async () => {
   const { userId } = await createFixture('valid')
-  const now = 59_000
   const key = await importTotpEncryptionKey('ab'.repeat(32))
   const username = `test-${userId}`
   const password = 'synthetic enrollment password'
 
-  expect(await confirmTotpEnrollment(db, key, userId, '287082', now)).toBe(false)
+  expect(await confirmTotpEnrollment(db, key, 'a'.repeat(64), '287082')).toBe(false)
 
   await db.update(users).set({
     role: 'ceo',
-    activatedAt: now,
+    activatedAt: Date.now(),
     passwordHash: await hashPassword(password),
   }).where(eq(users.id, userId))
 
@@ -140,25 +139,38 @@ it('starts TOTP with the current challenge and confirms it once', async () => {
   expect(enrollment).toMatchObject({ confirmedAt: null, lastAcceptedStep: null })
 
   const secret = await decryptTotpSecret(key, userId, enrollment.encryptedSecret)
+  const now = replacement.expiresAt - 300_000
+  const step = Math.floor(now / 30_000)
+  const clock = () => now
   const counter = Buffer.alloc(8)
-  counter.writeBigUInt64BE(1n)
+  counter.writeBigUInt64BE(BigInt(step))
   const digest = createHmac('sha1', secret).update(counter).digest()
   const offset = digest.readUInt8(digest.length - 1) & 0x0f
   const value = (digest.readUInt32BE(offset) & 0x7fff_ffff) % 1_000_000
   const code = String(value).padStart(6, '0')
   const wrongCode = String((value + 1) % 1_000_000).padStart(6, '0')
 
-  expect(await confirmTotpEnrollment(db, key, userId, wrongCode, now)).toBe(false)
+  expect(await confirmTotpEnrollment(db, key, first.token, code, clock)).toBe(false)
+  expect(await confirmTotpEnrollment(db, key, replacement.token, wrongCode, clock)).toBe(false)
+  expect(await confirmTotpEnrollment(db, key, replacement.token, code, () => replacement.expiresAt))
+    .toBe(false)
+
+  let timeReads = 0
+  const expiresDuringVerification = () => timeReads++ === 0 ? now : replacement.expiresAt
+  expect(await confirmTotpEnrollment(db, key, replacement.token, code, expiresDuringVerification))
+    .toBe(false)
+  expect(await db.select().from(userTotp).where(eq(userTotp.userId, userId)).get())
+    .toMatchObject({ confirmedAt: null, lastAcceptedStep: null })
 
   const results = await Promise.all([
-    confirmTotpEnrollment(db, key, userId, code, now),
-    confirmTotpEnrollment(db, key, userId, code, now),
+    confirmTotpEnrollment(db, key, replacement.token, code, clock),
+    confirmTotpEnrollment(db, key, replacement.token, code, clock),
   ])
 
   expect(results.filter(Boolean)).toHaveLength(1)
   expect(await db.select().from(userTotp).where(eq(userTotp.userId, userId)).get())
-    .toMatchObject({ confirmedAt: now, lastAcceptedStep: 1 })
-  expect(await confirmTotpEnrollment(db, key, userId, code, now)).toBe(false)
+    .toMatchObject({ confirmedAt: now, lastAcceptedStep: step })
+  expect(await confirmTotpEnrollment(db, key, replacement.token, code, clock)).toBe(false)
   expect(await startTotpEnrollment(db, key, replacement.token)).toBeNull()
   expect(await issueTotpEnrollmentChallenge(db, username, password)).toBeNull()
 })
