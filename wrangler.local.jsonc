@@ -15,7 +15,8 @@
     "ENABLE_D1_SMOKE_CHECK": "true",
     "ENABLE_R2_SMOKE_CHECK": "true",
     "ENABLE_PASSWORD_HASH_CHECK": "true",
-    "ENABLE_LOCAL_INVITATION_ACTIVATION": "true"
+    "ENABLE_LOCAL_INVITATION_ACTIVATION": "true",
+    "ENABLE_LOCAL_TOTP_ENROLLMENT": "true"
   },
 
   "ratelimits": [
@@ -23,6 +24,11 @@
       "name": "INVITATION_ACTIVATION_LIMIT",
       "namespace_id": "401",
       "simple": { "limit": 5, "period": 60 }
+    },
+    {
+      "name": "TOTP_ENROLLMENT_LIMIT",
+      "namespace_id": "402",
+      "simple": { "limit": 10, "period": 60 }
     }
   ],
 

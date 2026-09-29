@@ -19,6 +19,7 @@ import { issueTotpEnrollmentChallenge } from '../../server/services/auth/issue-t
 import { digestOpaqueToken } from '../../server/services/auth/opaque-token'
 import { startTotpEnrollment } from '../../server/services/auth/start-totp-enrollment'
 import { decryptTotpSecret, importTotpEncryptionKey } from '../../server/services/auth/totp-secret'
+import { verifyLoginTotp } from '../../server/services/auth/verify-login-totp'
 
 let emulator: Miniflare | undefined
 let db: ReturnType<typeof drizzle>
@@ -80,7 +81,7 @@ async function createFixture(state: 'valid' | 'expired' | 'revoked') {
   return { userId, invitationId, token: invitation.token }
 }
 
-it('requires a current, unexpired challenge to confirm TOTP once', async () => {
+it('confirms TOTP with a current challenge and accepts each later login step once', async () => {
   const { userId } = await createFixture('valid')
   const key = await importTotpEncryptionKey('ab'.repeat(32))
   const username = `test-${userId}`
@@ -142,14 +143,19 @@ it('requires a current, unexpired challenge to confirm TOTP once', async () => {
   const now = replacement.expiresAt - 300_000
   const step = Math.floor(now / 30_000)
   const clock = () => now
-  const counter = Buffer.alloc(8)
-  counter.writeBigUInt64BE(BigInt(step))
-  const digest = createHmac('sha1', secret).update(counter).digest()
-  const offset = digest.readUInt8(digest.length - 1) & 0x0f
-  const value = (digest.readUInt32BE(offset) & 0x7fff_ffff) % 1_000_000
-  const code = String(value).padStart(6, '0')
-  const wrongCode = String((value + 1) % 1_000_000).padStart(6, '0')
+  function codeForStep(timeStep: number) {
+    const counter = Buffer.alloc(8)
+    counter.writeBigUInt64BE(BigInt(timeStep))
+    const digest = createHmac('sha1', secret).update(counter).digest()
+    const offset = digest.readUInt8(digest.length - 1) & 0x0f
+    const value = (digest.readUInt32BE(offset) & 0x7fff_ffff) % 1_000_000
+    return String(value).padStart(6, '0')
+  }
 
+  const code = codeForStep(step)
+  const wrongCode = String((Number(code) + 1) % 1_000_000).padStart(6, '0')
+
+  expect(await verifyLoginTotp(db, key, userId, code, now)).toBe(false)
   expect(await confirmTotpEnrollment(db, key, first.token, code, clock)).toBe(false)
   expect(await confirmTotpEnrollment(db, key, replacement.token, wrongCode, clock)).toBe(false)
   expect(await confirmTotpEnrollment(db, key, replacement.token, code, () => replacement.expiresAt))
@@ -173,6 +179,24 @@ it('requires a current, unexpired challenge to confirm TOTP once', async () => {
   expect(await confirmTotpEnrollment(db, key, replacement.token, code, clock)).toBe(false)
   expect(await startTotpEnrollment(db, key, replacement.token)).toBeNull()
   expect(await issueTotpEnrollmentChallenge(db, username, password)).toBeNull()
+
+  expect(await verifyLoginTotp(db, key, userId, code, now)).toBe(false)
+
+  const loginStep = step + 3
+  const loginTime = loginStep * 30_000
+  const loginCode = codeForStep(loginStep)
+  const loginResults = await Promise.all([
+    verifyLoginTotp(db, key, userId, loginCode, loginTime),
+    verifyLoginTotp(db, key, userId, loginCode, loginTime),
+  ])
+
+  expect(loginResults.filter(Boolean)).toHaveLength(1)
+  expect(await db.select().from(userTotp).where(eq(userTotp.userId, userId)).get())
+    .toMatchObject({ confirmedAt: now, lastAcceptedStep: loginStep })
+
+  await db.update(users).set({ disabledAt: loginTime }).where(eq(users.id, userId))
+  expect(await verifyLoginTotp(db, key, userId, codeForStep(loginStep + 1), loginTime + 30_000))
+    .toBe(false)
 })
 
 describe('invitation redemption in D1', () => {
