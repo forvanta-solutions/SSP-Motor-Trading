@@ -16,7 +16,9 @@
     "ENABLE_R2_SMOKE_CHECK": "true",
     "ENABLE_PASSWORD_HASH_CHECK": "true",
     "ENABLE_LOCAL_INVITATION_ACTIVATION": "true",
-    "ENABLE_LOCAL_TOTP_ENROLLMENT": "true"
+    "ENABLE_LOCAL_TOTP_ENROLLMENT": "true",
+    "ENABLE_LOCAL_SESSIONS": "true",
+    "LOCAL_SESSION_ORIGIN": "https://127.0.0.1:8787"
   },
 
   "ratelimits": [
@@ -29,6 +31,11 @@
       "name": "TOTP_ENROLLMENT_LIMIT",
       "namespace_id": "402",
       "simple": { "limit": 10, "period": 60 }
+    },
+    {
+      "name": "LOCAL_LOGIN_LIMIT",
+      "namespace_id": "403",
+      "simple": { "limit": 5, "period": 60 }
     }
   ],
 

@@ -2,6 +2,7 @@ import { drizzle } from 'drizzle-orm/d1'
 import type { H3Event } from 'h3'
 import type { ZodType } from 'zod'
 import { importTotpEncryptionKey } from '../services/auth/totp-secret'
+import { readAuthJson } from './read-auth-json'
 
 interface TotpEnrollmentEnv {
   ENABLE_LOCAL_TOTP_ENROLLMENT?: string
@@ -35,26 +36,7 @@ export async function readLocalTotpEnrollmentRequest<Input>(
     throw createError({ statusCode: 429, statusMessage: 'Too many enrollment attempts' })
   }
 
-  const contentType = getHeader(event, 'content-type')?.split(';')[0]?.trim().toLowerCase()
-
-  if (contentType !== 'application/json') {
-    throw createError({ statusCode: 415, statusMessage: 'Expected application/json' })
-  }
-
-  const length = getHeader(event, 'content-length')
-
-  if (length === undefined) {
-    throw createError({ statusCode: 411, statusMessage: 'Content-Length required' })
-  }
-
-  if (!/^\d+$/.test(length) || Number(length) > 4096) {
-    throw createError({ statusCode: 413, statusMessage: 'Request body too large' })
-  }
-
-  const body: unknown = await readBody(event).catch(() => {
-    throw createError({ statusCode: 400, statusMessage: 'Invalid enrollment request' })
-  })
-  const parsed = schema.safeParse(body)
+  const parsed = schema.safeParse(await readAuthJson(event))
 
   if (!parsed.success) {
     throw createError({ statusCode: 400, statusMessage: 'Invalid enrollment request' })
