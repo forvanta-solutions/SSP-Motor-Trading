@@ -12,6 +12,7 @@ import { userTotp } from '../../database/schema/user-totp'
 import { users } from '../../database/schema/users'
 import { createInvitationToken } from '../../server/services/auth/invitation-token'
 import { inviteAccount } from '../../server/services/auth/invite-account'
+import { replaceAccountInvitation, revokeAccountInvitation } from '../../server/services/auth/manage-invitation'
 import { hashPassword, verifyPassword } from '../../server/services/auth/password'
 import { redeemInvitation } from '../../server/services/auth/redeem-invitation'
 import { bootstrapAdmin } from '../../server/services/auth/bootstrap-admin'
@@ -434,6 +435,34 @@ it('allows only an active Admin session with MFA to invite a non-Admin account',
   expect(stored?.tokenDigest).toBe(await digestOpaqueToken(issued.token))
   expect(stored?.expiresAt).toBe(issued.expiresAt)
   expect((stored?.expiresAt ?? 0) - (stored?.createdAt ?? 0)).toBe(24 * 60 * 60 * 1000)
+
+  await db.update(userSessions).set({ mfaVerifiedAt: null }).where(eq(userSessions.id, sessionId))
+  expect(await revokeAccountInvitation(db.$client, sessionToken, issued.userId)).toBe(false)
+  expect(await replaceAccountInvitation(db.$client, sessionToken, issued.userId)).toBeNull()
+  expect(await db.select().from(userInvitations).where(eq(userInvitations.userId, issued.userId)).get())
+    .toMatchObject({ revokedAt: null })
+
+  await db.update(userSessions).set({ mfaVerifiedAt: now }).where(eq(userSessions.id, sessionId))
+  const replacement = await replaceAccountInvitation(db.$client, sessionToken, issued.userId)
+
+  if (!replacement) {
+    throw new Error('Expected a replacement invitation')
+  }
+
+  const password = 'synthetic invited password'
+  expect(await redeemInvitation(db, issued.token, password)).toBe(false)
+  expect(await revokeAccountInvitation(db.$client, sessionToken, issued.userId)).toBe(true)
+  expect(await revokeAccountInvitation(db.$client, sessionToken, issued.userId)).toBe(false)
+  expect(await redeemInvitation(db, replacement.token, password)).toBe(false)
+
+  const reissued = await replaceAccountInvitation(db.$client, sessionToken, issued.userId)
+
+  if (!reissued) {
+    throw new Error('Expected to reissue the revoked invitation')
+  }
+
+  expect(await redeemInvitation(db, reissued.token, password)).toBe(true)
+  expect(await replaceAccountInvitation(db.$client, sessionToken, issued.userId)).toBeNull()
 
   await db.update(userSessions).set({ revokedAt: Date.now() }).where(eq(userSessions.id, sessionId))
   expect(await inviteAccount(db.$client, sessionToken, {
