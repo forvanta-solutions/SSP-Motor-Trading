@@ -11,6 +11,7 @@ import { sessionLifetimeMs, userSessions } from '../../database/schema/user-sess
 import { userTotp } from '../../database/schema/user-totp'
 import { users } from '../../database/schema/users'
 import { createInvitationToken } from '../../server/services/auth/invitation-token'
+import { inviteAccount } from '../../server/services/auth/invite-account'
 import { hashPassword, verifyPassword } from '../../server/services/auth/password'
 import { redeemInvitation } from '../../server/services/auth/redeem-invitation'
 import { bootstrapAdmin } from '../../server/services/auth/bootstrap-admin'
@@ -381,4 +382,63 @@ describe('invitation redemption in D1', () => {
   expect(await verifyLogin(db, username, password)).toBeNull()
   expect(await signIn(db, { username, password })).toBeNull()
   })
+})
+
+it('allows only an active Admin session with MFA to invite a non-Admin account', async () => {
+  const { userId } = await createFixture('valid')
+  const now = Date.now()
+  const sessionId = crypto.randomUUID()
+  const sessionToken = generateOpaqueToken()
+  const input = {
+    name: 'Synthetic invitee',
+    username: `invitee-${userId}`,
+    email: `invitee-${userId}@example.test`,
+    phone: '0000000000',
+    role: 'staff',
+  }
+
+  await db.update(users).set({
+    activatedAt: now,
+    passwordHash: 'synthetic inviter fixture',
+  }).where(eq(users.id, userId))
+  await db.insert(userSessions).values({
+    id: sessionId,
+    userId,
+    tokenDigest: await digestOpaqueToken(sessionToken),
+    createdAt: now,
+    expiresAt: now + sessionLifetimeMs,
+    mfaVerifiedAt: now,
+  })
+
+  expect(await inviteAccount(db.$client, sessionToken, input)).toBeNull()
+  await db.update(users).set({ role: 'admin' }).where(eq(users.id, userId))
+  await db.update(userSessions).set({ mfaVerifiedAt: null }).where(eq(userSessions.id, sessionId))
+  expect(await inviteAccount(db.$client, sessionToken, input)).toBeNull()
+
+  await db.update(userSessions).set({ mfaVerifiedAt: now }).where(eq(userSessions.id, sessionId))
+  expect(await inviteAccount(db.$client, sessionToken, { ...input, role: 'admin' })).toBeNull()
+  expect(await db.select().from(users).where(eq(users.username, input.username)).get())
+    .toBeUndefined()
+
+  const issued = await inviteAccount(db.$client, sessionToken, input)
+
+  if (!issued) {
+    throw new Error('Expected the verified Admin to issue an invitation')
+  }
+
+  expect(await db.select().from(users).where(eq(users.id, issued.userId)).get())
+    .toMatchObject({ username: input.username, role: 'staff', activatedAt: null, passwordHash: null })
+  const stored = await db.select().from(userInvitations)
+    .where(eq(userInvitations.userId, issued.userId)).get()
+
+  expect(stored?.tokenDigest).toBe(await digestOpaqueToken(issued.token))
+  expect(stored?.expiresAt).toBe(issued.expiresAt)
+  expect((stored?.expiresAt ?? 0) - (stored?.createdAt ?? 0)).toBe(24 * 60 * 60 * 1000)
+
+  await db.update(userSessions).set({ revokedAt: Date.now() }).where(eq(userSessions.id, sessionId))
+  expect(await inviteAccount(db.$client, sessionToken, {
+    ...input,
+    username: `blocked-${userId}`,
+    email: `blocked-${userId}@example.test`,
+  })).toBeNull()
 })
