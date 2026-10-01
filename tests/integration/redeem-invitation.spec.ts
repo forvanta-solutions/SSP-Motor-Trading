@@ -20,6 +20,7 @@ import { replaceAccountInvitation, revokeAccountInvitation } from '../../server/
 import { hashPassword, verifyPassword } from '../../server/services/auth/password'
 import { redeemInvitation } from '../../server/services/auth/redeem-invitation'
 import { redeemPasswordReset } from '../../server/services/auth/redeem-password-reset'
+import { passwordResetReply, requestPasswordReset } from '../../server/services/auth/request-password-reset'
 import { bootstrapAdmin } from '../../server/services/auth/bootstrap-admin'
 import { verifyLogin } from '../../server/services/auth/verify-login'
 import { confirmTotpEnrollment } from '../../server/services/auth/confirm-totp-enrollment'
@@ -90,6 +91,45 @@ async function createFixture(state: 'valid' | 'expired' | 'revoked') {
 
   return { userId, invitationId, token: invitation.token }
 }
+
+it('uses the same reset reply for all accounts and replaces an older reset token', async () => {
+  const { userId, token: invitation } = await createFixture('valid')
+  const email = `${userId}@example.test`
+  const deliver = vi.fn<(address: string, token: string) => Promise<void>>()
+    .mockResolvedValue(undefined)
+
+  expect(await requestPasswordReset(db, 'unknown@example.test', deliver)).toBe(passwordResetReply)
+  expect(await requestPasswordReset(db, email, deliver)).toBe(passwordResetReply)
+  expect(deliver).not.toHaveBeenCalled()
+
+  expect(await redeemInvitation(db, invitation, 'synthetic original password')).toBe(true)
+  expect(await requestPasswordReset(db, email.toUpperCase(), deliver)).toBe(passwordResetReply)
+  expect(await requestPasswordReset(db, email, deliver)).toBe(passwordResetReply)
+  expect(deliver).toHaveBeenCalledTimes(2)
+
+  const first = deliver.mock.calls[0]
+  const replacement = deliver.mock.calls[1]
+
+  if (!first || !replacement) {
+    throw new Error('Expected two reset delivery requests')
+  }
+
+  expect(first[0]).toBe(email)
+  expect(replacement[0]).toBe(email)
+  expect(replacement[1]).not.toBe(first[1])
+
+  const stored = await db.select().from(passwordResetTokens)
+    .where(eq(passwordResetTokens.userId, userId)).get()
+
+  expect(stored?.tokenDigest).toBe(await digestOpaqueToken(replacement[1]))
+  expect((stored?.expiresAt ?? 0) - (stored?.createdAt ?? 0)).toBe(passwordResetLifetimeMs)
+  expect(await redeemPasswordReset(db, first[1], 'synthetic obsolete reset password')).toBe(false)
+  expect(await redeemPasswordReset(db, replacement[1], 'synthetic replacement password')).toBe(true)
+
+  await db.update(users).set({ disabledAt: Date.now() }).where(eq(users.id, userId))
+  expect(await requestPasswordReset(db, email, deliver)).toBe(passwordResetReply)
+  expect(deliver).toHaveBeenCalledTimes(2)
+})
 
 it('resets a password once and revokes pre-reset sessions and enrollment challenges', async () => {
   const { userId, token: invitation } = await createFixture('valid')

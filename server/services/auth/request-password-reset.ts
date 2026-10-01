@@ -1,0 +1,70 @@
+import { and, eq, isNotNull, isNull, sql } from 'drizzle-orm'
+import type { drizzle } from 'drizzle-orm/d1'
+import { z } from 'zod'
+import { passwordResetLifetimeMs, passwordResetTokens } from '../../../database/schema/password-reset-tokens'
+import { users } from '../../../database/schema/users'
+import { digestOpaqueToken, generateOpaqueToken } from './opaque-token'
+
+type Database = ReturnType<typeof drizzle>
+type DeliverResetLink = (email: string, token: string) => Promise<void>
+const emailSchema = z.string().trim().pipe(z.email().max(254))
+export const passwordResetReply = 'If an eligible account exists, a password reset link will be sent.'
+
+/** Run behind rate limiting and keep delivery timing out of the public response. */
+export async function requestPasswordReset(
+  db: Database,
+  email: string,
+  deliver: DeliverResetLink,
+): Promise<string> {
+  const parsed = emailSchema.safeParse(email)
+
+  if (!parsed.success) {
+    return passwordResetReply
+  }
+
+  const eligible = and(
+    isNotNull(users.activatedAt),
+    isNotNull(users.passwordHash),
+    isNull(users.disabledAt),
+  )
+  const account = await db.select({ id: users.id, email: users.email }).from(users)
+    .where(and(eligible, sql`lower(${users.email}) = lower(${parsed.data})`))
+    .get()
+
+  if (!account) {
+    return passwordResetReply
+  }
+
+  const token = generateOpaqueToken()
+  const tokenDigest = await digestOpaqueToken(token)
+  const createdAt = Date.now()
+  const expiresAt = createdAt + passwordResetLifetimeMs
+  const eligibleAccount = db.select({
+    userId: users.id,
+    tokenDigest: sql<string>`${tokenDigest}`.as('token_digest'),
+    createdAt: sql<number>`${createdAt}`.as('created_at'),
+    expiresAt: sql<number>`${expiresAt}`.as('expires_at'),
+    consumedAt: sql<null>`NULL`.as('consumed_at'),
+    redemptionId: sql<null>`NULL`.as('redemption_id'),
+  }).from(users).where(and(
+    eligible,
+    eq(users.id, account.id),
+    eq(users.email, account.email),
+  ))
+
+  const issued = await db.insert(passwordResetTokens)
+    .select(eligibleAccount)
+    .onConflictDoUpdate({
+      target: passwordResetTokens.userId,
+      set: { tokenDigest, createdAt, expiresAt, consumedAt: null, redemptionId: null },
+    })
+    .returning({ userId: passwordResetTokens.userId })
+
+  if (issued.length === 1) {
+    await deliver(account.email, token).catch(() => {
+      console.warn('Password reset email submission could not be confirmed')
+    })
+  }
+
+  return passwordResetReply
+}
