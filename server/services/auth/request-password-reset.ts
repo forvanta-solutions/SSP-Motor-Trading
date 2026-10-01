@@ -1,13 +1,12 @@
 import { and, eq, isNotNull, isNull, sql } from 'drizzle-orm'
 import type { drizzle } from 'drizzle-orm/d1'
-import { z } from 'zod'
 import { passwordResetLifetimeMs, passwordResetTokens } from '../../../database/schema/password-reset-tokens'
 import { users } from '../../../database/schema/users'
+import { passwordResetEmailSchema } from '../../../shared/validation/password-reset-request'
 import { digestOpaqueToken, generateOpaqueToken } from './opaque-token'
 
 type Database = ReturnType<typeof drizzle>
 type DeliverResetLink = (email: string, token: string) => Promise<void>
-const emailSchema = z.string().trim().pipe(z.email().max(254))
 export const passwordResetReply = 'If an eligible account exists, a password reset link will be sent.'
 
 /** Run behind rate limiting and keep delivery timing out of the public response. */
@@ -16,7 +15,7 @@ export async function requestPasswordReset(
   email: string,
   deliver: DeliverResetLink,
 ): Promise<string> {
-  const parsed = emailSchema.safeParse(email)
+  const parsed = passwordResetEmailSchema.safeParse(email)
 
   if (!parsed.success) {
     return passwordResetReply
