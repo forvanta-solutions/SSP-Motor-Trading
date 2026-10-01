@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { invitationActivationSchema } from '../../shared/validation/invitation-activation'
+import { hasMinimumPasswordLength } from '../../shared/validation/password-link'
 
 describe('invitation activation request', () => {
   const request = {
@@ -29,5 +30,10 @@ describe('invitation activation request', () => {
       .toBe(false)
     expect(invitationActivationSchema.safeParse({ ...request, role: 'admin' }).success)
       .toBe(false)
+  })
+
+  it('counts Unicode code points for the activation and reset password minimum', () => {
+    expect(hasMinimumPasswordLength('𐐀'.repeat(14))).toBe(false)
+    expect(hasMinimumPasswordLength('𐐀'.repeat(15))).toBe(true)
   })
 })

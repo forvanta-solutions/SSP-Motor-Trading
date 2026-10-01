@@ -1,0 +1,49 @@
+import { drizzle } from 'drizzle-orm/d1'
+import { hasMinimumPasswordLength, passwordLinkSchema } from '../../../shared/validation/password-link'
+import { redeemPasswordReset } from '../../services/auth/redeem-password-reset'
+import { readAuthJson } from '../../utils/read-auth-json'
+
+interface LocalPasswordResetEnv {
+  ENABLE_LOCAL_PASSWORD_RESET?: string
+  LOCAL_SESSION_ORIGIN?: string
+  DB?: Parameters<typeof drizzle>[0]
+  PASSWORD_RESET_LIMIT?: {
+    limit: (input: { key: string }) => Promise<{ success: boolean }>
+  }
+}
+
+export default defineEventHandler(async (event) => {
+  setResponseHeader(event, 'Cache-Control', 'no-store')
+  const env = event.context.cloudflare?.env as LocalPasswordResetEnv | undefined
+
+  if (env?.ENABLE_LOCAL_PASSWORD_RESET !== 'true') {
+    throw createError({ statusCode: 404, statusMessage: 'Not Found' })
+  }
+
+  if (!env.DB || !env.PASSWORD_RESET_LIMIT || !env.LOCAL_SESSION_ORIGIN) {
+    throw createError({ statusCode: 503, statusMessage: 'Password reset unavailable' })
+  }
+
+  if (getHeader(event, 'origin') !== env.LOCAL_SESSION_ORIGIN) {
+    throw createError({ statusCode: 403, statusMessage: 'Invalid request origin' })
+  }
+
+  const { success } = await env.PASSWORD_RESET_LIMIT.limit({ key: 'local-password-reset' })
+
+  if (!success) {
+    throw createError({ statusCode: 429, statusMessage: 'Too many password reset attempts' })
+  }
+
+  const input = passwordLinkSchema.safeParse(await readAuthJson(event))
+
+  if (!input.success || !hasMinimumPasswordLength(input.data.password)) {
+    throw createError({ statusCode: 400, statusMessage: 'Invalid password reset request' })
+  }
+
+  if (!await redeemPasswordReset(drizzle(env.DB), input.data.token, input.data.password)) {
+    throw createError({ statusCode: 400, statusMessage: 'Reset link is invalid or unavailable' })
+  }
+
+  setResponseStatus(event, 204)
+  return null
+})

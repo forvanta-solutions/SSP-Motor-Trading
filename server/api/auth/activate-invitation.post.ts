@@ -1,5 +1,6 @@
 import { drizzle } from 'drizzle-orm/d1'
 import { invitationActivationSchema } from '../../../shared/validation/invitation-activation'
+import { hasMinimumPasswordLength, minimumPasswordLength } from '../../../shared/validation/password-link'
 import { redeemInvitation } from '../../services/auth/redeem-invitation'
 
 interface ActivationEnv {
@@ -51,8 +52,11 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, statusMessage: 'Invalid activation request' })
   }
 
-  if (Array.from(input.data.password).length < 15) {
-    throw createError({ statusCode: 400, statusMessage: 'Password must be at least 15 characters' })
+  if (!hasMinimumPasswordLength(input.data.password)) {
+    throw createError({
+      statusCode: 400,
+      statusMessage: `Password must be at least ${minimumPasswordLength} characters`,
+    })
   }
 
   const activated = await redeemInvitation(drizzle(env.DB), input.data.token, input.data.password)
