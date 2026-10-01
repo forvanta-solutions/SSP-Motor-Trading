@@ -64,6 +64,13 @@
       "when": 1796750101764,
       "tag": "0008_user_sessions",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1796784703790,
+      "tag": "0009_invitation_email_acceptances",
+      "breakpoints": true
     }
   ]
 }

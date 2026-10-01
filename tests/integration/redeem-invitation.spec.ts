@@ -5,6 +5,7 @@ import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { invitationEmailAcceptances } from '../../database/schema/invitation-email-acceptances'
 import { totpEnrollmentChallenges } from '../../database/schema/totp-enrollment-challenges'
 import { userInvitations } from '../../database/schema/user-invitations'
 import { sessionLifetimeMs, userSessions } from '../../database/schema/user-sessions'
@@ -12,6 +13,7 @@ import { userTotp } from '../../database/schema/user-totp'
 import { users } from '../../database/schema/users'
 import { createInvitationToken } from '../../server/services/auth/invitation-token'
 import { inviteAccount } from '../../server/services/auth/invite-account'
+import { recordInvitationEmailAcceptance } from '../../server/services/auth/record-invitation-email-acceptance'
 import { replaceAccountInvitation, revokeAccountInvitation } from '../../server/services/auth/manage-invitation'
 import { hashPassword, verifyPassword } from '../../server/services/auth/password'
 import { redeemInvitation } from '../../server/services/auth/redeem-invitation'
@@ -85,6 +87,26 @@ async function createFixture(state: 'valid' | 'expired' | 'revoked') {
 
   return { userId, invitationId, token: invitation.token }
 }
+
+it('records provider acceptance separately and preserves the first receipt', async () => {
+  const { invitationId } = await createFixture('valid')
+  const acceptedAt = Date.now()
+  const findReceipt = () => db.select().from(invitationEmailAcceptances)
+    .where(eq(invitationEmailAcceptances.invitationId, invitationId)).get()
+
+  expect(await findReceipt()).toBeUndefined()
+  await expect(recordInvitationEmailAcceptance(db, invitationId, ' ', acceptedAt))
+    .rejects.toThrow('Email provider acceptance ID is required')
+  await expect(recordInvitationEmailAcceptance(db, crypto.randomUUID(), 'unknown-invitation', acceptedAt))
+    .rejects.toThrow()
+  expect(await recordInvitationEmailAcceptance(db, invitationId, 'first-receipt', acceptedAt)).toBe(true)
+  expect(await recordInvitationEmailAcceptance(db, invitationId, 'later-receipt', acceptedAt + 1)).toBe(false)
+  expect(await findReceipt()).toEqual({
+    invitationId,
+    providerMessageId: 'first-receipt',
+    acceptedAt,
+  })
+})
 
 it('confirms TOTP with a current challenge and accepts each later login step once', async () => {
   const { userId } = await createFixture('valid')
