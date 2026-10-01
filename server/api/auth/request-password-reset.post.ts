@@ -1,4 +1,5 @@
 import { drizzle } from 'drizzle-orm/d1'
+import { createError, defineEventHandler, getHeader, setResponseHeader, setResponseStatus } from 'h3'
 import { passwordResetEmailSchema, passwordResetRequestSchema } from '../../../shared/validation/password-reset-request'
 import { getAuthEmailOrigin } from '../../services/auth/auth-email-link'
 import { digestOpaqueToken } from '../../services/auth/opaque-token'

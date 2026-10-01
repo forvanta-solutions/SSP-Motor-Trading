@@ -12,4 +12,7 @@ useSeoMeta({ title: 'Reset your password', robots: 'noindex, nofollow' })
     failure-message="Password reset failed. Check the link or request a new one."
     submit-label="Reset password"
   />
+  <p class="mt-4 text-center text-sm">
+    <NuxtLink to="/forgot-password" class="text-primary underline">Request a new reset link</NuxtLink>
+  </p>
 </template>
