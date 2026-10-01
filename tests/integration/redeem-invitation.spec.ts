@@ -9,6 +9,7 @@ import { invitationEmailAcceptances } from '../../database/schema/invitation-ema
 import { passwordResetLifetimeMs, passwordResetTokens } from '../../database/schema/password-reset-tokens'
 import { totpEnrollmentChallenges } from '../../database/schema/totp-enrollment-challenges'
 import { userInvitations } from '../../database/schema/user-invitations'
+import { userRecoveryCodes } from '../../database/schema/user-recovery-codes'
 import { sessionLifetimeMs, userSessions } from '../../database/schema/user-sessions'
 import { userTotp } from '../../database/schema/user-totp'
 import { users } from '../../database/schema/users'
@@ -19,6 +20,7 @@ import { recordInvitationEmailAcceptance } from '../../server/services/auth/reco
 import { replaceAccountInvitation, revokeAccountInvitation } from '../../server/services/auth/manage-invitation'
 import { hashPassword, verifyPassword } from '../../server/services/auth/password'
 import { redeemInvitation } from '../../server/services/auth/redeem-invitation'
+import { consumeRecoveryCode, issueRecoveryCodes } from '../../server/services/auth/recovery-codes'
 import { redeemPasswordReset } from '../../server/services/auth/redeem-password-reset'
 import { passwordResetReply, requestPasswordReset } from '../../server/services/auth/request-password-reset'
 import { bootstrapAdmin } from '../../server/services/auth/bootstrap-admin'
@@ -344,6 +346,35 @@ it('confirms TOTP with a current challenge and accepts each later login step onc
   expect(await resolveSession(db, session.token, signInTime))
     .toMatchObject({ userId, role: 'ceo', expiresAt: session.expiresAt })
   expect(await signIn(db, credentials, key, signInClock)).toBeNull()
+
+  const codeSets = await Promise.all([
+    issueRecoveryCodes(db, session.token, signInTime),
+    issueRecoveryCodes(db, session.token, signInTime),
+  ])
+
+  expect(codeSets.filter(Boolean)).toHaveLength(1)
+  const codes = codeSets.find(set => set !== null)
+  const firstRecoveryCode = codes?.[0]
+
+  if (!codes || !firstRecoveryCode) {
+    throw new Error('Expected an initial set of recovery codes')
+  }
+
+  expect(codes).toHaveLength(8)
+  const storedCodes = await db.select().from(userRecoveryCodes)
+    .where(eq(userRecoveryCodes.userId, userId))
+  expect(storedCodes).toHaveLength(8)
+  expect(storedCodes.map(row => row.codeDigest))
+    .toContain(await digestOpaqueToken(firstRecoveryCode.replaceAll('-', '')))
+  expect(storedCodes.map(row => row.codeDigest)).not.toContain(firstRecoveryCode)
+
+  expect(await consumeRecoveryCode(db, crypto.randomUUID(), firstRecoveryCode)).toBe(false)
+  const recoveryResults = await Promise.all([
+    consumeRecoveryCode(db, userId, firstRecoveryCode, signInTime),
+    consumeRecoveryCode(db, userId, firstRecoveryCode.toUpperCase(), signInTime),
+  ])
+  expect(recoveryResults.filter(Boolean)).toHaveLength(1)
+  expect(await consumeRecoveryCode(db, userId, firstRecoveryCode, signInTime)).toBe(false)
 
   await db.update(users).set({ disabledAt: loginTime }).where(eq(users.id, userId))
   expect(await verifyLoginTotp(db, key, userId, codeForStep(loginStep + 1), loginTime + 30_000))
