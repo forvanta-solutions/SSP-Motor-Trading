@@ -1,12 +1,18 @@
-import type { buildInvitationEmail } from './invitation-email'
-
 const brevoEndpoint = 'https://api.brevo.com/v3/smtp/email'
 const requestTimeoutMs = 10_000
 
+interface TransactionalEmail {
+  sender: { email: string, name: string }
+  to: { email: string }[]
+  subject: string
+  htmlContent: string
+  textContent: string
+}
+
 /** Returns the provider's acceptance ID. This does not confirm inbox delivery. */
-export async function sendBrevoInvitation(
+export async function sendBrevoEmail(
   apiKey: string,
-  message: ReturnType<typeof buildInvitationEmail>,
+  message: TransactionalEmail,
   send: typeof fetch = globalThis.fetch,
 ): Promise<string> {
   if (!apiKey.trim()) {
@@ -32,7 +38,7 @@ export async function sendBrevoInvitation(
   }
 
   if (response.status !== 201) {
-    throw new Error(`Brevo returned HTTP ${response.status} for the invitation request`)
+    throw new Error(`Brevo returned HTTP ${response.status} for the email request`)
   }
 
   const receipt: unknown = await response.json().catch(() => null)

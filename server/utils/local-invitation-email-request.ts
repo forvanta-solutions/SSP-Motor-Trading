@@ -1,6 +1,6 @@
 import type { H3Event } from 'h3'
 import { z } from 'zod'
-import { getInvitationAppOrigin } from '../services/auth/invitation-email'
+import { getAuthEmailOrigin } from '../services/auth/auth-email-link'
 import { requireLocalInvitationAdmin } from './local-admin-invitation-request'
 
 interface LocalInvitationEmailEnv {
@@ -31,7 +31,7 @@ export async function requireLocalInvitationEmailRequest(event: H3Event) {
   let appOrigin: string
 
   try {
-    appOrigin = getInvitationAppOrigin(origin).origin
+    appOrigin = getAuthEmailOrigin(origin).origin
   } catch {
     throw createError({ statusCode: 503, statusMessage: 'Invitation email unavailable' })
   }

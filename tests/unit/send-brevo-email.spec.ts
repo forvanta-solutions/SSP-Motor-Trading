@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { buildInvitationEmail } from '../../server/services/auth/invitation-email'
-import { sendBrevoInvitation } from '../../server/services/auth/send-brevo-invitation'
+import { sendBrevoEmail } from '../../server/services/auth/send-brevo-email'
 
 const apiKey = 'synthetic-api-key'
 const message = buildInvitationEmail({
@@ -10,13 +10,13 @@ const message = buildInvitationEmail({
   token: 'ab'.repeat(32),
 })
 
-describe('Brevo invitation transport', () => {
+describe('Brevo transactional email transport', () => {
   it('posts the email once and returns the acceptance ID', async () => {
     const send = vi.fn<typeof fetch>().mockResolvedValue(
       Response.json({ messageId: 'synthetic-message-id' }, { status: 201 }),
     )
 
-    await expect(sendBrevoInvitation(apiKey, message, send)).resolves.toBe('synthetic-message-id')
+    await expect(sendBrevoEmail(apiKey, message, send)).resolves.toBe('synthetic-message-id')
     expect(send).toHaveBeenCalledTimes(1)
     expect(send).toHaveBeenCalledWith('https://api.brevo.com/v3/smtp/email', {
       method: 'POST',
@@ -34,7 +34,7 @@ describe('Brevo invitation transport', () => {
   it('rejects missing credentials without making a request', async () => {
     const send = vi.fn<typeof fetch>()
 
-    await expect(sendBrevoInvitation(' ', message, send)).rejects.toThrow('Brevo credentials are missing')
+    await expect(sendBrevoEmail(' ', message, send)).rejects.toThrow('Brevo credentials are missing')
     expect(send).not.toHaveBeenCalled()
   })
 
@@ -43,8 +43,8 @@ describe('Brevo invitation transport', () => {
       Response.json({ message: JSON.stringify(message) }, { status: 429 }),
     )
 
-    await expect(sendBrevoInvitation(apiKey, message, send)).rejects.toThrow(
-      /^Brevo returned HTTP 429 for the invitation request$/,
+    await expect(sendBrevoEmail(apiKey, message, send)).rejects.toThrow(
+      /^Brevo returned HTTP 429 for the email request$/,
     )
     expect(send).toHaveBeenCalledTimes(1)
   })
@@ -52,7 +52,7 @@ describe('Brevo invitation transport', () => {
   it('reports an unconfirmed request without retrying on network failure', async () => {
     const send = vi.fn<typeof fetch>().mockRejectedValue(new Error(apiKey))
 
-    await expect(sendBrevoInvitation(apiKey, message, send)).rejects.toThrow(
+    await expect(sendBrevoEmail(apiKey, message, send)).rejects.toThrow(
       /^Brevo request failed before acceptance could be confirmed$/,
     )
     expect(send).toHaveBeenCalledTimes(1)
@@ -61,7 +61,7 @@ describe('Brevo invitation transport', () => {
   it('rejects an accepted response with no message ID', async () => {
     const send = vi.fn<typeof fetch>().mockResolvedValue(Response.json({}, { status: 201 }))
 
-    await expect(sendBrevoInvitation(apiKey, message, send))
+    await expect(sendBrevoEmail(apiKey, message, send))
       .rejects.toThrow('Brevo response did not include an acceptance ID')
   })
 })

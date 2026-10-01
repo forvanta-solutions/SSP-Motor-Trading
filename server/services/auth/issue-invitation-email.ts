@@ -3,12 +3,13 @@ import type { drizzle } from 'drizzle-orm/d1'
 import { z } from 'zod'
 import { userInvitations } from '../../../database/schema/user-invitations'
 import { users } from '../../../database/schema/users'
-import { buildInvitationEmail, getInvitationAppOrigin } from './invitation-email'
+import { getAuthEmailOrigin } from './auth-email-link'
+import { buildInvitationEmail } from './invitation-email'
 import { inviteAccount } from './invite-account'
 import { replaceAccountInvitation } from './manage-invitation'
 import { digestOpaqueToken } from './opaque-token'
 import { recordInvitationEmailAcceptance } from './record-invitation-email-acceptance'
-import { sendBrevoInvitation } from './send-brevo-invitation'
+import { sendBrevoEmail } from './send-brevo-email'
 
 type Database = ReturnType<typeof drizzle>
 type InvitationEmailAction = { action: 'issue', account: unknown } | { action: 'replace', userId: string }
@@ -33,7 +34,7 @@ export async function issueInvitationEmail(
   config: InvitationEmailConfig,
   send: typeof fetch = globalThis.fetch,
 ): Promise<InvitationEmailResult | null> {
-  const appOrigin = getInvitationAppOrigin(config.appOrigin).origin
+  const appOrigin = getAuthEmailOrigin(config.appOrigin).origin
 
   if (!config.apiKey.trim() || !z.email().safeParse(config.senderEmail).success) {
     throw new Error('Invitation email configuration is incomplete')
@@ -77,7 +78,7 @@ export async function issueInvitationEmail(
   let messageId: string
 
   try {
-    messageId = await sendBrevoInvitation(config.apiKey, message, send)
+    messageId = await sendBrevoEmail(config.apiKey, message, send)
   } catch {
     return { ...result, emailStatus: 'acceptance-unconfirmed' }
   }

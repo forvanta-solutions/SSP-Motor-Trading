@@ -1,3 +1,5 @@
+import { buildAuthEmailLink, getAuthEmailOrigin } from './auth-email-link'
+
 interface InvitationEmailInput {
   appOrigin: string
   senderEmail: string
@@ -5,27 +7,9 @@ interface InvitationEmailInput {
   token: string
 }
 
-export function getInvitationAppOrigin(appOrigin: string): URL {
-  const origin = new URL(appOrigin)
-
-  if (origin.protocol !== 'https:' || origin.username || origin.password
-    || origin.pathname !== '/' || origin.search || origin.hash) {
-    throw new Error('Invitation email requires a configured HTTPS origin')
-  }
-
-  return origin
-}
-
 export function buildInvitationEmail(input: InvitationEmailInput) {
-  const origin = getInvitationAppOrigin(input.appOrigin)
-
-  if (!/^[0-9a-f]{64}$/.test(input.token)) {
-    throw new Error('Invitation token format is invalid')
-  }
-
-  const link = new URL('/activate-invitation', origin)
-  link.hash = `token=${input.token}`
-  const htmlLink = link.href.replaceAll('&', '&amp;').replaceAll('"', '&quot;')
+  const origin = getAuthEmailOrigin(input.appOrigin)
+  const link = buildAuthEmailLink(origin, '/activate-invitation', input.token)
 
   return {
     sender: { email: input.senderEmail, name: 'SSP Motor Trading' },
@@ -33,7 +17,7 @@ export function buildInvitationEmail(input: InvitationEmailInput) {
     subject: 'Activate your SSP Motor Trading account',
     htmlContent: [
       '<p>You have been invited to SSP Motor Trading.</p>',
-      `<p><a href="${htmlLink}">Set your password</a></p>`,
+      `<p><a href="${link.htmlHref}">Set your password</a></p>`,
       '<p>This link can be used once and expires 24 hours after the invitation was issued.</p>',
       '<p>If you were not expecting this invitation, contact your Admin.</p>',
     ].join(''),
