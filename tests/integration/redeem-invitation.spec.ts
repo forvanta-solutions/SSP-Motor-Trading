@@ -6,6 +6,7 @@ import { drizzle } from 'drizzle-orm/d1'
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { invitationEmailAcceptances } from '../../database/schema/invitation-email-acceptances'
+import { passwordResetLifetimeMs, passwordResetTokens } from '../../database/schema/password-reset-tokens'
 import { totpEnrollmentChallenges } from '../../database/schema/totp-enrollment-challenges'
 import { userInvitations } from '../../database/schema/user-invitations'
 import { sessionLifetimeMs, userSessions } from '../../database/schema/user-sessions'
@@ -18,6 +19,7 @@ import { recordInvitationEmailAcceptance } from '../../server/services/auth/reco
 import { replaceAccountInvitation, revokeAccountInvitation } from '../../server/services/auth/manage-invitation'
 import { hashPassword, verifyPassword } from '../../server/services/auth/password'
 import { redeemInvitation } from '../../server/services/auth/redeem-invitation'
+import { redeemPasswordReset } from '../../server/services/auth/redeem-password-reset'
 import { bootstrapAdmin } from '../../server/services/auth/bootstrap-admin'
 import { verifyLogin } from '../../server/services/auth/verify-login'
 import { confirmTotpEnrollment } from '../../server/services/auth/confirm-totp-enrollment'
@@ -88,6 +90,66 @@ async function createFixture(state: 'valid' | 'expired' | 'revoked') {
 
   return { userId, invitationId, token: invitation.token }
 }
+
+it('resets a password once and revokes pre-reset sessions and enrollment challenges', async () => {
+  const { userId, token: invitation } = await createFixture('valid')
+  const username = `test-${userId}`
+  const password = 'synthetic original password'
+
+  expect(await redeemInvitation(db, invitation, password)).toBe(true)
+  const sessions = await Promise.all([
+    signIn(db, { username, password }),
+    signIn(db, { username, password }),
+  ])
+
+  const [firstSession, secondSession] = sessions
+
+  if (!firstSession || !secondSession) {
+    throw new Error('Expected two sessions before the reset')
+  }
+
+  const token = generateOpaqueToken()
+  const now = Date.now()
+  await db.insert(passwordResetTokens).values({
+    userId,
+    tokenDigest: await digestOpaqueToken(token),
+    createdAt: now - passwordResetLifetimeMs,
+    expiresAt: now,
+  })
+  await db.insert(totpEnrollmentChallenges).values({
+    userId,
+    tokenDigest: await digestOpaqueToken(generateOpaqueToken()),
+    createdAt: now,
+    expiresAt: now + 300_000,
+  })
+
+  expect(await redeemPasswordReset(db, token, 'synthetic expired reset password')).toBe(false)
+  expect(await resolveSession(db, firstSession.token)).toMatchObject({ userId })
+  expect(await db.select().from(passwordResetTokens).where(eq(passwordResetTokens.userId, userId)).get())
+    .toMatchObject({ consumedAt: null, redemptionId: null })
+
+  await db.update(passwordResetTokens)
+    .set({ createdAt: now, expiresAt: now + passwordResetLifetimeMs })
+    .where(eq(passwordResetTokens.userId, userId))
+
+  const candidates = ['synthetic first reset password', 'synthetic second reset password']
+  const results = await Promise.all(candidates.map(candidate => redeemPasswordReset(db, token, candidate)))
+  const winner = candidates[results.indexOf(true)]
+
+  expect(results.filter(Boolean)).toHaveLength(1)
+
+  if (!winner) {
+    throw new Error('Expected one reset to win')
+  }
+
+  expect(await verifyLogin(db, username, winner)).toMatchObject({ userId })
+  expect(await verifyLogin(db, username, password)).toBeNull()
+  expect(await redeemPasswordReset(db, token, 'synthetic replay password')).toBe(false)
+  expect(await resolveSession(db, firstSession.token)).toBeNull()
+  expect(await resolveSession(db, secondSession.token)).toBeNull()
+  expect(await db.select().from(totpEnrollmentChallenges)
+    .where(eq(totpEnrollmentChallenges.userId, userId)).get()).toBeUndefined()
+})
 
 it('records provider acceptance separately and preserves the first receipt', async () => {
   const { invitationId } = await createFixture('valid')

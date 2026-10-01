@@ -4,7 +4,7 @@ import { totpEnrollmentChallenges } from '../../../database/schema/totp-enrollme
 import { userTotp } from '../../../database/schema/user-totp'
 import { users } from '../../../database/schema/users'
 import { digestOpaqueToken, generateOpaqueToken } from './opaque-token'
-import { verifyLogin } from './verify-login'
+import { verifyLoginCredentials } from './verify-login'
 
 type Database = ReturnType<typeof drizzle>
 const enrollmentChallengeLifetimeMs = 5 * 60 * 1000
@@ -15,7 +15,7 @@ export async function issueTotpEnrollmentChallenge(
   username: string,
   password: string,
 ) {
-  const account = await verifyLogin(db, username, password)
+  const account = await verifyLoginCredentials(db, username, password)
 
   if (!account?.requiresTotp) {
     return null
@@ -37,6 +37,7 @@ export async function issueTotpEnrollmentChallenge(
     expiresAt: sql<number>`${expiresAt}`.as('expires_at'),
   }).from(users).where(and(
     eq(users.id, account.userId),
+    eq(users.passwordHash, account.passwordHash),
     inArray(users.role, ['admin', 'ceo']),
     isNotNull(users.activatedAt),
     isNull(users.disabledAt),
