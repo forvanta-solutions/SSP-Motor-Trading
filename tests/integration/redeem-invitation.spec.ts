@@ -1,10 +1,10 @@
 import { Buffer } from 'node:buffer'
 import { createHmac } from 'node:crypto'
 import { readdir, readFile } from 'node:fs/promises'
-import { eq } from 'drizzle-orm'
+import { and, eq, isNull } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { invitationEmailAcceptances } from '../../database/schema/invitation-email-acceptances'
 import { totpEnrollmentChallenges } from '../../database/schema/totp-enrollment-challenges'
 import { userInvitations } from '../../database/schema/user-invitations'
@@ -12,6 +12,7 @@ import { sessionLifetimeMs, userSessions } from '../../database/schema/user-sess
 import { userTotp } from '../../database/schema/user-totp'
 import { users } from '../../database/schema/users'
 import { createInvitationToken } from '../../server/services/auth/invitation-token'
+import { issueInvitationEmail } from '../../server/services/auth/issue-invitation-email'
 import { inviteAccount } from '../../server/services/auth/invite-account'
 import { recordInvitationEmailAcceptance } from '../../server/services/auth/record-invitation-email-acceptance'
 import { replaceAccountInvitation, revokeAccountInvitation } from '../../server/services/auth/manage-invitation'
@@ -486,10 +487,56 @@ it('allows only an active Admin session with MFA to invite a non-Admin account',
   expect(await redeemInvitation(db, reissued.token, password)).toBe(true)
   expect(await replaceAccountInvitation(db.$client, sessionToken, issued.userId)).toBeNull()
 
+  const config = {
+    appOrigin: 'https://ssp.example.test',
+    senderEmail: 'accounts@example.test',
+    apiKey: 'synthetic-key',
+  }
+  const send = vi.fn<typeof fetch>()
+    .mockResolvedValueOnce(Response.json({ messageId: 'synthetic-acceptance' }, { status: 201 }))
+    .mockRejectedValueOnce(new Error('Simulated network failure'))
+  const email = `email-${userId}@example.test`
+  const emailed = await issueInvitationEmail(db, sessionToken, {
+    action: 'issue',
+    account: { ...input, username: `email-${userId}`, email },
+  }, config, send)
+
+  if (!emailed) {
+    throw new Error('Expected an invitation email outcome')
+  }
+
+  expect(emailed.emailStatus).toBe('accepted')
+  expect(emailed).not.toHaveProperty('token')
+  const requestBody = send.mock.calls[0]?.[1]?.body
+  expect(typeof requestBody === 'string' ? JSON.parse(requestBody) : null)
+    .toMatchObject({ to: [{ email }] })
+
+  const receipt = await db.select({ messageId: invitationEmailAcceptances.providerMessageId })
+    .from(invitationEmailAcceptances)
+    .innerJoin(userInvitations, eq(userInvitations.id, invitationEmailAcceptances.invitationId))
+    .where(eq(userInvitations.userId, emailed.userId)).get()
+  expect(receipt?.messageId).toBe('synthetic-acceptance')
+
+  const failed = await issueInvitationEmail(db, sessionToken, {
+    action: 'replace', userId: emailed.userId,
+  }, config, send)
+  expect(failed?.emailStatus).toBe('acceptance-unconfirmed')
+  expect(send).toHaveBeenCalledTimes(2)
+
+  const currentReceipt = await db.select({ messageId: invitationEmailAcceptances.providerMessageId })
+    .from(invitationEmailAcceptances)
+    .innerJoin(userInvitations, eq(userInvitations.id, invitationEmailAcceptances.invitationId))
+    .where(and(eq(userInvitations.userId, emailed.userId), isNull(userInvitations.revokedAt))).get()
+  expect(currentReceipt).toBeUndefined()
+
   await db.update(userSessions).set({ revokedAt: Date.now() }).where(eq(userSessions.id, sessionId))
   expect(await inviteAccount(db.$client, sessionToken, {
     ...input,
     username: `blocked-${userId}`,
     email: `blocked-${userId}@example.test`,
   })).toBeNull()
+  expect(await issueInvitationEmail(db, sessionToken, {
+    action: 'replace', userId: emailed.userId,
+  }, config, send)).toBeNull()
+  expect(send).toHaveBeenCalledTimes(2)
 })

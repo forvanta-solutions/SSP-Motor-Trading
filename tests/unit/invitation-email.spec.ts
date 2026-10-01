@@ -16,6 +16,8 @@ describe('invitation email', () => {
     expect(message.to).toEqual([{ email: input.recipientEmail }])
     expect(message.textContent)
       .toContain(`https://ssp.example.test/activate-invitation#token=${input.token}`)
+    expect(message.htmlContent)
+      .toContain(`href="https://ssp.example.test/activate-invitation#token=${input.token}"`)
     expect(message.textContent).toContain('expires 24 hours after the invitation was issued')
   })
 
