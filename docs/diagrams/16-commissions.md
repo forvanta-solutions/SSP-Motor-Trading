@@ -1,0 +1,28 @@
+# Representative commissions and payouts
+
+CEO-configured flat brackets apply to final approved selling price; no below-cost condition. Historical policy is preserved.
+
+```mermaid
+flowchart TD
+ A[Optional Representative assigned before handover] --> B[Confirm sale or assign later]
+ B --> C[Capture policy effective at original sale confirmation]
+ C --> D[Calculate estimated commission]
+ D --> E{Full verified payment AND completed handover?}
+ E -->|No| F[Remain estimated]
+ F -->|Payment or handover changes| E
+ E -->|Yes| G{Inactive Representative requires approval?}
+ G -->|Yes| H{CEO preserves entitlement?}
+ H -->|No| I[Not earned]
+ H -->|Yes| J[Mark earned]
+ G -->|No| J
+ J --> K[CEO approves full payout per sale]
+ K --> L[CEO or Manager records payout and evidence]
+ L --> M{Eligible verifier confirms payment?}
+ M -->|No| N[Retain pending or rejected record]
+ M -->|Yes| O[Commission settled]
+ D -->|Authorized sale price change| P[Recalculate using original policy]
+ P --> E
+ O -->|Refund or reduction| R[CEO review and correction]
+ R --> S[Record recoverable amount if applicable]
+ S --> T[CEO-authorized future offset]
+```
