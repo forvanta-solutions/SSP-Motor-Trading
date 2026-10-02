@@ -3,11 +3,11 @@ import type { drizzle } from 'drizzle-orm/d1'
 import { userRecoveryCodes } from '../../../database/schema/user-recovery-codes'
 import { userTotp } from '../../../database/schema/user-totp'
 import { users } from '../../../database/schema/users'
+import { recoveryCodePattern } from '../../../shared/validation/sign-in'
 import { digestOpaqueToken, generateOpaqueToken } from './opaque-token'
 
 type Database = ReturnType<typeof drizzle>
 const recoveryCodeCount = 8
-const recoveryCodePattern = /^[0-9a-f]{8}(?:-[0-9a-f]{8}){3}$/i
 
 /** The caller must show the codes only to the authenticated account and never log them. */
 export async function issueRecoveryCodes(
@@ -50,18 +50,15 @@ export async function issueRecoveryCodes(
   return values.map(value => value.replace(/(.{8})(?=.)/g, '$1-'))
 }
 
-/** Use only after password verification and rate limiting for the same account. */
-export async function consumeRecoveryCode(
-  db: Database,
-  userId: string,
-  code: string,
-  now = Date.now(),
-): Promise<boolean> {
+export async function digestRecoveryCode(code: string): Promise<string | null> {
   if (!recoveryCodePattern.test(code)) {
-    return false
+    return null
   }
 
-  const digest = await digestOpaqueToken(code.replaceAll('-', '').toLowerCase())
+  return digestOpaqueToken(code.replaceAll('-', '').toLowerCase())
+}
+
+export function unusedRecoveryCodeForAccount(db: Database, userId: string, digest: string) {
   const eligibleAccount = db.select({ id: users.id }).from(users)
     .innerJoin(userTotp, eq(userTotp.userId, users.id))
     .where(and(
@@ -72,13 +69,29 @@ export async function consumeRecoveryCode(
       isNotNull(userTotp.confirmedAt),
     ))
 
+  return and(
+    eq(userRecoveryCodes.codeDigest, digest),
+    isNull(userRecoveryCodes.consumedAt),
+    inArray(userRecoveryCodes.userId, eligibleAccount),
+  )
+}
+
+/** Use only after password verification and rate limiting for the same account. */
+export async function consumeRecoveryCode(
+  db: Database,
+  userId: string,
+  code: string,
+  now = Date.now(),
+): Promise<boolean> {
+  const digest = await digestRecoveryCode(code)
+
+  if (!digest) {
+    return false
+  }
+
   const consumed = await db.update(userRecoveryCodes)
     .set({ consumedAt: now })
-    .where(and(
-      eq(userRecoveryCodes.codeDigest, digest),
-      isNull(userRecoveryCodes.consumedAt),
-      inArray(userRecoveryCodes.userId, eligibleAccount),
-    ))
+    .where(unusedRecoveryCodeForAccount(db, userId, digest))
     .returning({ userId: userRecoveryCodes.userId })
 
   return consumed.length === 1

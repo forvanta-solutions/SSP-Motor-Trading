@@ -376,6 +376,31 @@ it('confirms TOTP with a current challenge and accepts each later login step onc
   expect(recoveryResults.filter(Boolean)).toHaveLength(1)
   expect(await consumeRecoveryCode(db, userId, firstRecoveryCode, signInTime)).toBe(false)
 
+  const recoveryCode = codes[1]
+
+  if (!recoveryCode) {
+    throw new Error('Expected a second recovery code for sign-in')
+  }
+
+  const recoveryCredentials = { username, password, recoveryCode }
+  expect(await signIn(db, { ...recoveryCredentials, password: 'incorrect password' }, key, signInClock))
+    .toBeNull()
+  expect(await signIn(db, { ...recoveryCredentials, totpCode }, key, signInClock)).toBeNull()
+
+  const recoverySessions = await Promise.all([
+    signIn(db, recoveryCredentials, undefined, signInClock),
+    signIn(db, recoveryCredentials, undefined, signInClock),
+  ])
+  const recovered = recoverySessions.find(result => result !== null)
+  expect(recoverySessions.filter(Boolean)).toHaveLength(1)
+
+  if (!recovered) {
+    throw new Error('Expected one session from recovery-code sign-in')
+  }
+
+  expect(await resolveSession(db, recovered.token, signInTime)).toMatchObject({ userId, role: 'ceo' })
+  expect(await signIn(db, recoveryCredentials, undefined, signInClock)).toBeNull()
+
   await db.update(users).set({ disabledAt: loginTime }).where(eq(users.id, userId))
   expect(await verifyLoginTotp(db, key, userId, codeForStep(loginStep + 1), loginTime + 30_000))
     .toBe(false)

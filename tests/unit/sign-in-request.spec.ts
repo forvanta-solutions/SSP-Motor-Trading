@@ -16,4 +16,13 @@ describe('sign-in request validation', () => {
     expect(signInSchema.safeParse({ ...credentials, password: 'a'.repeat(129) }).success).toBe(false)
     expect(signInSchema.safeParse({ ...credentials, role: 'admin' }).success).toBe(false)
   })
+
+  it('accepts one recovery code and rejects two second factors or a malformed code', () => {
+    const recoveryCode = '01234567-89abcdef-01234567-89abcdef'
+
+    expect(signInSchema.parse({ ...credentials, recoveryCode }).recoveryCode).toBe(recoveryCode)
+    expect(signInSchema.safeParse({ ...credentials, recoveryCode, totpCode: '005924' }).success)
+      .toBe(false)
+    expect(signInSchema.safeParse({ ...credentials, recoveryCode: 'invalid' }).success).toBe(false)
+  })
 })
