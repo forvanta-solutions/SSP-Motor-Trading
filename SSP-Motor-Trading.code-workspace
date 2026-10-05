@@ -1,0 +1,85 @@
+{
+  "folders": [
+    {
+      "name": "SSP Motor Trading",
+      "path": "."
+    }
+  ],
+  "settings": {
+    "editor.tabSize": 2,
+    "editor.insertSpaces": true,
+    "editor.formatOnSave": true,
+    "editor.wordWrap": "on",
+    "editor.minimap.enabled": false,
+    "editor.stickyScroll.enabled": true,
+    "editor.bracketPairColorization.enabled": true,
+    "editor.defaultFormatter": "esbenp.prettier-vscode",
+
+    "editor.codeActionsOnSave": {
+      "source.fixAll.eslint": "explicit"
+    },
+
+    "files.autoSave": "off",
+    "files.eol": "\n",
+    "files.insertFinalNewline": true,
+    "files.trimTrailingWhitespace": true,
+
+    "files.exclude": {
+      "**/.git": true,
+      "**/.nuxt": true,
+      "**/.output": true,
+      "**/.wrangler": true,
+      "**/node_modules": true
+    },
+
+    "search.exclude": {
+      "**/node_modules": true,
+      "**/.nuxt": true,
+      "**/.output": true,
+      "**/.wrangler": true,
+      "**/coverage": true,
+      "**/dist": true,
+      "**/package-lock.json": true
+    },
+
+    "typescript.tsdk": "node_modules/typescript/lib",
+    "typescript.updateImportsOnFileMove.enabled": "always",
+
+    "git.autofetch": true,
+    "git.confirmSync": true,
+    "git.enableSmartCommit": false,
+
+    "explorer.compactFolders": false,
+    "explorer.confirmDelete": true,
+
+    "[vue]": {
+      "editor.defaultFormatter": "Vue.volar"
+    },
+
+    "[markdown]": {
+      "editor.wordWrap": "on",
+      "editor.formatOnSave": false,
+      "files.trimTrailingWhitespace": false
+    },
+
+    "markdown.preview.scrollPreviewWithEditor": true,
+    "markdown.preview.scrollEditorWithPreview": true
+  },
+
+  "extensions": {
+    "recommendations": [
+      "Vue.volar",
+      "dbaeumer.vscode-eslint",
+      "esbenp.prettier-vscode",
+      "bradlc.vscode-tailwindcss",
+      "bierner.markdown-mermaid",
+      "yzhang.markdown-all-in-one",
+      "vitest.explorer",
+      "ms-playwright.playwright",
+      "eamodio.gitlens",
+      "usernamehw.errorlens",
+      "EditorConfig.EditorConfig",
+      "mikestead.dotenv"
+    ]
+  }
+}
