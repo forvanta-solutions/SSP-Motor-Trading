@@ -18,4 +18,7 @@ flowchart TD
  J --> K
  K --> L[Reflect in manual Customer Payment Statement]
  K --> M[Flag commission for review if applicable]
+ K --> N{Before handover and eligibility lost?}
+ N -->|Yes| O[Block handover; retain sale allocation and return to payment workflow]
+ N -->|No| P[Retain valid lifecycle state]
 ```

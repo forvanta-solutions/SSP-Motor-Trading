@@ -1,26 +1,34 @@
 # Payment recording and verification
 
-Customer payments only; no bank account balances or accounting. PAY independent, REC derived. Statement PDF is manual, not auto-emailed.
+PAY independent, REC derived. Multiple installments per stage; CEO or Manager records payments, Manager cannot verify own. No bank accounting. Statement PDF manual, not auto-emailed.
 
 ```mermaid
 flowchart TD
- A[Confirmed sale or customer import] --> B[CEO or Manager records payment]
- B --> C[Validate amount, method, date, evidence and allocation]
- C --> D{Valid and within outstanding balance?}
- D -->|No| E[Reject submission]
- D -->|Yes| F[Pending verification]
- F --> G{Eligible CEO or Manager verifies?}
- G -->|Reject| H[Retain rejected record and create new payment if needed]
- G -->|Verify| I{Cheque?}
- I -->|Yes| J[Confirm funds cleared]
- I -->|No| K[Mark verified]
- J --> K
- K --> L[Derive REC reference and update balance]
- L --> M[Refresh dashboards and evaluate eligibility]
- L --> N{Statement requested?}
- N -->|Yes| O[CEO or Manager manually generates PDF]
- N -->|No| P[Continue operations]
- M --> Q{Sale fully paid?}
- Q -->|Yes| R[Mark vehicle sold if not already handed over]
- Q -->|No| P
+A[Confirmed sale or customer import] --> B[Select applicable payment stage]
+ B --> C{Stage}
+ C -->|Advance| D[Customer import only]
+ C -->|Down payment| E[Customer down payment]
+ C -->|Final balance| F[Customer or finance company or both through separate records]
+ D --> G[Record payer, amount, method, date and evidence]
+ E --> G
+ F --> G
+ G --> H{Valid stage, allocation and amount?}
+ H -->|No| X[Reject submission]
+ H -->|Yes| I[Pending verification]
+ I --> J{Eligible verifier decision}
+ J -->|Reject| K[Retain rejected record; new payment if needed]
+ J -->|Verify| L{Cheque?}
+ L -->|Yes| M{Funds cleared?}
+ M -->|No| I
+ M -->|Yes| N[Atomically recheck limits and verify]
+ L -->|No| N
+ N --> O[Derive REC and update stage totals and net verified balance]
+ O --> P[Refresh dashboards]
+ O --> Q{Statement requested?}
+ Q -->|Yes| R[CEO or Manager manually generates PDF]
+ Q -->|No| S[Continue operations]
+ O --> T{Confirmed sale with all required stages and full settlement?}
+ T -->|No| S
+ T -->|Yes| U[Mark sold and financially eligible for handover]
+ S -->|Further installment required| B
 ```
