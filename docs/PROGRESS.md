@@ -1,0 +1,117 @@
+# Development progress
+
+Status: documentation prepared; repository implementation not verified. Do not mark tasks complete without evidence. Existing diagrams are separate and retained.
+
+## Documentation integration
+
+- [ ] Review eight essential Markdown files and reconcile with existing repository README.
+- [ ] Commit requirements, architecture, permissions, forms, documents, roadmap and tracker separately.
+- [ ] Review existing 33 diagrams against approved requirements.
+- [ ] Replace outdated customer PDF specimens before using them.
+
+## Implementation checklist
+
+### Foundation
+
+- [ ] Phase 1: Preserve old project and initialize fresh Nuxt
+  - [ ] Acceptance: archive branding/repo, pin versions, development server and baseline build work
+  - [ ] Relevant checks pass; commit and record evidence.
+- [ ] Phase 2: UI and shared tooling
+  - [ ] Acceptance: Nuxt UI/Tailwind/Geist, responsive layouts, lint/typecheck/test scripts
+  - [ ] Relevant checks pass; commit and record evidence.
+- [ ] Phase 3: D1/R2 foundations
+  - [ ] Acceptance: isolated bindings, Drizzle migrations, private/public file access, guarded write proof
+  - [ ] Relevant checks pass; commit and record evidence.
+- [ ] Phase 4: Authentication and accounts
+  - [ ] Acceptance: invitations, reset, TOTP, fixed sessions, unique users/CEO constraint
+  - [ ] Relevant checks pass; commit and record evidence.
+- [ ] Phase 5: Authorization and common services
+  - [ ] Acceptance: role/field guards, audit, validation, references, money/time, error handling; concurrency tests
+  - [ ] Relevant checks pass; commit and record evidence.
+### Core operations
+
+- [ ] Phase 6: Inventory and prices
+  - [ ] Acceptance: vehicle fields/photos, price approval/history, status/publication, no costs
+  - [ ] Relevant checks pass; commit and record evidence.
+- [ ] Phase 7: Customers and internal engagement
+  - [ ] Acceptance: unique identity, private ID, notes, enquiry inbox, archive restrictions
+  - [ ] Relevant checks pass; commit and record evidence.
+- [ ] Phase 8: Reservations
+  - [ ] Acceptance: atomic allocation, expiry/reminders, conversion at latest price
+  - [ ] Relevant checks pass; commit and record evidence.
+- [ ] Phase 9: Imports
+  - [ ] Acceptance: stock/customer branches, agreement/advance guard, BL/shipping/clearance, flexible down timing, cancellation/tracking model
+  - [ ] Relevant checks pass; commit and record evidence.
+### Sales and finance
+
+- [ ] Phase 10: Quotations
+  - [ ] Acceptance: approved dynamic variants, expiry/acceptance/revision, no allocation
+  - [ ] Relevant checks pass; commit and record evidence.
+- [ ] Phase 11: Sales and invoices
+  - [ ] Acceptance: draft allocation/expiry, Manager approval, signed agreement, invoice revisions, linked import transfer
+  - [ ] Relevant checks pass; commit and record evidence.
+- [ ] Phase 12: Payments/refunds
+  - [ ] Acceptance: stage targets, multi-installments, mixed payers, verification, transfer deduplication, refund/correction, manual statement
+  - [ ] Relevant checks pass; commit and record evidence.
+- [ ] Phase 13: Handovers
+  - [ ] Acceptance: checklist, review/CEO approval, atomic full settlement guard, linked import completion
+  - [ ] Relevant checks pass; commit and record evidence.
+- [ ] Phase 14: Commissions and customer PDF completion
+  - [ ] Acceptance: historical bracket policy, earned/payout/recovery, all six document variants and permissions
+  - [ ] Relevant checks pass; commit and record evidence.
+### Public website and engagement
+
+- [ ] Phase 15: Public website shell/CMS
+  - [ ] Acceptance: premium light English pages, revisions and consent
+  - [ ] Relevant checks pass; commit and record evidence.
+- [ ] Phase 16: Public vehicle catalogue
+  - [ ] Acceptance: 12/page, filters, correct labels, no private inventory or video
+  - [ ] Relevant checks pass; commit and record evidence.
+- [ ] Phase 17: Public engagement
+  - [ ] Acceptance: enquiry, appointments, test-drive/import requests, Turnstile/rate limiting, confirmation email
+  - [ ] Relevant checks pass; commit and record evidence.
+- [ ] Phase 18: Public import tracking and content
+  - [ ] Acceptance: reference+phone sanitized milestones, disable at completion, FAQ/testimonials/privacy/terms
+  - [ ] Relevant checks pass; commit and record evidence.
+### Dashboards and notifications
+
+- [ ] Phase 19: Five dashboards
+  - [ ] Acceptance: authorized metrics, period comparisons, drill-down and operational tables; no reports
+  - [ ] Relevant checks pass; commit and record evidence.
+- [ ] Phase 20: Notifications and scheduled tasks
+  - [ ] Acceptance: persistent 90-day notifications, 60s poll, expiry jobs, delivery status/retries, no excluded events
+  - [ ] Relevant checks pass; commit and record evidence.
+### Infrastructure and recovery
+
+- [ ] Phase 21: Infrastructure and deployment
+  - [ ] Acceptance: local/staging/prod separation, CI, manual deploy/migration and rollback process
+  - [ ] Relevant checks pass; commit and record evidence.
+- [ ] Phase 22: Backup/recovery
+  - [ ] Acceptance: daily 03:00 SL backups, retention, encrypted offline copy, isolated restore drill
+  - [ ] Relevant checks pass; commit and record evidence.
+### Validation
+
+- [ ] Phase 23: System validation
+  - [ ] Acceptance: 80% business logic coverage target, dataset/concurrency, security, recovery, browser and role acceptance tests
+  - [ ] Relevant checks pass; commit and record evidence.
+### Launch
+
+- [ ] Phase 24: Pilot and launch
+  - [ ] Acceptance: training, limited pilot, CEO/operator approval, production smoke tests, first two weeks daily review
+  - [ ] Relevant checks pass; commit and record evidence.
+
+## Evidence log
+
+| Date | Phase/task | Commit | Verification |
+|---|---|---|---|
+| — | No implementation verified | — | — |
+
+## Open items
+
+- Confirm actual repository state and preserve existing branding before initialization.
+- Legal review of consolidated statements, invoices and contractual wording.
+- Decide physical schema, API contracts and runtime-compatible libraries during relevant phases.
+- Review proposed form/permission details before enabling them.
+- Validate full settlement and allocation guards against concurrency.
+
+Update only after real checks; record blockers and never infer completion from a diagram or plan.
