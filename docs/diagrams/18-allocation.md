@@ -17,9 +17,9 @@ stateDiagram-v2
  LinkedSaleDraft --> ConfirmedImportSale: Required approvals and transfer
  Confirmed --> Sold: Full verified payment
  ConfirmedImportSale --> Sold: Full verified payment
- Confirmed --> HandedOver: Approved outstanding balance
- ConfirmedImportSale --> HandedOver: Approved outstanding balance
- Sold --> HandedOver: Finalize handover
+ Sold --> Confirmed: Balance reopens on ordinary sale
+ Sold --> ConfirmedImportSale: Balance reopens on linked import sale
+ Sold --> HandedOver: Atomic finalization with full settlement recheck
  Confirmed --> SettlementPending: CEO cancels
  ConfirmedImportSale --> SettlementPending: CEO cancels
  Sold --> SettlementPending: Eligible CEO cancellation before handover
@@ -28,3 +28,5 @@ stateDiagram-v2
  ImportAllocated --> Unallocated: CEO-approved release after settlement
  HandedOver --> [*]
 ```
+
+The return from Sold preserves the original sale channel and exclusive allocation; it must not release the vehicle. Financial eligibility also requires all applicable payment stages to be satisfied.

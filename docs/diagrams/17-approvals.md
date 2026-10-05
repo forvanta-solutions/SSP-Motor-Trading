@@ -1,6 +1,6 @@
 # Shared approval pattern
 
-Approval authority varies by module. CEO can self-approve unless independent verification is required. Managers cannot verify their own payments or payouts.
+Approval authority varies by module. CEO can self-approve unless independent verification is required. Managers cannot verify their own payments or payouts. No approval, including CEO approval, can waive full verified settlement before handover.
 
 ```mermaid
 flowchart TD
@@ -14,6 +14,8 @@ flowchart TD
  D -->|Approve| G[Record actor, date and approved version]
  G --> H{Material change before execution?}
  H -->|Yes| B
- H -->|No| I[Execute authorized transition]
+ H -->|No| K{Mandatory business conditions satisfied?}
+ K -->|No| L[Block execution]
+ K -->|Yes| I[Execute authorized transition]
  I --> J[Audit and applicable notification]
 ```
