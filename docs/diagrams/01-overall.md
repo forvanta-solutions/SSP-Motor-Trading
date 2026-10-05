@@ -10,7 +10,9 @@ flowchart TD
  C[Customer-specific import enquiry] --> U[Register customer CUS]
  U --> Q[Optional import quotation]
  Q --> IA[Signed import agreement and CEO approval]
- IA --> AP[Verify required advance]
+ IA --> AP[Verify required advance in full]
+ IA -.-> DP[Collect separate down payment at agreed time]
+ DP -.-> TR
  AP --> CI[Purchase and import allocated vehicle]
  CI --> R[Clear customs and finalize import price]
  V --> P[Approve selling price]
@@ -25,19 +27,20 @@ flowchart TD
  RE --> S
  R --> S
  S --> SA[Approve price and required sale approvals]
- SA --> AG[Signed sale agreement]
+ SA --> PLAN[Validate payment arrangement]
+ PLAN --> AG[Signed sale agreement]
  AG --> TR{Linked import payments?}
  TR -->|Yes| T[CEO approves payment transfer]
  TR -->|No| SC[Confirm sale]
  T --> SC
  SC --> INV[Issue invoice]
- INV --> PAY[Record and verify payments]
- PAY --> F{Fully paid?}
+ INV --> PAY[Verify required down payment and final settlement]
+ PAY --> F{All required stages verified and zero balance?}
+ F -->|No| PAY
  F -->|Yes| H[Handover review and authorization]
- F -->|No| G{CEO approves balance and deadline?}
- G -->|No| PAY
- G -->|Yes| H
- H --> DONE[Finalize handover]
+ H --> CHECK{Full settlement and all conditions still valid?}
+ CHECK -->|No| PAY
+ CHECK -->|Yes| DONE[Atomically finalize handover]
  DONE --> END[Complete sale and linked customer import]
  END --> COMM[Evaluate commission eligibility]
  PAY -.-> DASH[Role dashboards]

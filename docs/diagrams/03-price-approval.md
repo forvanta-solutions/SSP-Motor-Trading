@@ -17,5 +17,8 @@ flowchart TD
  H -->|Yes| I{CEO approves negotiated price?}
  I -->|No| G
  I -->|Yes| J
- J --> K[Use agreed price for invoice]
+ J --> V{Payment arrangement valid at agreed price?}
+ V -->|No| R[Revise agreed payment arrangement and obtain required approvals]
+ R --> V
+ V -->|Yes| K[Use agreed price for invoice]
 ```

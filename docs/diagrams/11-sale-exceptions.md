@@ -16,9 +16,12 @@ flowchart TD
  B -->|Confirmed price revision| P[Request new agreed price]
  P --> Q{CEO approves?}
  Q -->|No| R[Keep current invoice]
- Q -->|Yes| S[Preserve original invoice and issue revised version]
+ Q -->|Yes| PLAN[Validate revised payment arrangement and customer agreement as applicable]
+ PLAN --> S[Preserve original invoice and issue revised version]
  S --> T[Recalculate balance and commission using original policy]
- T --> U{Excess verified payment?}
+ T --> RECHECK[Re-evaluate financial eligibility and block handover if no longer eligible]
+ RECHECK --> U{Excess verified payment?}
  U -->|Yes| V[Authorized refund settlement]
- U -->|No| W[Continue sale workflow]
+ U -->|No| W[Continue payment workflow until full settlement]
+ V --> W
 ```

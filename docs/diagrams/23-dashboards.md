@@ -21,3 +21,5 @@ flowchart TD
  S --> X
  R --> X
 ```
+
+Retain existing verified payments, outstanding and overdue balances before handover. Remove outstanding-balance handover exceptions. Proposed additional CEO/Manager indicators (not confirmed): advance received, down payment received/pending, finance settlement pending and fully paid vehicles awaiting handover.

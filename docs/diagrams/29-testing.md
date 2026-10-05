@@ -20,3 +20,5 @@ flowchart TD
  L --> M[Daily operational review for two weeks]
  M --> N[Monthly maintenance]
 ```
+
+Mandatory payment tests: separate advance and down payment; editable Rs. 35 million default and manual lower amount; combined targets within price; multiple installments; flexible import timing; mixed final settlement sources; no duplicate import transfer; cleared cheque verification; no concurrent overpayment; manager self-verification blocked; finance approval alone never qualifies; refund/reversal/price revision reopens pre-handover eligibility; atomic finalization rejects stale approvals or nonzero balance even for CEO. Test exact zero and currency precision boundaries.

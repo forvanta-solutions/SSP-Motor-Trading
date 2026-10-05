@@ -22,6 +22,8 @@ flowchart TD
  PRIV --> R
  R --> G[Confirm sale after arrival]
  G --> F[Full verified payment marks sold]
- F --> HAND[Handed over]
- G -->|CEO-approved outstanding balance handover| HAND
+ F --> CHECK{Full settlement and handover conditions still valid?}
+ CHECK -->|Yes| HAND[Handed over]
+ CHECK -->|Balance reopens| G
+ CHECK -->|Other condition missing| F
 ```

@@ -35,8 +35,13 @@ Copy `docs/diagrams/` into the project root. GitHub renders fenced Mermaid block
 - [Testing and production readiness](29-testing.md)
 - [Implementation roadmap](30-roadmap.md)
 
+- [Payment arrangements](31-payment-arrangements.md)
+- [Finance company settlement](32-finance-company-settlement.md)
+- [Payment status and handover eligibility](33-payment-status.md)
+
 ## Review notes
 
+- Latest payment policy: separate mandatory customer-import advance, mandatory down payment for all sales (default Rs. 35 million editable; manually lower where necessary), flexible import down payment timing, multiple installments per stage, final settlement by customer or finance company or both. Full verified settlement before handover is mandatory with no exceptions.
 - Latest confirmed scope: no vehicle costs, maintenance, discounts, charges, profit or dedicated reports.
 - Six transactional PDF document types; payment statements generated manually. No separate correction or invoice adjustment PDF. Legal invoice/receipt requirements remain unverified.
 - 11 independent reference counters and two derived references.

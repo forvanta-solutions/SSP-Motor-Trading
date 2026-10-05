@@ -19,3 +19,5 @@ flowchart TD
  R --> V
  V --> D[Authorized download or applicable manual delivery]
 ```
+
+Quotation and agreement show the required advance (customer imports only), separate down payment, timing and planned final settlement source. Payment statements show verified installments by stage and payer, refunds, corrections and net balance; transferred payments appear once. Handover acknowledgement confirms full settlement, without any outstanding-balance exception. Sales Invoice and Refund Voucher remain unchanged in scope.

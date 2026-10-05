@@ -22,3 +22,5 @@ flowchart TD
  P[Daily cleanup] --> Q[Expire tokens and old notifications]
  R[Daily backup] --> S[Backup completion or failure alert]
 ```
+
+Remove outstanding-balance handover authorization notifications. Retain handover review/finalization approval and payment verification notifications. No automatic payment statement generation or email; statement downloads remain manual.

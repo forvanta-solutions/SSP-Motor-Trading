@@ -9,7 +9,8 @@ flowchart TD
  C[Linked customer import at approved final price] --> D
  D --> L[Acquire or transfer exclusive allocation]
  L --> P[Agree selling price and optional Representative]
- P --> N{Price changed from approved basis?}
+ P --> PLAN[Validate advance if applicable, down payment and settlement plan]
+ PLAN --> N{Price changed from approved basis?}
  N -->|Yes| PA{CEO approves price?}
  PA -->|No| P
  N -->|No| M{Manager created?}
@@ -25,7 +26,9 @@ flowchart TD
  TR --> S
  S --> INV[Issue Sales Invoice]
  INV --> PAY[Payment verification workflow]
- PAY --> H[Handover workflow]
+ PAY --> FULL{Required stages verified and full price received?}
+ FULL -->|No| PAY
+ FULL -->|Yes| H[Handover workflow]
  H --> DONE[Completed sale]
  D -->|Ordinary draft expires after 24 hours| EX[Expire and release allocation]
  D -->|Customer import draft| KEEP[No automatic expiry]

@@ -18,6 +18,13 @@ erDiagram
  IMPORT_ORDER o|--o{ SALE : linked_to
  SALE ||--o{ INVOICE_VERSION : billed_by
  SALE ||--o{ HANDOVER_ATTEMPT : delivered_by
+ IMPORT_ORDER o|--o| PAYMENT_ARRANGEMENT : initially_agrees
+ SALE o|--o| PAYMENT_ARRANGEMENT : uses
+ PAYMENT_ARRANGEMENT ||--|{ PAYMENT_STAGE : specifies
+ PAYMENT_STAGE ||--o{ PAYMENT : classifies
+ SALE ||--o{ FINANCING_RECORD : may_have
+ IMPORT_ORDER o|--o{ FINANCING_RECORD : may_initiate
+ FINANCING_RECORD o|--o{ PAYMENT : funds
  PAYMENT ||--|{ PAYMENT_ALLOCATION : allocated_through
  SALE o|--o{ PAYMENT_ALLOCATION : receives
  IMPORT_ORDER o|--o{ PAYMENT_ALLOCATION : receives
@@ -29,3 +36,5 @@ erDiagram
  COMMISSION_POLICY ||--o{ COMMISSION : calculates
  COMMISSION ||--o{ COMMISSION_PAYOUT : settlement_history
 ```
+
+Proposed conceptual payment arrangement: advance target (import only), separate down payment target, final balance and timing/source; preserve arrangement history and reconcile on transfer or price revision. Payment records retain stage and payer. A financing approval is not a payment. Exact cardinalities, constraints and physical tables remain subject to design review.

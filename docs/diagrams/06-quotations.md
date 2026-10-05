@@ -6,7 +6,8 @@ One PDF template for local and import offers. No inventory allocation.
 flowchart TD
  A[CEO Manager or Staff creates quotation] --> B[Select registered customer and vehicle or specifications]
  B --> C[Set quoted price and expiry]
- C --> D{CEO or Manager approves?}
+ C --> P[Set advance if import, separate down payment and final settlement plan]
+ P --> D{CEO or Manager approves?}
  D -->|Reject| A
  D -->|Approve| E[Generate Vehicle Quotation PDF]
  E --> F[Issue manually]
@@ -16,7 +17,7 @@ flowchart TD
  H --> J{Conversion target}
  J -->|Sale| K[Create sale draft with allocation checks]
  J -->|Import| L[Create customer import draft]
- E -->|Price revision| M[Create revision]
- M --> D
+ E -->|Price or payment arrangement revision| M[Create revision]
+ M --> C
  I -->|Renew| M
 ```
