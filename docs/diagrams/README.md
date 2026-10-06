@@ -46,5 +46,5 @@ Copy `docs/diagrams/` into the project root. GitHub renders fenced Mermaid block
 - Six transactional PDF document types; payment statements generated manually. No separate correction or invoice adjustment PDF. Legal invoice/receipt requirements remain unverified.
 - 11 independent reference counters and two derived references.
 - Diagram branches represent conceptual workflows; exact state names, approval invalidation and technical data constraints need implementation review.
-- Sale-specific price negotiation, invoice version numbering, technical architecture and some operational details are recommendations rather than separately approved specifications.
+- Transaction-specific negotiated prices require CEO approval and do not automatically update the public listing price. See the business requirements and architecture for the status of implementation details.
 - No repository changes performed. Mermaid syntax uses standard flowchart, stateDiagram-v2 and erDiagram constructs; rendering has not been tested in GitHub.

@@ -10,7 +10,8 @@ Approved stack and proposed implementation boundaries. [Requirements](REQUIREMEN
 | Components and styling | Nuxt UI, Tailwind CSS, Geist |
 | Client state | Pinia and composables |
 | Server | Nitro REST API, modular monolith |
-| Persistence | Drizzle ORM, Cloudflare D1 (`ssp-db`) |
+| Validation | Zod for shared schemas and server-side input validation |
+| Persistence | Drizzle ORM, Cloudflare D1 (production database `ssp-db`, intended binding `DB`) |
 | Files | Cloudflare R2 |
 | Runtime | Cloudflare Workers |
 | Email / spam | Brevo / Cloudflare Turnstile |
@@ -19,6 +20,8 @@ Approved stack and proposed implementation boundaries. [Requirements](REQUIREMEN
 Pin compatible versions and check runtime compatibility during initialization; no assumption that a Node-only library works in Workers. Free-tier-first; monitor capacity, storage, execution and email quotas and upgrade when needed. No dedicated report engine.
 
 ## Proposed organization
+
+Launch with one operating branch. Design the database to support future branches.
 
 ```text
 app/                 # Nuxt pages, layouts, components, composables, stores
@@ -44,6 +47,8 @@ Use UUID internal keys, unique immutable human references, atomic sequence alloc
 Use idempotency for retryable writes and unique event keys; commit durable business state before external email/PDF side effects, with retry/reconciliation. Preserve versions of issued documents; R2 writes cannot be assumed atomic with D1. Reconcile missing/orphan objects. No automatic payment statement generation/email.
 
 ## Security
+
+Nuxt Auth Utils is the preferred authentication solution, subject to Cloudflare Workers compatibility and security verification during the authentication phase.
 
 Username/password invitation flow, single-use hashed tokens, strong password hashing compatible with Workers, mandatory TOTP for Admin/CEO, hashed recovery codes, fixed eight-hour revocable sessions, secure HttpOnly cookies, CSRF protection for state-changing cookie requests, HTTPS, rate limiting and Turnstile on public forms. Enforce server permissions on every route and object; sensitive ID files only CEO/Manager (Staff upload only), no public/private key mixing. Validate file size/type/content, generate storage keys, restrict signed downloads or authenticated streaming; public optimized photos only. Avoid personal identifiers, credentials and payment evidence in logs. Audit approvals, rejected/verified payments, corrections, price revisions, allocations, account actions and document issuance. Separate privileged backups and destructive restore from ordinary application permissions. Secrets stored outside Git.
 

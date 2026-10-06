@@ -1,12 +1,13 @@
 # Development progress
 
-Status: documentation prepared; repository implementation not verified. Do not mark tasks complete without evidence. Existing diagrams are separate and retained.
+Status: repository audit and targeted documentation reconciliation verified. Nuxt initialization is pending.
 
 ## Documentation integration
 
-- [ ] Review eight essential Markdown files and reconcile with existing repository README.
+- [x] Review the eight core Markdown files against the repository README.
 - [ ] Commit requirements, architecture, permissions, forms, documents, roadmap and tracker separately.
-- [ ] Review existing 33 diagrams against approved requirements.
+- [x] Review all 33 workflow diagram sources and reconcile the approved corrections in Diagrams 03, 05, and 09.
+- [x] Record the approved architecture clarifications and establish root Codex instructions.
 - [ ] Replace outdated customer PDF specimens before using them.
 
 ## Implementation checklist
@@ -104,11 +105,11 @@ Status: documentation prepared; repository implementation not verified. Do not m
 
 | Date | Phase/task | Commit | Verification |
 |---|---|---|---|
-| — | No implementation verified | — | — |
+| 2026-12-08 | Initial audit and documentation reconciliation | Base `d98f29e` | Inspected checkout, local history, configured remote host, and available tools. Reviewed requirements and diagram sources. No application implementation verified. |
 
 ## Open items
 
-- Confirm actual repository state and preserve existing branding before initialization.
+- Locate any legacy application or branding assets outside the available repository history and preserve them before initialization if available.
 - Legal review of consolidated statements, invoices and contractual wording.
 - Decide physical schema, API contracts and runtime-compatible libraries during relevant phases.
 - Review proposed form/permission details before enabling them.

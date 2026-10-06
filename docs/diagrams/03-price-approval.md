@@ -1,6 +1,6 @@
 # Selling price approval
 
-Negotiated sale price is proposed to be transaction-specific; public listing price is not automatically changed.
+A negotiated selling price applies to the specific transaction and requires CEO approval. Approval leaves the vehicle's public listing price unchanged.
 
 ```mermaid
 flowchart TD
