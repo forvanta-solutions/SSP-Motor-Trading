@@ -25,7 +25,9 @@ Requirements take precedence over diagrams and proposed implementation details. 
 
 ## Development setup
 
-The application is planned for fresh initialization after preserving the old repository and branding. The following commands are intended **after** the Nuxt project, lockfile and npm scripts exist; they are not evidence of a currently runnable application.
+Build the Nuxt application from scratch. The [legacy SSP application](https://github.com/scredy/ssp_v1) is a read-only source for reusable assets and implementation references. Keep its code, business data, and unapproved functionality out of the new application. Local copies of the [legacy branding files](https://github.com/scredy/ssp_v1/tree/b7e0e2aa5154795b42b97a9fe76359ba026a16cf/apps/web/public/branding) are kept in the ignored `docs/reference-assets/` directory. Copy individual assets into the application only when needed and approved for use. Confirm official branding and updated PDF specimens in their relevant phases. Those materials are not prerequisites for Phase 1.
+
+The following commands apply after the Nuxt project, lockfile, and corresponding npm scripts exist.
 
 ```sh
 npm ci

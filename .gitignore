@@ -29,3 +29,7 @@ test-results/
 .DS_Store
 Thumbs.db
 AGENTS.md
+
+# Local legacy reference assets
+/docs/reference-assets/*
+docs/reference-assets/ssp-v1/branding/ssp-apple-icon.png

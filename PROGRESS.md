@@ -15,7 +15,7 @@ Status: repository audit and targeted documentation reconciliation verified. Nux
 ### Foundation
 
 - [ ] Phase 1: Preserve old project and initialize fresh Nuxt
-  - [ ] Acceptance: archive branding/repo, pin versions, development server and baseline build work
+  - [ ] Acceptance: preserve legacy references, pin versions and commit the lockfile, verify clean install, dev startup, and local Workers output
   - [ ] Relevant checks pass; commit and record evidence.
 - [ ] Phase 2: UI and shared tooling
   - [ ] Acceptance: Nuxt UI/Tailwind/Geist, responsive layouts, lint/typecheck/test scripts
@@ -106,10 +106,11 @@ Status: repository audit and targeted documentation reconciliation verified. Nux
 | Date | Phase/task | Commit | Verification |
 |---|---|---|---|
 | 2026-12-08 | Initial audit and documentation reconciliation | Base `d98f29e` | Inspected checkout, local history, configured remote host, and available tools. Reviewed requirements and diagram sources. No application implementation verified. |
+| 2026-12-08 | Legacy reference inventory and preservation | Legacy `b7e0e2a` | Preserved eight [branding reference files](https://github.com/scredy/ssp_v1/tree/b7e0e2aa5154795b42b97a9fe76359ba026a16cf/apps/web/public/branding) locally under the ignored `docs/reference-assets/` directory. Verified each copy against its original Git blob hash. Official branding approval and Nuxt initialization are pending. |
 
 ## Open items
 
-- Locate any legacy application or branding assets outside the available repository history and preserve them before initialization if available.
+- Confirm the official SSP branding source and obtain updated customer PDF specimens in their relevant development phases. Phase 1 can proceed while these are pending.
 - Legal review of consolidated statements, invoices and contractual wording.
 - Decide physical schema, API contracts and runtime-compatible libraries during relevant phases.
 - Review proposed form/permission details before enabling them.

@@ -4,7 +4,7 @@ Eight milestones and 24 phases, matching diagram 30. Phase titles and deliverabl
 
 | Phase | Deliverable | Acceptance criteria |
 |---:|---|---|
-| 1 | Preserve old project and initialize fresh Nuxt | archive branding/repo, pin versions, development server and baseline build work |
+| 1 | Preserve legacy references and initialize fresh Nuxt | record the legacy repository and reusable references, pin versions and commit the lockfile, verify clean install, dev startup, and local Workers output |
 | 2 | UI and shared tooling | Nuxt UI/Tailwind/Geist, responsive layouts, lint/typecheck/test scripts |
 | 3 | D1/R2 foundations | isolated bindings, Drizzle migrations, private/public file access, guarded write proof |
 | 4 | Authentication and accounts | invitations, reset, TOTP, fixed sessions, unique users/CEO constraint |
@@ -30,6 +30,8 @@ Eight milestones and 24 phases, matching diagram 30. Phase titles and deliverabl
 | 24 | Pilot and launch | training, limited pilot, CEO/operator approval, production smoke tests, first two weeks daily review |
 
 ## Milestones
+
+Official branding and updated customer PDF specimens are due in the relevant development phases and are not Phase 1 acceptance criteria.
 
 1. Foundation (1–5): no business module until shared guard and persistence foundations verified.
 2. Core operations (6–9): inventory/customer/allocation prerequisites. Import advance verification requires a minimal tested payment service and import agreement capability during phase 9, expanded in 12/14; do not bypass payment guard until later phase.
