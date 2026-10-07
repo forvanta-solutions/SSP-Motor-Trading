@@ -85,6 +85,13 @@
       "when": 1796789435619,
       "tag": "0011_user_recovery_codes",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1796791267581,
+      "tag": "0012_account_deactivations",
+      "breakpoints": true
     }
   ]
 }
