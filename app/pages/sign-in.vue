@@ -37,7 +37,14 @@ async function submitSignIn() {
     await $fetch('/api/auth/login', { method: 'POST', body: parsed.data })
     password.value = ''
     secondFactor.value = ''
-    await navigateTo(route.query.next === 'recovery-codes' ? '/account/recovery-codes' : '/')
+    const accountPages = {
+      'recovery-codes': '/account/recovery-codes',
+      'accounts': '/account/accounts',
+    } as const
+
+    const next = route.query.next
+    const destination = next === 'recovery-codes' || next === 'accounts' ? accountPages[next] : '/'
+    await navigateTo(destination)
   } catch {
     errorMessage.value = 'Sign-in failed. Check your credentials and use a fresh code.'
   } finally {
