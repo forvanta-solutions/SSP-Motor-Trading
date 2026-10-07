@@ -62,7 +62,7 @@ describe('local password reset endpoint', () => {
   })
 
   it('replies identically for known and unknown addresses without waiting for delivery', async () => {
-    const delivery = Promise.withResolvers<void>()
+    const delivery = Promise.withResolvers<undefined>()
     const deliver = vi.fn(() => delivery.promise)
     vi.mocked(createPasswordResetDelivery).mockReturnValue(deliver)
     vi.mocked(requestPasswordReset).mockImplementation(async (_db, address, send) => {
@@ -87,7 +87,7 @@ describe('local password reset endpoint', () => {
 
       expect(background).toHaveLength(2)
     } finally {
-      delivery.resolve()
+      delivery.resolve(undefined)
       await Promise.all(background)
     }
 
