@@ -1,6 +1,9 @@
 <script setup lang="ts">
+definePageMeta({ layout: 'account' })
+
 const page = ref(1)
 const { data, status, error, refresh } = await useFetch('/api/auth/accounts', {
+  key: 'admin-account-list',
   query: { page },
   server: false,
 })

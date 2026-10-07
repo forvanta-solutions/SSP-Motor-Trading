@@ -1,4 +1,6 @@
 <script setup lang="ts">
+definePageMeta({ layout: 'account' })
+
 const access = ref<'loading' | 'allowed' | 'unavailable'>('loading')
 const generating = ref(false)
 const codes = ref<string[]>([])
