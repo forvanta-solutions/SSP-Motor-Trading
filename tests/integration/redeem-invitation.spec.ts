@@ -5,6 +5,7 @@ import { and, eq, isNull } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { accountDeactivations } from '../../database/schema/account-deactivations'
 import { invitationEmailAcceptances } from '../../database/schema/invitation-email-acceptances'
 import { passwordResetLifetimeMs, passwordResetTokens } from '../../database/schema/password-reset-tokens'
 import { totpEnrollmentChallenges } from '../../database/schema/totp-enrollment-challenges'
@@ -14,6 +15,7 @@ import { sessionLifetimeMs, userSessions } from '../../database/schema/user-sess
 import { userTotp } from '../../database/schema/user-totp'
 import { users } from '../../database/schema/users'
 import { createInvitationToken } from '../../server/services/auth/invitation-token'
+import { deactivateAccount } from '../../server/services/auth/deactivate-account'
 import { issueInvitationEmail } from '../../server/services/auth/issue-invitation-email'
 import { inviteAccount } from '../../server/services/auth/invite-account'
 import { recordInvitationEmailAcceptance } from '../../server/services/auth/record-invitation-email-acceptance'
@@ -564,6 +566,39 @@ describe('invitation redemption in D1', () => {
   expect(await verifyLogin(db, username, password)).toBeNull()
   expect(await signIn(db, { username, password })).toBeNull()
   })
+})
+
+it('audits one concurrent deactivation and revokes the affected sessions', async () => {
+  const { userId: adminId } = await createFixture('valid')
+  const { userId } = await createFixture('valid')
+  const now = Date.now()
+  const adminToken = generateOpaqueToken()
+  const staffToken = generateOpaqueToken()
+
+  await db.update(users).set({ activatedAt: now, passwordHash: 'synthetic fixture' })
+    .where(eq(users.id, userId))
+  await db.update(users).set({ role: 'admin', activatedAt: now, passwordHash: 'synthetic fixture' })
+    .where(eq(users.id, adminId))
+  await db.insert(userSessions).values([
+    { id: crypto.randomUUID(), userId: adminId, tokenDigest: await digestOpaqueToken(adminToken), createdAt: now, expiresAt: now + sessionLifetimeMs, mfaVerifiedAt: now },
+    { id: crypto.randomUUID(), userId, tokenDigest: await digestOpaqueToken(staffToken), createdAt: now, expiresAt: now + sessionLifetimeMs },
+  ])
+
+  expect(await resolveSession(db, staffToken)).toMatchObject({ userId })
+  expect(await deactivateAccount(db.$client, staffToken, userId, 'Unauthorized attempt')).toBe(false)
+  const results = await Promise.all([
+    deactivateAccount(db.$client, adminToken, userId, 'First reason'),
+    deactivateAccount(db.$client, adminToken, userId, 'Second reason'),
+  ])
+
+  expect(results.filter(Boolean)).toHaveLength(1)
+  const events = await db.select().from(accountDeactivations).where(eq(accountDeactivations.userId, userId))
+  expect(events).toHaveLength(1)
+  expect(events[0]).toMatchObject({ actorId: adminId, reason: results[0] ? 'First reason' : 'Second reason' })
+  expect(await db.select().from(userSessions).where(eq(userSessions.userId, userId)).get())
+    .toMatchObject({ revokedAt: events[0]?.deactivatedAt })
+  expect(await resolveSession(db, staffToken)).toBeNull()
+  expect(await resolveSession(db, adminToken)).toMatchObject({ userId: adminId })
 })
 
 it('allows only an active Admin session with MFA to invite a non-Admin account', async () => {
