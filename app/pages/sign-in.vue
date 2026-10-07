@@ -86,6 +86,7 @@ async function submitSignIn() {
       <div class="flex flex-wrap items-center gap-3">
         <UButton type="submit" :loading="submitting" :disabled="submitting">Sign in</UButton>
         <NuxtLink to="/forgot-password" class="text-sm text-primary underline">Forgot password?</NuxtLink>
+        <NuxtLink to="/setup-authenticator" class="text-sm text-primary underline">Set up authenticator</NuxtLink>
       </div>
     </form>
   </UCard>
