@@ -60,6 +60,7 @@ async function submitDeactivation() {
       <NuxtLink to="/sign-in?next=accounts" class="underline">Sign in</NuxtLink>
     </div>
     <template v-else-if="data">
+      <UButton to="/account/invite" variant="outline">Invite a test account</UButton>
       <p v-if="!data.accounts.length">No accounts on this page.</p>
       <ul v-else class="divide-y divide-default">
         <li v-for="account in data.accounts" :key="account.id" class="flex flex-wrap items-center justify-between gap-3 py-3">
