@@ -92,6 +92,13 @@
       "when": 1796791267581,
       "tag": "0012_account_deactivations",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "6",
+      "when": 1796792893584,
+      "tag": "0013_account_password_changes",
+      "breakpoints": true
     }
   ]
 }
