@@ -11,6 +11,9 @@ const selected = ref<{ id: string, name: string } | null>(null)
 const reason = ref('')
 const saving = ref(false)
 const feedback = ref('')
+const invitationAction = ref<{ account: { id: string, name: string }, action: 'replace' | 'revoke' } | null>(null)
+const replacementLink = ref('')
+const actionInProgress = computed(() => saving.value || selected.value !== null || invitationAction.value !== null || !!replacementLink.value)
 
 useSeoMeta({ title: 'Manage accounts', robots: 'noindex, nofollow' })
 
@@ -25,6 +28,45 @@ function changePage(nextPage: number) {
   reason.value = ''
   feedback.value = ''
   page.value = nextPage
+}
+
+function selectInvitation(account: { id: string, name: string }, action: 'replace' | 'revoke') {
+  invitationAction.value = { account, action }
+  feedback.value = ''
+}
+
+async function submitInvitationAction() {
+  const selection = invitationAction.value
+  if (!selection || saving.value) return
+
+  saving.value = true
+  feedback.value = ''
+  try {
+    if (selection.action === 'replace') {
+      const invitation = await $fetch(`/api/auth/invitations/${selection.account.id}/replace`, { method: 'POST' })
+      const link = new URL('/activate-invitation', window.location.origin)
+      link.hash = new URLSearchParams({ token: invitation.token }).toString()
+      replacementLink.value = link.href
+      feedback.value = 'Replacement link created. The previous link is invalid.'
+    } else {
+      await $fetch(`/api/auth/invitations/${selection.account.id}/revoke`, { method: 'POST' })
+      feedback.value = 'Invitation revoked. The account is still pending.'
+    }
+    invitationAction.value = null
+  } catch {
+    feedback.value = 'The invitation request failed. It may no longer be pending, or your session may have expired.'
+  } finally {
+    saving.value = false
+  }
+}
+
+async function copyReplacementLink() {
+  try {
+    await navigator.clipboard.writeText(replacementLink.value)
+    feedback.value = 'Replacement link copied.'
+  } catch {
+    feedback.value = 'Clipboard unavailable. Select and copy the link manually.'
+  }
 }
 
 async function submitDeactivation() {
@@ -72,11 +114,15 @@ async function submitDeactivation() {
             v-if="account.status === 'active' && ['manager', 'staff', 'representative'].includes(account.role)"
             color="neutral"
             variant="outline"
-            :disabled="saving || selected !== null"
+            :disabled="actionInProgress"
             @click="selectAccount(account)"
           >
             Deactivate
           </UButton>
+          <div v-if="account.status === 'pending' && account.isTestAccount && account.role !== 'admin'" class="flex flex-wrap gap-2">
+            <UButton color="neutral" variant="outline" :disabled="actionInProgress" @click="selectInvitation(account, 'replace')">Replace link</UButton>
+            <UButton color="neutral" variant="outline" :disabled="actionInProgress" @click="selectInvitation(account, 'revoke')">Revoke link</UButton>
+          </div>
         </li>
       </ul>
       <form v-if="selected" class="space-y-3 rounded-lg border border-default p-4" @submit.prevent="submitDeactivation">
@@ -89,11 +135,28 @@ async function submitDeactivation() {
           <UButton type="button" color="neutral" variant="ghost" :disabled="saving" @click="selected = null">Cancel</UButton>
         </div>
       </form>
+      <form v-if="invitationAction" class="space-y-3 rounded-lg border border-default p-4" @submit.prevent="submitInvitationAction">
+        <p v-if="invitationAction.action === 'replace'">Issue a new link for {{ invitationAction.account.name }}? The previous link will stop working.</p>
+        <p v-else>Revoke the invitation link for {{ invitationAction.account.name }}?</p>
+        <div class="flex flex-wrap gap-2">
+          <UButton type="submit" :loading="saving" :disabled="saving">Confirm {{ invitationAction.action === 'replace' ? 'replacement' : 'revocation' }}</UButton>
+          <UButton type="button" color="neutral" variant="ghost" :disabled="saving" @click="invitationAction = null">Cancel</UButton>
+        </div>
+      </form>
+      <div v-if="replacementLink" class="space-y-3 rounded-lg border border-default p-4">
+        <UFormField label="Private replacement activation link">
+          <UInput :model-value="replacementLink" class="w-full" readonly />
+        </UFormField>
+        <div class="flex flex-wrap gap-2">
+          <UButton @click="copyReplacementLink">Copy link</UButton>
+          <UButton color="neutral" variant="ghost" @click="replacementLink = ''">Close link</UButton>
+        </div>
+      </div>
       <p v-if="feedback" role="status">{{ feedback }}</p>
       <nav aria-label="Account pages" class="flex items-center gap-3">
-        <UButton color="neutral" variant="outline" :disabled="page === 1 || saving || selected !== null" @click="changePage(page - 1)">Previous</UButton>
+        <UButton color="neutral" variant="outline" :disabled="page === 1 || actionInProgress" @click="changePage(page - 1)">Previous</UButton>
         <span>Page {{ page }}</span>
-        <UButton color="neutral" variant="outline" :disabled="!data.hasNextPage || saving || selected !== null" @click="changePage(page + 1)">Next</UButton>
+        <UButton color="neutral" variant="outline" :disabled="!data.hasNextPage || actionInProgress" @click="changePage(page + 1)">Next</UButton>
       </nav>
     </template>
   </main>

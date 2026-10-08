@@ -18,6 +18,7 @@ export default defineEventHandler(async (event) => {
     id: users.id,
     name: users.name,
     username: users.username,
+    email: users.email,
     role: users.role,
     activatedAt: users.activatedAt,
     disabledAt: users.disabledAt,
@@ -27,9 +28,10 @@ export default defineEventHandler(async (event) => {
     .offset((page.data - 1) * pageSize)
 
   return {
-    accounts: accounts.slice(0, pageSize).map(({ activatedAt, disabledAt, ...account }) => ({
+    accounts: accounts.slice(0, pageSize).map(({ activatedAt, disabledAt, email, ...account }) => ({
       ...account,
       status: disabledAt !== null ? 'disabled' : activatedAt === null ? 'pending' : 'active',
+      isTestAccount: email.endsWith('@example.test'),
     })),
     hasNextPage: accounts.length > pageSize,
   }
