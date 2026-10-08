@@ -43,7 +43,7 @@ async function submitSignIn() {
     } as const
 
     const next = route.query.next
-    const destination = next === 'recovery-codes' || next === 'accounts' ? accountPages[next] : '/'
+    const destination = next === 'recovery-codes' || next === 'accounts' ? accountPages[next] : '/account/profile'
     await navigateTo(destination)
   } catch {
     errorMessage.value = 'Sign-in failed. Check your credentials and use a fresh code.'
