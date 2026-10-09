@@ -60,6 +60,7 @@ async function submitSignIn() {
     </template>
 
     <form class="space-y-4" @submit.prevent="submitSignIn">
+      <p v-if="route.query.passwordChanged === '1'" role="status">Sign in with your new password.</p>
       <UFormField label="Username" required>
         <UInput v-model="username" class="w-full" autocomplete="username" :maxlength="64" required />
       </UFormField>
