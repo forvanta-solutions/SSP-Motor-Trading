@@ -6,6 +6,7 @@ import { drizzle } from 'drizzle-orm/d1'
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { accountDeactivations } from '../../database/schema/account-deactivations'
+import { accountPasswordChanges } from '../../database/schema/account-password-changes'
 import { invitationEmailAcceptances } from '../../database/schema/invitation-email-acceptances'
 import { passwordResetLifetimeMs, passwordResetTokens } from '../../database/schema/password-reset-tokens'
 import { totpEnrollmentChallenges } from '../../database/schema/totp-enrollment-challenges'
@@ -16,6 +17,7 @@ import { userTotp } from '../../database/schema/user-totp'
 import { users } from '../../database/schema/users'
 import { createInvitationToken } from '../../server/services/auth/invitation-token'
 import { deactivateAccount } from '../../server/services/auth/deactivate-account'
+import { changePassword } from '../../server/services/auth/change-password'
 import { issueInvitationEmail } from '../../server/services/auth/issue-invitation-email'
 import { inviteAccount } from '../../server/services/auth/invite-account'
 import { recordInvitationEmailAcceptance } from '../../server/services/auth/record-invitation-email-acceptance'
@@ -95,6 +97,33 @@ async function createFixture(state: 'valid' | 'expired' | 'revoked') {
 
   return { userId, invitationId, token: invitation.token }
 }
+
+it('allows one concurrent password change and invalidates previous access', async () => {
+  const { userId, token } = await createFixture('valid')
+  const currentPassword = 'synthetic current password'
+  const newPasswords = ['synthetic first replacement', 'synthetic second replacement'] as const
+  const username = `test-${userId}`
+  expect(await redeemInvitation(db, token, currentPassword)).toBe(true)
+
+  const login = await signIn(db, { username, password: currentPassword })
+  const session = login && await resolveSession(db, login.token)
+  if (!login || !session) throw new Error('Expected a signed-in Staff account')
+
+  const resetDelivery = vi.fn(() => Promise.resolve())
+  await requestPasswordReset(db, `${userId}@example.test`, resetDelivery)
+  expect(resetDelivery).toHaveBeenCalledOnce()
+
+  expect(await changePassword(db, session, 'incorrect current password', newPasswords[0])).toBe(false)
+  const results = await Promise.all(newPasswords.map(password => changePassword(db, session, currentPassword, password)))
+
+  expect(results.filter(Boolean)).toHaveLength(1)
+  expect(await db.select().from(accountPasswordChanges).where(eq(accountPasswordChanges.userId, userId))).toHaveLength(1)
+  expect(await resolveSession(db, login.token)).toBeNull()
+  expect(await db.select().from(passwordResetTokens).where(eq(passwordResetTokens.userId, userId)).get()).toBeUndefined()
+  expect(await verifyLogin(db, username, currentPassword)).toBeNull()
+  const winningPassword = results[0] ? newPasswords[0] : newPasswords[1]
+  expect(await verifyLogin(db, username, winningPassword)).toMatchObject({ userId })
+}, 15_000)
 
 it('uses the same reset reply for all accounts and replaces an older reset token', async () => {
   const { userId, token: invitation } = await createFixture('valid')
