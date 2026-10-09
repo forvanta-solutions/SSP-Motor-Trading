@@ -1,6 +1,6 @@
 # Development progress
 
-Status: repository audit and targeted documentation reconciliation verified. Nuxt initialization is pending.
+Status: Phases 1–4 complete. Phase 5 (Authorization and common services) is next.
 
 ## Documentation integration
 
@@ -23,9 +23,10 @@ Status: repository audit and targeted documentation reconciliation verified. Nux
 - [x] Phase 3: D1/R2 foundations
   - [x] Acceptance: isolated bindings, Drizzle migrations, private/public file access, guarded write proof
   - [x] Relevant checks pass; commit and record evidence.
-- [ ] Phase 4: Authentication and accounts
-  - [ ] Acceptance: invitations, reset, TOTP, fixed sessions, unique users/CEO constraint
-  - [ ] Relevant checks pass; commit and record evidence.
+- [x] Phase 4: Authentication and accounts
+  - [x] Acceptance: invitations, reset, TOTP, fixed sessions, unique users/CEO constraint
+  - [x] The project owner reported that the lint, type check, test, build, browser, and email checks worked at `689734e`. Individual command output and test totals were not supplied for this revision.
+  - Production initial Admin provisioning and CEO replacement remain open as documented in [Requirements](docs/REQUIREMENTS.md).
 - [ ] Phase 5: Authorization and common services
   - [ ] Acceptance: role/field guards, audit, validation, references, money/time, error handling; concurrency tests
   - [ ] Relevant checks pass; commit and record evidence.
