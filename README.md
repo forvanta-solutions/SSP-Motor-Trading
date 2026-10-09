@@ -41,3 +41,20 @@ npm run build
 Use the Node version pinned during initialization. Configure local environment bindings and secrets using an example configuration without real credentials. Keep local, staging and production databases, buckets, secrets and email settings isolated. Never point development tools at production by default.
 
 Use short feature branches, small Conventional Commits, exact staged paths and local merges after checks. Deploy manually through the documented staging and production process. See Architecture for safeguards.
+
+### Local authentication verification
+
+From the repository root in PowerShell, apply local migrations, build the Worker, and start it over HTTPS:
+
+```powershell
+npm.cmd exec -- wrangler d1 migrations apply DB --config wrangler.local.jsonc --local
+npm.cmd run build
+npm.cmd exec -- wrangler dev --config wrangler.local.jsonc --local --local-protocol https --ip 127.0.0.1 --port 8787
+```
+
+Use synthetic accounts. The local Worker needs a development-only `TOTP_ENCRYPTION_KEY` in the ignored `.dev.vars` file. Keep the same key while reusing a local database with enrolled accounts.
+
+- Open `/account/accounts` as an enrolled Admin. Invite a synthetic Staff account, replace the link, and confirm the original link fails. Revoke the replacement and confirm it fails too. Issue another link and activate the same account.
+- Sign in as Staff in a separate browser session. Check My profile, save a synthetic phone number, and reload to confirm it persisted. Change the password and verify that other sessions end. Sign in with the new password, then deactivate the Staff account from the Admin session and confirm Staff access ends.
+- With an eligible synthetic Admin or CEO, confirm authenticator setup and sign in with the next code. Generate recovery codes, verify they are shown once, and test one successful recovery-code sign-in followed by rejection on reuse. Keep setup keys and recovery codes private.
+- Record lint, type check, test, build, and browser results with the tested commit before closing Phase 4. Verify Brevo invitation and password-reset delivery separately with an authorized test mailbox. Local activation links and automated email-provider tests do not establish mailbox delivery.
