@@ -13,7 +13,7 @@ Implementation baseline derived from requirements and diagrams. Fields marked co
 | TOTP setup / verify | code; recovery code alternative | Admin/CEO mandatory; single-use recovery codes |
 | Forgot/reset password | email or username (proposed lookup); token, new password/confirmation | generic response; 1h token; revoke sessions |
 | Account edit/disable | profile fields, authorized role/status, reason | unique identifiers, CEO constraint, revoke sessions on disable |
-| Own profile/password | allowed contact fields; current/new password | no role change; reauthenticate as needed |
+| Own profile/password | phone number for contact edits; current/new password for password changes | all five roles may update their own phone number; reauthenticate as needed for password changes |
 
 ## Inventory and pricing
 
