@@ -1,16 +1,46 @@
 <script setup lang="ts">
+import { changePhoneSchema } from '../../../shared/validation/change-phone'
 import { changePasswordSchema } from '../../../shared/validation/change-password'
 
 definePageMeta({ layout: 'account' })
 useSeoMeta({ title: 'My profile', robots: 'noindex, nofollow' })
 
-const { data: profile, status } = await useFetch('/api/auth/profile', {
+const { data: profile, status, refresh } = await useFetch('/api/auth/profile', {
   key: 'own-account-profile',
   server: false,
 })
 const passwords = reactive({ currentPassword: '', newPassword: '', confirmation: '' })
 const submitting = ref(false)
 const errorMessage = ref('')
+const phone = ref('')
+const savingPhone = ref(false)
+const phoneMessage = ref('')
+
+watch(profile, (value) => {
+  phone.value = value?.phone ?? ''
+}, { immediate: true })
+
+async function submitPhoneChange() {
+  if (savingPhone.value) return
+
+  const input = changePhoneSchema.safeParse({ phone: phone.value })
+  if (!input.success) {
+    phoneMessage.value = 'Enter a phone number of up to 32 characters.'
+    return
+  }
+
+  savingPhone.value = true
+  phoneMessage.value = ''
+  try {
+    await $fetch('/api/auth/profile/phone', { method: 'POST', body: input.data })
+    phoneMessage.value = 'Phone number updated.'
+    await refresh()
+  } catch {
+    phoneMessage.value = 'The phone number could not be updated. Check your session or refresh your profile.'
+  } finally {
+    savingPhone.value = false
+  }
+}
 
 async function submitPasswordChange() {
   if (submitting.value) return
@@ -70,6 +100,18 @@ async function submitPasswordChange() {
         <p role="alert">Profile unavailable. Sign in to try again.</p>
         <UButton to="/sign-in">Sign in</UButton>
       </div>
+    </UCard>
+    <UCard v-if="profile">
+      <template #header>
+        <h2 class="text-lg font-semibold">Edit phone number</h2>
+      </template>
+      <form class="space-y-4" @submit.prevent="submitPhoneChange">
+        <UFormField label="Phone" required>
+          <UInput v-model="phone" class="w-full" type="tel" autocomplete="tel" :maxlength="32" :disabled="savingPhone" required />
+        </UFormField>
+        <p v-if="phoneMessage" role="status">{{ phoneMessage }}</p>
+        <UButton type="submit" :loading="savingPhone" :disabled="savingPhone || !phone.trim() || phone.trim() === profile.phone">Save phone number</UButton>
+      </form>
     </UCard>
     <UCard v-if="profile">
       <template #header>
