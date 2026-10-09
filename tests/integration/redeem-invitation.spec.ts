@@ -7,6 +7,7 @@ import { convertV4MiniflareOptions, Miniflare } from 'miniflare'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { accountDeactivations } from '../../database/schema/account-deactivations'
 import { accountPasswordChanges } from '../../database/schema/account-password-changes'
+import { accountPhoneChanges } from '../../database/schema/account-phone-changes'
 import { invitationEmailAcceptances } from '../../database/schema/invitation-email-acceptances'
 import { passwordResetLifetimeMs, passwordResetTokens } from '../../database/schema/password-reset-tokens'
 import { totpEnrollmentChallenges } from '../../database/schema/totp-enrollment-challenges'
@@ -18,6 +19,7 @@ import { users } from '../../database/schema/users'
 import { createInvitationToken } from '../../server/services/auth/invitation-token'
 import { deactivateAccount } from '../../server/services/auth/deactivate-account'
 import { changePassword } from '../../server/services/auth/change-password'
+import { changePhone } from '../../server/services/auth/change-phone'
 import { issueInvitationEmail } from '../../server/services/auth/issue-invitation-email'
 import { inviteAccount } from '../../server/services/auth/invite-account'
 import { recordInvitationEmailAcceptance } from '../../server/services/auth/record-invitation-email-acceptance'
@@ -97,6 +99,36 @@ async function createFixture(state: 'valid' | 'expired' | 'revoked') {
 
   return { userId, invitationId, token: invitation.token }
 }
+
+it('preserves phone audit history across concurrent edits and rejects revoked sessions', async () => {
+  const { userId, token } = await createFixture('valid')
+  const password = 'synthetic phone change password'
+  const originalPhone = '0000000000'
+  const newPhones = ['0000000001', '0000000002']
+  expect(await redeemInvitation(db, token, password)).toBe(true)
+
+  const login = await signIn(db, { username: `test-${userId}`, password })
+  const session = login && await resolveSession(db, login.token)
+  if (!login || !session) throw new Error('Expected an active Staff session')
+
+  const binding = db.$client
+  expect(await changePhone(binding, session.id, originalPhone)).toBe(false)
+  expect(await Promise.all(newPhones.map(phone => changePhone(binding, session.id, phone))))
+    .toEqual([true, true])
+
+  expect(await revokeSession(db, login.token)).toBe(true)
+  expect(await changePhone(binding, session.id, '0000000003')).toBe(false)
+
+  const changes = await db.select().from(accountPhoneChanges).where(eq(accountPhoneChanges.userId, userId))
+  expect(changes).toHaveLength(2)
+  expect(changes.map(change => change.newPhone).sort()).toEqual(newPhones)
+  const first = changes.find(change => change.previousPhone === originalPhone)
+  const second = changes.find(change => change.previousPhone === first?.newPhone)
+  if (!second) throw new Error('Expected the second change to start with the first change’s number')
+
+  const account = await db.select({ phone: users.phone }).from(users).where(eq(users.id, userId)).get()
+  expect(account?.phone).toBe(second.newPhone)
+}, 15_000)
 
 it('allows one concurrent password change and invalidates previous access', async () => {
   const { userId, token } = await createFixture('valid')
