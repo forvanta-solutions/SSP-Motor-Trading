@@ -1,22 +1,11 @@
 import type { H3Event } from 'h3'
 import { z } from 'zod'
-import { resolveSession } from '../services/auth/session'
-import { getLocalSessionContext, sessionCookieName } from './local-session-request'
+import { requireLocalRole } from './local-role-guard'
 
 const accountIdSchema = z.uuid()
 
 export async function requireLocalInvitationAdmin(event: H3Event) {
-  const { db } = getLocalSessionContext(event)
-  const token = getCookie(event, sessionCookieName)
-  const session = token ? await resolveSession(db, token) : null
-
-  if (!token || !session) {
-    throw createError({ statusCode: 401, statusMessage: 'Authentication required' })
-  }
-
-  if (session.role !== 'admin') {
-    throw createError({ statusCode: 403, statusMessage: 'Admin access required' })
-  }
+  const { db, token } = await requireLocalRole(event, ['admin'], 'Admin access required')
 
   return { db, binding: db.$client, token }
 }
