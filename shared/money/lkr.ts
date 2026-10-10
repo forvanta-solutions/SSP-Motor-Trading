@@ -1,0 +1,20 @@
+// Use decimal text at the input boundary and safe integer cents for storage.
+export function parseLkrMinorUnits(amount: string): number | null {
+  const match = /^(\d{1,14})(?:\.(\d{1,2}))?$/.exec(amount.trim())
+  if (!match) {
+    return null
+  }
+
+  const [, whole, fraction = ''] = match
+  const minorUnits = Number(whole + fraction.padEnd(2, '0'))
+  return Number.isSafeInteger(minorUnits) ? minorUnits : null
+}
+
+export function formatLkrMinorUnits(minorUnits: number): string {
+  if (!Number.isSafeInteger(minorUnits) || minorUnits < 0) {
+    throw new RangeError('Expected non-negative safe integer LKR minor units')
+  }
+
+  const digits = String(minorUnits).padStart(3, '0')
+  return digits.slice(0, -2) + '.' + digits.slice(-2)
+}
