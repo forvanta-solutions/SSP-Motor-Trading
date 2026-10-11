@@ -58,3 +58,23 @@ Use synthetic accounts. The local Worker needs a development-only `TOTP_ENCRYPTI
 - Sign in as Staff in a separate browser session. Check My profile, save a synthetic phone number, and reload to confirm it persisted. Change the password and verify that other sessions end. Sign in with the new password, then deactivate the Staff account from the Admin session and confirm Staff access ends.
 - With an eligible synthetic Admin or CEO, confirm authenticator setup and sign in with the next code. Generate recovery codes, verify they are shown once, and test one successful recovery-code sign-in followed by rejection on reuse. Keep setup keys and recovery codes private.
 - Record lint, type check, test, build, and browser results with the tested commit before closing Phase 4. Verify Brevo invitation and password-reset delivery separately with an authorized test mailbox. Local activation links and automated email-provider tests do not establish mailbox delivery.
+
+### Phase 5 foundation verification
+
+From the repository root in PowerShell, check the combined Phase 5 changes:
+
+```powershell
+git rev-parse --short HEAD
+git status --short
+npm.cmd run lint
+npm.cmd run typecheck
+npm.cmd test
+npm.cmd run build
+npm.cmd exec -- wrangler d1 migrations apply DB --config wrangler.local.jsonc --local
+npm.cmd exec -- wrangler d1 migrations list DB --config wrangler.local.jsonc --local
+```
+
+- Check that migrations `0015_business_reference_counters.sql` and `0016_business_audit_events.sql` are applied locally. The D1 suites cover ten concurrent reference allocations, the Colombo year boundary, counter exhaustion, and rollback when an audit insert fails.
+- Check the unit results for exact LKR conversion, Colombo dates, derived references, role restrictions, account-list response fields, and validation response and log correlation.
+- With the rebuilt local HTTPS Worker, confirm Manage accounts opens for a synthetic Admin and rejects a signed-in Staff account. Sign in as Staff and confirm My profile still loads.
+- Record the tested commit, check results, and any outstanding failures in [PROGRESS.md](PROGRESS.md). Apply business-specific permissions, audit writes, and reference allocation to each workflow as it is implemented.

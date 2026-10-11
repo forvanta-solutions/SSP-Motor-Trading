@@ -1,6 +1,6 @@
 # Development progress
 
-Status: Phases 1–4 complete. Phase 5 (Authorization and common services) is next.
+Status: Phases 1–4 complete. Phase 5 foundations are in place and awaiting combined verification.
 
 ## Documentation integration
 
@@ -29,7 +29,8 @@ Status: Phases 1–4 complete. Phase 5 (Authorization and common services) is ne
   - Production initial Admin provisioning and CEO replacement remain open as documented in [Requirements](docs/REQUIREMENTS.md).
 - [ ] Phase 5: Authorization and common services
   - [ ] Acceptance: role/field guards, audit, validation, references, money/time, error handling; concurrency tests
-  - [ ] Relevant checks pass; commit and record evidence.
+  - Shared role checks, account-list field filtering, LKR and Colombo date utilities, reference allocation and derivation, validation log correlation, and the business audit schema are in the Git history through `8ec6b03`.
+  - [ ] Record results from the [Phase 5 verification checklist](README.md#phase-5-foundation-verification), including the D1 reference concurrency and audit rollback tests.
 ### Core operations
 
 - [ ] Phase 6: Inventory and prices
