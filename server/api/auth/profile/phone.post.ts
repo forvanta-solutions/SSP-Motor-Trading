@@ -15,7 +15,7 @@ export default defineEventHandler(async (event) => {
 
   const input = changePhoneSchema.safeParse(await readAuthJson(event))
   if (!input.success) {
-    throw createValidationError(input.error, { phone: 'Enter a phone number of up to 32 characters.' })
+    throw createValidationError('profile.changePhone', input.error, { phone: 'Enter a phone number of up to 32 characters.' })
   }
 
   if (!await changePhone(db.$client, session.id, input.data.phone)) {
