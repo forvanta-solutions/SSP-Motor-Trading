@@ -3,6 +3,7 @@ import { changePhone } from '../../../services/auth/change-phone'
 import { resolveSession } from '../../../services/auth/session'
 import { getLocalSessionContext, sessionCookieName } from '../../../utils/local-session-request'
 import { readAuthJson } from '../../../utils/read-auth-json'
+import { createValidationError } from '../../../utils/validation-error'
 
 export default defineEventHandler(async (event) => {
   const { db } = getLocalSessionContext(event)
@@ -14,7 +15,7 @@ export default defineEventHandler(async (event) => {
 
   const input = changePhoneSchema.safeParse(await readAuthJson(event))
   if (!input.success) {
-    throw createError({ statusCode: 400, statusMessage: 'Provide a valid phone number' })
+    throw createValidationError(input.error, { phone: 'Enter a phone number of up to 32 characters.' })
   }
 
   if (!await changePhone(db.$client, session.id, input.data.phone)) {
