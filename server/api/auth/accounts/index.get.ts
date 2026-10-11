@@ -1,6 +1,7 @@
 import { asc } from 'drizzle-orm'
 import { z } from 'zod'
 import { users } from '../../../../database/schema/users'
+import { toAccountListEntry } from '../../../services/auth/account-list-entry'
 import { requireLocalInvitationAdmin } from '../../../utils/local-admin-invitation-request'
 
 const pageSize = 25
@@ -28,11 +29,7 @@ export default defineEventHandler(async (event) => {
     .offset((page.data - 1) * pageSize)
 
   return {
-    accounts: accounts.slice(0, pageSize).map(({ activatedAt, disabledAt, email, ...account }) => ({
-      ...account,
-      status: disabledAt !== null ? 'disabled' : activatedAt === null ? 'pending' : 'active',
-      isTestAccount: email.endsWith('@example.test'),
-    })),
+    accounts: accounts.slice(0, pageSize).map(toAccountListEntry),
     hasNextPage: accounts.length > pageSize,
   }
 })
