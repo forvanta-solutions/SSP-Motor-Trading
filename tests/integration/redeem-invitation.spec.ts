@@ -8,6 +8,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { accountDeactivations } from '../../database/schema/account-deactivations'
 import { accountPasswordChanges } from '../../database/schema/account-password-changes'
 import { accountPhoneChanges } from '../../database/schema/account-phone-changes'
+import { branches } from '../../database/schema/branches'
+import { businessAuditEvents } from '../../database/schema/business-audit-events'
 import { invitationEmailAcceptances } from '../../database/schema/invitation-email-acceptances'
 import { passwordResetLifetimeMs, passwordResetTokens } from '../../database/schema/password-reset-tokens'
 import { totpEnrollmentChallenges } from '../../database/schema/totp-enrollment-challenges'
@@ -99,6 +101,47 @@ async function createFixture(state: 'valid' | 'expired' | 'revoked') {
 
   return { userId, invitationId, token: invitation.token }
 }
+
+it('commits a business write with its audit event and rolls it back when the audit insert fails', async () => {
+  const { userId: actorId } = await createFixture('valid')
+  const branchId = crypto.randomUUID()
+  const eventId = crypto.randomUUID()
+  const occurredAt = Date.now()
+  const event = {
+    id: eventId,
+    entityType: 'branch',
+    entityId: branchId,
+    action: 'create',
+    actorId,
+    occurredAt,
+  }
+
+  await db.batch([
+    db.insert(branches).values({ id: branchId, name: 'Synthetic branch' }),
+    db.insert(businessAuditEvents).values(event),
+  ])
+
+  expect(await db.select().from(branches).where(eq(branches.id, branchId)).get())
+    .toMatchObject({ name: 'Synthetic branch' })
+  expect(await db.select().from(businessAuditEvents).where(eq(businessAuditEvents.id, eventId)).get())
+    .toMatchObject(event)
+
+  const failedEventId = crypto.randomUUID()
+  await expect(db.batch([
+    db.update(branches).set({ name: 'Uncommitted branch name' }).where(eq(branches.id, branchId)),
+    db.insert(businessAuditEvents).values({
+      ...event,
+      id: failedEventId,
+      action: 'rename',
+      actorId: crypto.randomUUID(),
+    }),
+  ])).rejects.toThrow()
+
+  expect(await db.select().from(branches).where(eq(branches.id, branchId)).get())
+    .toMatchObject({ name: 'Synthetic branch' })
+  expect(await db.select().from(businessAuditEvents).where(eq(businessAuditEvents.entityId, branchId)))
+    .toMatchObject([event])
+})
 
 it('preserves phone audit history across concurrent edits and rejects revoked sessions', async () => {
   const { userId, token } = await createFixture('valid')
