@@ -1,0 +1,38 @@
+import { expect, it } from 'vitest'
+import { vehicleIdentitySchema } from '../../shared/validation/vehicle-identity'
+
+const input = {
+  branchId: '00000000-0000-4000-8000-000000000001',
+  make: 'Toyota',
+  model: 'Corolla',
+}
+
+it('accepts a vehicle before chassis and registration are available', () => {
+  expect(vehicleIdentitySchema.parse(input)).toEqual(input)
+})
+
+it('trims identity fields and normalizes blank optional values', () => {
+  expect(vehicleIdentitySchema.parse({
+    ...input,
+    make: ' Toyota ',
+    grade: '  ',
+    chassis: ' NZE-1234 ',
+    registration: null,
+  })).toEqual({
+    ...input,
+    grade: null,
+    chassis: 'NZE-1234',
+    registration: null,
+  })
+})
+
+it.each([
+  { make: '  ' },
+  { model: '' },
+  { branchId: 'invalid' },
+  { chassis: 'A'.repeat(101) },
+  { reference: 'VEH-2026-000001' },
+  { sellingPrice: 1 },
+])('rejects invalid or unexpected identity input %j', (fields) => {
+  expect(vehicleIdentitySchema.safeParse({ ...input, ...fields }).success).toBe(false)
+})
