@@ -1,0 +1,24 @@
+import { sql } from 'drizzle-orm'
+import { check, index, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
+import { branches } from './branches'
+
+export const vehicles = sqliteTable('vehicles', {
+  id: text('id').primaryKey().notNull(),
+  reference: text('reference').notNull(),
+  branchId: text('branch_id').notNull().references(() => branches.id),
+  make: text('make').notNull(),
+  model: text('model').notNull(),
+  grade: text('grade'),
+  chassis: text('chassis'),
+  registration: text('registration'),
+}, table => [
+  uniqueIndex('vehicles_reference_unique').on(table.reference),
+  uniqueIndex('vehicles_chassis_unique').on(sql`upper(trim(${table.chassis}))`),
+  index('vehicles_branch_idx').on(table.branchId),
+  check('vehicles_make_model_required', sql`
+    length(trim(${table.make})) > 0 AND length(trim(${table.model})) > 0
+  `),
+  check('vehicles_chassis_nonblank', sql`
+    ${table.chassis} IS NULL OR length(trim(${table.chassis})) > 0
+  `),
+])

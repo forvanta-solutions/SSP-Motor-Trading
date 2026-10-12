@@ -1,6 +1,6 @@
 # Development progress
 
-Status: Phases 1–4 complete. Phase 5 foundations are in place and awaiting combined verification.
+Status: Phases 1–5 complete. Phase 6 inventory and prices are next.
 
 ## Documentation integration
 
@@ -27,10 +27,10 @@ Status: Phases 1–4 complete. Phase 5 foundations are in place and awaiting com
   - [x] Acceptance: invitations, reset, TOTP, fixed sessions, unique users/CEO constraint
   - [x] The project owner reported that the lint, type check, test, build, browser, and email checks worked at `689734e`. Individual command output and test totals were not supplied for this revision.
   - Production initial Admin provisioning and CEO replacement remain open as documented in [Requirements](docs/REQUIREMENTS.md).
-- [ ] Phase 5: Authorization and common services
-  - [ ] Acceptance: role/field guards, audit, validation, references, money/time, error handling; concurrency tests
+- [x] Phase 5: Authorization and common services
+  - [x] Acceptance: role/field guards, audit, validation, references, money/time, error handling; concurrency tests
   - Shared role checks, account-list field filtering, LKR and Colombo date utilities, reference allocation and derivation, validation log correlation, and the business audit schema are in the Git history through `8ec6b03`.
-  - [ ] Record results from the [Phase 5 verification checklist](README.md#phase-5-foundation-verification), including the D1 reference concurrency and audit rollback tests.
+  - [x] The project owner reported that all checks in the [Phase 5 verification checklist](README.md#phase-5-foundation-verification) passed at `73d5be9`. Individual output and test totals were not supplied.
 ### Core operations
 
 - [ ] Phase 6: Inventory and prices
