@@ -1,0 +1,46 @@
+import { eq } from 'drizzle-orm'
+import { branches } from '../../../../database/schema/branches'
+import { vehicleIdentitySchema } from '../../../../shared/validation/vehicle-identity'
+import { registerVehicle } from '../../../services/inventory/register-vehicle'
+import { requireLocalRole } from '../../../utils/local-role-guard'
+import { readAuthJson } from '../../../utils/read-auth-json'
+import { createValidationError } from '../../../utils/validation-error'
+
+export default defineEventHandler(async (event) => {
+  const { db, session } = await requireLocalRole(event, ['ceo', 'staff'])
+  const input = vehicleIdentitySchema.safeParse(await readAuthJson(event))
+
+  if (!input.success) {
+    throw createValidationError('inventory.registerVehicle', input.error, {
+      branchId: 'Select a valid branch.',
+      make: 'Enter a make of up to 100 characters.',
+      model: 'Enter a model of up to 100 characters.',
+      grade: 'Enter a grade of up to 100 characters.',
+      chassis: 'Enter a chassis number of up to 100 characters.',
+      registration: 'Enter a registration of up to 100 characters.',
+    })
+  }
+
+  const branch = await db.select({ id: branches.id }).from(branches)
+    .where(eq(branches.id, input.data.branchId)).get()
+
+  if (!branch) {
+    throw createError({ statusCode: 404, statusMessage: 'Branch unavailable' })
+  }
+
+  try {
+    const vehicle = await registerVehicle(db, session.userId, input.data)
+    setResponseStatus(event, 201)
+    return vehicle
+  } catch (error: unknown) {
+    let cause = error
+    while (cause instanceof Error) {
+      if (/UNIQUE constraint failed:[^\r\n]*vehicles_chassis_unique/i.test(cause.message)) {
+        throw createError({ statusCode: 409, statusMessage: 'Chassis already registered' })
+      }
+      cause = cause.cause
+    }
+
+    throw createError({ statusCode: 500, statusMessage: 'Vehicle registration failed' })
+  }
+})
