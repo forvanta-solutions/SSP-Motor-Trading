@@ -1,0 +1,39 @@
+import type { drizzle } from 'drizzle-orm/d1'
+import type { z } from 'zod'
+import { businessAuditEvents } from '../../../database/schema/business-audit-events'
+import { vehicles } from '../../../database/schema/vehicles'
+import type { vehicleIdentitySchema } from '../../../shared/validation/vehicle-identity'
+import { allocateReference } from '../references/allocate-reference'
+
+type Database = ReturnType<typeof drizzle>
+type VehicleIdentity = z.output<typeof vehicleIdentitySchema>
+
+/** The caller must authorize registration and validate the vehicle identity. */
+export async function registerVehicle(db: Database, actorId: string, identity: VehicleIdentity) {
+  const occurredAt = Date.now()
+  const reference = await allocateReference(db, 'VEH', occurredAt)
+  const id = crypto.randomUUID()
+
+  await db.batch([
+    db.insert(vehicles).values({
+      id,
+      reference,
+      branchId: identity.branchId,
+      make: identity.make,
+      model: identity.model,
+      grade: identity.grade ?? null,
+      chassis: identity.chassis ?? null,
+      registration: identity.registration ?? null,
+    }),
+    db.insert(businessAuditEvents).values({
+      id: crypto.randomUUID(),
+      entityType: 'vehicle',
+      entityId: id,
+      action: 'register',
+      actorId,
+      occurredAt,
+    }),
+  ])
+
+  return { id, reference }
+}

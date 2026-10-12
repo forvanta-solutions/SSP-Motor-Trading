@@ -10,6 +10,8 @@ import { accountPasswordChanges } from '../../database/schema/account-password-c
 import { accountPhoneChanges } from '../../database/schema/account-phone-changes'
 import { branches } from '../../database/schema/branches'
 import { businessAuditEvents } from '../../database/schema/business-audit-events'
+import { vehicles } from '../../database/schema/vehicles'
+import { registerVehicle } from '../../server/services/inventory/register-vehicle'
 import { invitationEmailAcceptances } from '../../database/schema/invitation-email-acceptances'
 import { passwordResetLifetimeMs, passwordResetTokens } from '../../database/schema/password-reset-tokens'
 import { totpEnrollmentChallenges } from '../../database/schema/totp-enrollment-challenges'
@@ -101,6 +103,24 @@ async function createFixture(state: 'valid' | 'expired' | 'revoked') {
 
   return { userId, invitationId, token: invitation.token }
 }
+
+it('registers a vehicle with an audit event and rejects a duplicate chassis', async () => {
+  const { userId: actorId } = await createFixture('valid')
+  const branchId = crypto.randomUUID()
+  await db.insert(branches).values({ id: branchId, name: 'Synthetic inventory branch' })
+  const identity = { branchId, make: 'Toyota', model: 'Corolla', chassis: 'TEST-001' }
+
+  const registered = await registerVehicle(db, actorId, identity)
+  expect(registered.reference).toMatch(/^VEH-\d{4}-\d{6}$/)
+  expect(await db.select().from(vehicles).where(eq(vehicles.id, registered.id)).get())
+    .toMatchObject({ ...registered, ...identity })
+  expect(await db.select().from(businessAuditEvents).where(eq(businessAuditEvents.entityId, registered.id)).get())
+    .toMatchObject({ actorId, action: 'register', entityType: 'vehicle' })
+
+  await expect(registerVehicle(db, actorId, { ...identity, chassis: 'test-001' })).rejects.toThrow()
+  expect(await db.select().from(vehicles).where(eq(vehicles.branchId, branchId))).toHaveLength(1)
+  expect(await db.select().from(businessAuditEvents).where(eq(businessAuditEvents.actorId, actorId))).toHaveLength(1)
+})
 
 it('commits a business write with its audit event and rolls it back when the audit insert fails', async () => {
   const { userId: actorId } = await createFixture('valid')
