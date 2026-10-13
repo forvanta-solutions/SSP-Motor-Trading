@@ -15,7 +15,7 @@ async function signOut() {
   signOutError.value = ''
   try {
     await $fetch('/api/auth/logout', { method: 'POST' })
-    clearNuxtData(['account-layout-session', 'admin-account-list', 'own-account-profile', 'vehicle-registration-branches', 'operational-vehicle-list'])
+    clearNuxtData(['account-layout-session', 'admin-account-list', 'own-account-profile', 'vehicle-registration-branches', 'operational-vehicle-list', 'operational-vehicle-details'])
     await navigateTo('/sign-in', { replace: true })
   } catch {
     signOutError.value = 'Sign-out failed. Try again.'

@@ -1,0 +1,32 @@
+import { eq } from 'drizzle-orm'
+import { z } from 'zod'
+import { branches } from '../../../../database/schema/branches'
+import { vehicles } from '../../../../database/schema/vehicles'
+import { requireLocalRole } from '../../../utils/local-role-guard'
+
+export default defineEventHandler(async (event) => {
+  const { db } = await requireLocalRole(event, ['ceo', 'manager', 'staff'])
+  const id = z.uuid().safeParse(getRouterParam(event, 'vehicleId'))
+  if (!id.success) {
+    throw createError({ statusCode: 400, statusMessage: 'Invalid vehicle ID' })
+  }
+
+  const vehicle = await db.select({
+    reference: vehicles.reference,
+    make: vehicles.make,
+    model: vehicles.model,
+    grade: vehicles.grade,
+    chassis: vehicles.chassis,
+    registration: vehicles.registration,
+    branch: branches.name,
+  }).from(vehicles)
+    .innerJoin(branches, eq(vehicles.branchId, branches.id))
+    .where(eq(vehicles.id, id.data))
+    .get()
+
+  if (!vehicle) {
+    throw createError({ statusCode: 404, statusMessage: 'Vehicle not found' })
+  }
+
+  return vehicle
+})

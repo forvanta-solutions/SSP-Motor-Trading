@@ -73,7 +73,9 @@ function clearSearch() {
           </thead>
           <tbody class="divide-y divide-default">
             <tr v-for="vehicle in data.vehicles" :key="vehicle.id">
-              <td class="whitespace-nowrap p-3">{{ vehicle.reference }}</td>
+              <td class="whitespace-nowrap p-3">
+                <NuxtLink :to="`/inventory/vehicles/${vehicle.id}`" class="text-primary underline">{{ vehicle.reference }}</NuxtLink>
+              </td>
               <td class="p-3">{{ vehicle.make }} {{ vehicle.model }} {{ vehicle.grade }}</td>
               <td class="p-3">{{ vehicle.branch }}</td>
             </tr>
