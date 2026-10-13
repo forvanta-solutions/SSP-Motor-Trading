@@ -31,6 +31,7 @@ async function submit() {
   try {
     const vehicle = await $fetch('/api/inventory/vehicles', { method: 'POST', body: result.data })
     reference.value = vehicle.reference
+    clearNuxtData('operational-vehicle-list')
   } catch (error: unknown) {
     const statusCode = error instanceof Error && 'statusCode' in error ? error.statusCode : undefined
     errorMessage.value = statusCode === 409
@@ -57,6 +58,7 @@ function registerAnother() {
       <div v-if="reference" class="space-y-4">
         <p role="status">Vehicle registered as <strong>{{ reference }}</strong>.</p>
         <UButton @click="registerAnother">Register another vehicle</UButton>
+        <UButton to="/inventory/vehicles" color="neutral" variant="outline">View inventory</UButton>
       </div>
       <p v-else-if="status === 'pending' || status === 'idle'" role="status">Loading branches…</p>
       <p v-else-if="status === 'error'" role="alert">Unable to load branches. Sign in with an authorized account.</p>
