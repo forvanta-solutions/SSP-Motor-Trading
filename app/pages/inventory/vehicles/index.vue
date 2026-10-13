@@ -3,16 +3,35 @@ definePageMeta({ layout: 'account' })
 useSeoMeta({ title: 'Vehicle inventory', robots: 'noindex, nofollow' })
 
 const page = ref(1)
+const searchInput = ref('')
+const search = ref('')
 const { data, status } = await useFetch('/api/inventory/vehicles', {
   key: 'operational-vehicle-list',
-  query: { page },
+  query: { page, search },
   server: false,
 })
+
+function applySearch() {
+  page.value = 1
+  search.value = searchInput.value.trim()
+}
+
+function clearSearch() {
+  searchInput.value = ''
+  applySearch()
+}
 </script>
 
 <template>
   <main class="mx-auto max-w-5xl space-y-6 px-4 py-10">
     <h1 class="text-2xl font-semibold">Vehicle inventory</h1>
+    <form class="flex flex-wrap items-end gap-3" @submit.prevent="applySearch">
+      <UFormField label="Search by reference, make, or model">
+        <UInput v-model="searchInput" type="search" :maxlength="100" />
+      </UFormField>
+      <UButton type="submit" :disabled="status === 'pending'">Search</UButton>
+      <UButton v-if="search" type="button" variant="ghost" :disabled="status === 'pending'" @click="clearSearch">Clear</UButton>
+    </form>
     <p v-if="status === 'pending' || status === 'idle'" role="status">Loading vehicles…</p>
     <p v-else-if="status === 'error'" role="alert">Vehicle inventory is unavailable. Check your session and permissions.</p>
     <template v-else-if="data">
@@ -34,7 +53,7 @@ const { data, status } = await useFetch('/api/inventory/vehicles', {
           </tbody>
         </table>
       </div>
-      <p v-else>No vehicles on this page.</p>
+      <p v-else>{{ search ? 'No vehicles match your search.' : 'No vehicles on this page.' }}</p>
       <nav aria-label="Vehicle inventory pages" class="flex items-center gap-3">
         <UButton variant="outline" :disabled="page === 1" @click="page--">Previous</UButton>
         <span>Page {{ page }}</span>

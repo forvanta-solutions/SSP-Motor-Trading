@@ -1,4 +1,4 @@
-import { asc, eq } from 'drizzle-orm'
+import { asc, eq, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { branches } from '../../../../database/schema/branches'
 import { vehicles } from '../../../../database/schema/vehicles'
@@ -6,13 +6,18 @@ import { requireLocalRole } from '../../../utils/local-role-guard'
 
 const pageSize = 25
 const pageSchema = z.string().regex(/^[1-9]\d{0,5}$/).transform(Number).pipe(z.number().max(100_000))
+const searchSchema = z.string().trim().max(100)
 
 export default defineEventHandler(async (event) => {
   const { db } = await requireLocalRole(event, ['ceo', 'manager', 'staff'])
-  const page = pageSchema.safeParse(getQuery(event).page ?? '1')
-  if (!page.success) {
-    throw createError({ statusCode: 400, statusMessage: 'Invalid page number' })
+  const query = getQuery(event)
+  const page = pageSchema.safeParse(query.page ?? '1')
+  const search = searchSchema.safeParse(query.search ?? '')
+  if (!page.success || !search.success) {
+    throw createError({ statusCode: 400, statusMessage: 'Invalid inventory search or page number' })
   }
+
+  const term = search.data.toLowerCase()
 
   const rows = await db.select({
     id: vehicles.id,
@@ -23,6 +28,10 @@ export default defineEventHandler(async (event) => {
     branch: branches.name,
   }).from(vehicles)
     .innerJoin(branches, eq(vehicles.branchId, branches.id))
+    .where(term ? sql`
+      instr(lower(${vehicles.reference}), ${term}) > 0
+      OR instr(lower(${vehicles.make} || ' ' || ${vehicles.model}), ${term}) > 0
+    ` : undefined)
     .orderBy(asc(vehicles.reference))
     .limit(pageSize + 1)
     .offset((page.data - 1) * pageSize)
