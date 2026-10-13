@@ -18,6 +18,7 @@ export default defineEventHandler(async (event) => {
     grade: vehicles.grade,
     chassis: vehicles.chassis,
     registration: vehicles.registration,
+    version: vehicles.version,
     branch: branches.name,
   }).from(vehicles)
     .innerJoin(branches, eq(vehicles.branchId, branches.id))

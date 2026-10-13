@@ -127,6 +127,13 @@
       "when": 1796796992585,
       "tag": "0017_vehicles",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "6",
+      "when": 1796798489646,
+      "tag": "0018_vehicle_version",
+      "breakpoints": true
     }
   ]
 }

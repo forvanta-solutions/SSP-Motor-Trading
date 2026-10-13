@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm'
-import { check, index, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
+import { check, index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
 import { branches } from './branches'
 
 export const vehicles = sqliteTable('vehicles', {
@@ -11,10 +11,12 @@ export const vehicles = sqliteTable('vehicles', {
   grade: text('grade'),
   chassis: text('chassis'),
   registration: text('registration'),
+  version: integer('version').notNull().default(1),
 }, table => [
   uniqueIndex('vehicles_reference_unique').on(table.reference),
   uniqueIndex('vehicles_chassis_unique').on(sql`upper(trim(${table.chassis}))`),
   index('vehicles_branch_idx').on(table.branchId),
+  check('vehicles_version_positive', sql`typeof(${table.version}) = 'integer' AND ${table.version} >= 1`),
   check('vehicles_make_model_required', sql`
     length(trim(${table.make})) > 0 AND length(trim(${table.model})) > 0
   `),
