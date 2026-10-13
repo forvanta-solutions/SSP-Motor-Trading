@@ -12,6 +12,7 @@ import { branches } from '../../database/schema/branches'
 import { businessAuditEvents } from '../../database/schema/business-audit-events'
 import { vehicles } from '../../database/schema/vehicles'
 import { registerVehicle } from '../../server/services/inventory/register-vehicle'
+import { editVehicle } from '../../server/services/inventory/edit-vehicle'
 import { invitationEmailAcceptances } from '../../database/schema/invitation-email-acceptances'
 import { passwordResetLifetimeMs, passwordResetTokens } from '../../database/schema/password-reset-tokens'
 import { totpEnrollmentChallenges } from '../../database/schema/totp-enrollment-challenges'
@@ -103,6 +104,25 @@ async function createFixture(state: 'valid' | 'expired' | 'revoked') {
 
   return { userId, invitationId, token: invitation.token }
 }
+
+it('applies one concurrent edit and records only the winning vehicle version', async () => {
+  const { userId: actorId } = await createFixture('valid')
+  const branchId = crypto.randomUUID()
+  await db.insert(branches).values({ id: branchId, name: 'Synthetic edit branch' })
+  const identity = { branchId, make: 'Toyota', model: 'Corolla' }
+  const vehicle = await registerVehicle(db, actorId, identity)
+  const edits = ['First grade', 'Second grade']
+
+  const results = await Promise.all(edits.map(grade =>
+    editVehicle(db, actorId, vehicle.id, 1, { ...identity, grade })))
+
+  expect(results.filter(result => result !== null)).toEqual([{ id: vehicle.id, version: 2 }])
+  expect(await db.select().from(vehicles).where(eq(vehicles.id, vehicle.id)).get())
+    .toMatchObject({ grade: edits[results.findIndex(result => result !== null)], version: 2, reference: vehicle.reference })
+  const audit = await db.select().from(businessAuditEvents)
+    .where(and(eq(businessAuditEvents.entityId, vehicle.id), eq(businessAuditEvents.action, 'edit_identity')))
+  expect(audit).toMatchObject([{ actorId, previousVersion: 1, resultingVersion: 2 }])
+})
 
 it('registers a vehicle with an audit event and rejects a duplicate chassis', async () => {
   const { userId: actorId } = await createFixture('valid')
