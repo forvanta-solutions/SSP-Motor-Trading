@@ -1,4 +1,4 @@
-import { asc, eq, sql } from 'drizzle-orm'
+import { asc, desc, eq, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { branches } from '../../../../database/schema/branches'
 import { vehicles } from '../../../../database/schema/vehicles'
@@ -7,14 +7,21 @@ import { requireLocalRole } from '../../../utils/local-role-guard'
 const pageSize = 25
 const pageSchema = z.string().regex(/^[1-9]\d{0,5}$/).transform(Number).pipe(z.number().max(100_000))
 const searchSchema = z.string().trim().max(100)
+const sortSchema = z.enum(['reference-asc', 'reference-desc', 'vehicle-asc'])
+const sortOrders = {
+  'reference-asc': [asc(vehicles.reference)],
+  'reference-desc': [desc(vehicles.reference)],
+  'vehicle-asc': [asc(sql`lower(${vehicles.make})`), asc(sql`lower(${vehicles.model})`), asc(vehicles.reference)],
+}
 
 export default defineEventHandler(async (event) => {
   const { db } = await requireLocalRole(event, ['ceo', 'manager', 'staff'])
   const query = getQuery(event)
   const page = pageSchema.safeParse(query.page ?? '1')
   const search = searchSchema.safeParse(query.search ?? '')
-  if (!page.success || !search.success) {
-    throw createError({ statusCode: 400, statusMessage: 'Invalid inventory search or page number' })
+  const sort = sortSchema.safeParse(query.sort ?? 'reference-asc')
+  if (!page.success || !search.success || !sort.success) {
+    throw createError({ statusCode: 400, statusMessage: 'Invalid inventory list parameters' })
   }
 
   const term = search.data.toLowerCase()
@@ -32,7 +39,7 @@ export default defineEventHandler(async (event) => {
       instr(lower(${vehicles.reference}), ${term}) > 0
       OR instr(lower(${vehicles.make} || ' ' || ${vehicles.model}), ${term}) > 0
     ` : undefined)
-    .orderBy(asc(vehicles.reference))
+    .orderBy(...sortOrders[sort.data])
     .limit(pageSize + 1)
     .offset((page.data - 1) * pageSize)
 

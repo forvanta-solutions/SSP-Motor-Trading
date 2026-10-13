@@ -5,11 +5,21 @@ useSeoMeta({ title: 'Vehicle inventory', robots: 'noindex, nofollow' })
 const page = ref(1)
 const searchInput = ref('')
 const search = ref('')
+const sort = ref('reference-asc')
+const sortOptions = [
+  { label: 'Reference ascending', value: 'reference-asc' },
+  { label: 'Reference descending', value: 'reference-desc' },
+  { label: 'Make and model A–Z', value: 'vehicle-asc' },
+]
 const { data, status } = await useFetch('/api/inventory/vehicles', {
   key: 'operational-vehicle-list',
-  query: { page, search },
+  query: { page, search, sort },
   server: false,
 })
+
+watch(sort, () => {
+  page.value = 1
+}, { flush: 'sync' })
 
 function applySearch() {
   page.value = 1
@@ -32,6 +42,9 @@ function clearSearch() {
       <UButton type="submit" :disabled="status === 'pending'">Search</UButton>
       <UButton v-if="search" type="button" variant="ghost" :disabled="status === 'pending'" @click="clearSearch">Clear</UButton>
     </form>
+    <UFormField label="Sort by">
+      <USelect v-model="sort" :items="sortOptions" :disabled="status === 'pending'" />
+    </UFormField>
     <p v-if="status === 'pending' || status === 'idle'" role="status">Loading vehicles…</p>
     <p v-else-if="status === 'error'" role="alert">Vehicle inventory is unavailable. Check your session and permissions.</p>
     <template v-else-if="data">
