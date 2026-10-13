@@ -1,13 +1,99 @@
 <script setup lang="ts">
+import { vehicleIdentitySchema } from '../../../../shared/validation/vehicle-identity'
+
 definePageMeta({ layout: 'account' })
 useSeoMeta({ title: 'Vehicle details', robots: 'noindex, nofollow' })
 
 const route = useRoute()
-const { data: vehicle, status, error } = await useAsyncData('operational-vehicle-details', () =>
-  $fetch(`/api/inventory/vehicles/${encodeURIComponent(String(route.params.vehicleId))}`), {
+const vehicleId = computed(() => encodeURIComponent(String(route.params.vehicleId)))
+const { data: vehicle, status, error, refresh } = await useAsyncData('operational-vehicle-details', () =>
+  $fetch(`/api/inventory/vehicles/${vehicleId.value}`), {
   server: false,
   watch: [() => route.params.vehicleId],
 })
+const { data: session } = useNuxtData<{ role: string }>('account-layout-session')
+const canEdit = computed(() => session.value?.role === 'ceo' || session.value?.role === 'staff')
+const draft = ref<{ branchId: string, make: string, model: string, grade: string, chassis: string, registration: string, version: number } | null>(null)
+const branchOptions = ref<{ label: string, value: string }[]>([])
+const busy = ref(false)
+const message = ref('')
+const editError = ref('')
+
+watch(vehicleId, () => {
+  draft.value = null
+  message.value = ''
+  editError.value = ''
+})
+
+async function startEdit() {
+  const current = vehicle.value
+  if (!current || busy.value) return
+
+  const id = vehicleId.value
+  busy.value = true
+  message.value = ''
+  editError.value = ''
+  try {
+    const branches = await $fetch('/api/inventory/branches')
+    if (id !== vehicleId.value) return
+
+    branchOptions.value = branches.map(branch => ({ label: branch.name, value: branch.id }))
+    draft.value = {
+      branchId: current.branchId,
+      make: current.make,
+      model: current.model,
+      grade: current.grade ?? '',
+      chassis: current.chassis ?? '',
+      registration: current.registration ?? '',
+      version: current.version,
+    }
+  } catch {
+    if (id === vehicleId.value) editError.value = 'Could not load branches. Try again.'
+  } finally {
+    busy.value = false
+  }
+}
+
+async function saveEdit() {
+  if (!draft.value || busy.value) return
+
+  const { version, ...identity } = draft.value
+  const input = vehicleIdentitySchema.safeParse(identity)
+  if (!input.success) {
+    editError.value = 'Check the branch and vehicle identity fields.'
+    return
+  }
+
+  const id = vehicleId.value
+  busy.value = true
+  editError.value = ''
+  try {
+    await $fetch(`/api/inventory/vehicles/${id}/identity`, {
+      method: 'POST',
+      body: { ...input.data, version },
+    })
+    clearNuxtData('operational-vehicle-list')
+    if (id !== vehicleId.value) return
+
+    draft.value = null
+    message.value = 'Vehicle identity updated.'
+    await refresh()
+  } catch (error: unknown) {
+    if (id !== vehicleId.value) return
+    const conflict = error instanceof Error && 'statusCode' in error && error.statusCode === 409
+    editError.value = conflict
+      ? 'The vehicle changed or the chassis is already registered. Check the chassis or reload the latest record before editing again.'
+      : 'Could not save the vehicle identity. Check your session and try again.'
+  } finally {
+    busy.value = false
+  }
+}
+
+async function cancelEdit() {
+  draft.value = null
+  editError.value = ''
+  await refresh()
+}
 </script>
 
 <template>
@@ -38,5 +124,41 @@ const { data: vehicle, status, error } = await useAsyncData('operational-vehicle
         <dd class="break-all">{{ vehicle.branch }}</dd>
       </dl>
     </UCard>
+    <UButton v-if="canEdit && status === 'success' && vehicle && !draft" :loading="busy" @click="startEdit">
+      Edit identity
+    </UButton>
+    <UCard v-if="canEdit && draft">
+      <template #header>
+        <h2 class="text-lg font-semibold">Edit vehicle identity</h2>
+      </template>
+      <form @submit.prevent="saveEdit">
+        <fieldset class="space-y-4" :disabled="busy">
+          <UFormField label="Branch" required>
+            <USelect v-model="draft.branchId" :items="branchOptions" class="w-full" required />
+          </UFormField>
+          <UFormField label="Make" required>
+            <UInput v-model="draft.make" class="w-full" :maxlength="100" required />
+          </UFormField>
+          <UFormField label="Model" required>
+            <UInput v-model="draft.model" class="w-full" :maxlength="100" required />
+          </UFormField>
+          <UFormField label="Grade">
+            <UInput v-model="draft.grade" class="w-full" :maxlength="100" />
+          </UFormField>
+          <UFormField label="Chassis">
+            <UInput v-model="draft.chassis" class="w-full" :maxlength="100" />
+          </UFormField>
+          <UFormField label="Registration">
+            <UInput v-model="draft.registration" class="w-full" :maxlength="100" />
+          </UFormField>
+          <div class="flex flex-wrap gap-2">
+            <UButton type="submit" :loading="busy">Save identity</UButton>
+            <UButton type="button" variant="outline" @click="cancelEdit">Discard and reload</UButton>
+          </div>
+        </fieldset>
+      </form>
+    </UCard>
+    <p v-if="editError" role="alert" class="text-error">{{ editError }}</p>
+    <p v-if="message" role="status">{{ message }}</p>
   </main>
 </template>
