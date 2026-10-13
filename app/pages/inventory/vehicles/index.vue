@@ -6,6 +6,16 @@ const page = ref(1)
 const searchInput = ref('')
 const search = ref('')
 const sort = ref('reference-asc')
+const branchFilter = ref('all')
+const branchId = computed(() => branchFilter.value === 'all' ? undefined : branchFilter.value)
+const { data: branches, status: branchStatus } = useFetch('/api/inventory/branches', {
+  key: 'vehicle-registration-branches',
+  server: false,
+})
+const branchOptions = computed(() => [
+  { label: 'All branches', value: 'all' },
+  ...(branches.value ?? []).map(branch => ({ label: branch.name, value: branch.id })),
+])
 const sortOptions = [
   { label: 'Reference ascending', value: 'reference-asc' },
   { label: 'Reference descending', value: 'reference-desc' },
@@ -13,11 +23,11 @@ const sortOptions = [
 ]
 const { data, status } = await useFetch('/api/inventory/vehicles', {
   key: 'operational-vehicle-list',
-  query: { page, search, sort },
+  query: { page, search, sort, branchId },
   server: false,
 })
 
-watch(sort, () => {
+watch([sort, branchFilter], () => {
   page.value = 1
 }, { flush: 'sync' })
 
@@ -42,6 +52,10 @@ function clearSearch() {
       <UButton type="submit" :disabled="status === 'pending'">Search</UButton>
       <UButton v-if="search" type="button" variant="ghost" :disabled="status === 'pending'" @click="clearSearch">Clear</UButton>
     </form>
+    <UFormField v-if="branchStatus === 'success' && branchOptions.length > 1" label="Branch">
+      <USelect v-model="branchFilter" :items="branchOptions" :disabled="status === 'pending'" />
+    </UFormField>
+    <p v-else-if="branchStatus === 'error' && status === 'success'" role="status">Branch filter unavailable.</p>
     <UFormField label="Sort by">
       <USelect v-model="sort" :items="sortOptions" :disabled="status === 'pending'" />
     </UFormField>
@@ -66,7 +80,7 @@ function clearSearch() {
           </tbody>
         </table>
       </div>
-      <p v-else>{{ search ? 'No vehicles match your search.' : 'No vehicles on this page.' }}</p>
+      <p v-else>{{ search || branchId ? 'No vehicles match your filters.' : 'No vehicles on this page.' }}</p>
       <nav aria-label="Vehicle inventory pages" class="flex items-center gap-3">
         <UButton variant="outline" :disabled="page === 1" @click="page--">Previous</UButton>
         <span>Page {{ page }}</span>
