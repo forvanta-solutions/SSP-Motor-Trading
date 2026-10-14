@@ -20,6 +20,16 @@ export default defineEventHandler(async (event) => {
       registration: 'Enter a registration of up to 100 characters.',
       manufactureYear: 'Enter a four-digit year.',
       firstRegistrationYear: 'Enter a four-digit year.',
+      category: 'Enter up to 100 characters.',
+      bodyType: 'Enter up to 100 characters.',
+      exteriorColor: 'Enter up to 100 characters.',
+      interiorColor: 'Enter up to 100 characters.',
+      fuelType: 'Enter up to 100 characters.',
+      transmission: 'Enter up to 100 characters.',
+      engineCapacityCc: 'Enter a positive whole number in cc.',
+      mileageKm: 'Enter a non-negative whole number in kilometres.',
+      drivetrain: 'Enter up to 100 characters.',
+      seatCount: 'Enter a positive whole number.',
     })
   }
 

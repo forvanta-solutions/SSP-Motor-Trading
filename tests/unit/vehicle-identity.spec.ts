@@ -27,6 +27,10 @@ it('trims identity fields and normalizes blank optional values', () => {
 })
 
 it.each([
+  { category: 'A'.repeat(101) },
+  { engineCapacityCc: 0 },
+  { mileageKm: -1 },
+  { seatCount: 2.5 },
   { manufactureYear: 999 },
   { manufactureYear: 2020.5 },
   { firstRegistrationYear: '2022' },
