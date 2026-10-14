@@ -11,6 +11,8 @@ export const vehicles = sqliteTable('vehicles', {
   grade: text('grade'),
   chassis: text('chassis'),
   registration: text('registration'),
+  manufactureYear: integer('manufacture_year'),
+  firstRegistrationYear: integer('first_registration_year'),
   version: integer('version').notNull().default(1),
 }, table => [
   uniqueIndex('vehicles_reference_unique').on(table.reference),
