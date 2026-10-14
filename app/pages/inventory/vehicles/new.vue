@@ -12,7 +12,7 @@ const branchOptions = computed(() => (branches.value ?? []).map(branch => ({
   label: branch.name,
   value: branch.id,
 })))
-const identity = reactive({ branchId: '', make: '', model: '', grade: '', chassis: '', registration: '' })
+const identity = reactive({ branchId: '', make: '', model: '', grade: '', chassis: '', registration: '', manufactureYear: '', firstRegistrationYear: '' })
 const saving = ref(false)
 const reference = ref('')
 const errorMessage = ref('')
@@ -20,7 +20,11 @@ const errorMessage = ref('')
 async function submit() {
   if (saving.value || reference.value) return
 
-  const result = vehicleIdentitySchema.safeParse(identity)
+  const result = vehicleIdentitySchema.safeParse({
+    ...identity,
+    manufactureYear: identity.manufactureYear ? Number(identity.manufactureYear) : null,
+    firstRegistrationYear: identity.firstRegistrationYear ? Number(identity.firstRegistrationYear) : null,
+  })
   if (!result.success) {
     errorMessage.value = 'Check the branch and vehicle identity fields.'
     return
@@ -43,7 +47,7 @@ async function submit() {
 }
 
 function registerAnother() {
-  Object.assign(identity, { make: '', model: '', grade: '', chassis: '', registration: '' })
+  Object.assign(identity, { make: '', model: '', grade: '', chassis: '', registration: '', manufactureYear: '', firstRegistrationYear: '' })
   reference.value = ''
 }
 </script>
@@ -82,6 +86,12 @@ function registerAnother() {
           </UFormField>
           <UFormField label="Registration">
             <UInput v-model="identity.registration" class="w-full" :maxlength="100" />
+          </UFormField>
+          <UFormField label="Manufacture year">
+            <UInput v-model="identity.manufactureYear" class="w-full" inputmode="numeric" pattern="[1-9][0-9]{3}" :maxlength="4" />
+          </UFormField>
+          <UFormField label="First registration year">
+            <UInput v-model="identity.firstRegistrationYear" class="w-full" inputmode="numeric" pattern="[1-9][0-9]{3}" :maxlength="4" />
           </UFormField>
           <UButton type="submit" :loading="saving" :disabled="saving">Register vehicle</UButton>
         </fieldset>

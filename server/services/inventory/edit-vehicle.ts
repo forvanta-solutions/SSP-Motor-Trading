@@ -21,7 +21,10 @@ export async function editVehicle(db: Database, actorId: string, id: string, exp
     `).bind(eventId, actorId, Date.now(), id, expectedVersion),
     binding.prepare(`
       UPDATE vehicles
-      SET branch_id = ?, make = ?, model = ?, grade = ?, chassis = ?, registration = ?, version = version + 1
+      SET branch_id = ?, make = ?, model = ?, grade = ?, chassis = ?, registration = ?,
+        manufacture_year = CASE WHEN ? THEN ? ELSE manufacture_year END,
+        first_registration_year = CASE WHEN ? THEN ? ELSE first_registration_year END,
+        version = version + 1
       WHERE id = (SELECT entity_id FROM business_audit_events WHERE id = ?)
     `).bind(
       identity.branchId,
@@ -30,6 +33,10 @@ export async function editVehicle(db: Database, actorId: string, id: string, exp
       identity.grade ?? null,
       identity.chassis ?? null,
       identity.registration ?? null,
+      identity.manufactureYear !== undefined ? 1 : 0,
+      identity.manufactureYear ?? null,
+      identity.firstRegistrationYear !== undefined ? 1 : 0,
+      identity.firstRegistrationYear ?? null,
       eventId,
     ),
   ])

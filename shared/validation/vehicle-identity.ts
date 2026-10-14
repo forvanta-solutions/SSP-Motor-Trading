@@ -12,4 +12,6 @@ export const vehicleIdentitySchema = z.strictObject({
   grade: optionalIdentityText,
   chassis: optionalIdentityText,
   registration: optionalIdentityText,
+  manufactureYear: z.number().int().min(1000).max(9999).nullish(),
+  firstRegistrationYear: z.number().int().min(1000).max(9999).nullish(),
 })

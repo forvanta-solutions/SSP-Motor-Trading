@@ -27,6 +27,10 @@ it('trims identity fields and normalizes blank optional values', () => {
 })
 
 it.each([
+  { manufactureYear: 999 },
+  { manufactureYear: 2020.5 },
+  { firstRegistrationYear: '2022' },
+  { firstRegistrationYear: 10000 },
   { make: '  ' },
   { model: '' },
   { branchId: 'invalid' },

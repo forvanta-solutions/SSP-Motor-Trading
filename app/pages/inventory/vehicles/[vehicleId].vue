@@ -13,7 +13,17 @@ const { data: vehicle, status, error, refresh } = await useAsyncData('operationa
 })
 const { data: session } = useNuxtData<{ role: string }>('account-layout-session')
 const canEdit = computed(() => session.value?.role === 'ceo' || session.value?.role === 'staff')
-const draft = ref<{ branchId: string, make: string, model: string, grade: string, chassis: string, registration: string, version: number } | null>(null)
+const draft = ref<{
+  branchId: string
+  make: string
+  model: string
+  grade: string
+  chassis: string
+  registration: string
+  manufactureYear: string
+  firstRegistrationYear: string
+  version: number
+} | null>(null)
 const branchOptions = ref<{ label: string, value: string }[]>([])
 const busy = ref(false)
 const message = ref('')
@@ -45,6 +55,8 @@ async function startEdit() {
       grade: current.grade ?? '',
       chassis: current.chassis ?? '',
       registration: current.registration ?? '',
+      manufactureYear: current.manufactureYear?.toString() ?? '',
+      firstRegistrationYear: current.firstRegistrationYear?.toString() ?? '',
       version: current.version,
     }
   } catch {
@@ -58,7 +70,11 @@ async function saveEdit() {
   if (!draft.value || busy.value) return
 
   const { version, ...identity } = draft.value
-  const input = vehicleIdentitySchema.safeParse(identity)
+  const input = vehicleIdentitySchema.safeParse({
+    ...identity,
+    manufactureYear: identity.manufactureYear ? Number(identity.manufactureYear) : null,
+    firstRegistrationYear: identity.firstRegistrationYear ? Number(identity.firstRegistrationYear) : null,
+  })
   if (!input.success) {
     editError.value = 'Check the branch and vehicle identity fields.'
     return
@@ -120,6 +136,10 @@ async function cancelEdit() {
         <dd class="break-all">{{ vehicle.chassis ?? 'Not recorded' }}</dd>
         <dt>Registration</dt>
         <dd class="break-all">{{ vehicle.registration ?? 'Not recorded' }}</dd>
+        <dt>Manufacture year</dt>
+        <dd>{{ vehicle.manufactureYear ?? 'Not recorded' }}</dd>
+        <dt>First registration year</dt>
+        <dd>{{ vehicle.firstRegistrationYear ?? 'Not recorded' }}</dd>
         <dt>Branch</dt>
         <dd class="break-all">{{ vehicle.branch }}</dd>
       </dl>
@@ -150,6 +170,12 @@ async function cancelEdit() {
           </UFormField>
           <UFormField label="Registration">
             <UInput v-model="draft.registration" class="w-full" :maxlength="100" />
+          </UFormField>
+          <UFormField label="Manufacture year">
+            <UInput v-model="draft.manufactureYear" class="w-full" inputmode="numeric" pattern="[1-9][0-9]{3}" :maxlength="4" />
+          </UFormField>
+          <UFormField label="First registration year">
+            <UInput v-model="draft.firstRegistrationYear" class="w-full" inputmode="numeric" pattern="[1-9][0-9]{3}" :maxlength="4" />
           </UFormField>
           <div class="flex flex-wrap gap-2">
             <UButton type="submit" :loading="busy">Save identity</UButton>

@@ -18,6 +18,8 @@ export default defineEventHandler(async (event) => {
     grade: vehicles.grade,
     chassis: vehicles.chassis,
     registration: vehicles.registration,
+    manufactureYear: vehicles.manufactureYear,
+    firstRegistrationYear: vehicles.firstRegistrationYear,
     version: vehicles.version,
     branchId: vehicles.branchId,
     branch: branches.name,

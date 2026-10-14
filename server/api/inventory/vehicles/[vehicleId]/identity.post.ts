@@ -29,6 +29,8 @@ export default defineEventHandler(async (event) => {
       grade: 'Enter a grade of up to 100 characters.',
       chassis: 'Enter a chassis number of up to 100 characters.',
       registration: 'Enter a registration of up to 100 characters.',
+      manufactureYear: 'Enter a four-digit year.',
+      firstRegistrationYear: 'Enter a four-digit year.',
       version: 'Reload the vehicle and try again.',
     })
   }
