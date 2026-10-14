@@ -141,6 +141,13 @@
       "when": 1796803902577,
       "tag": "0019_vehicle_years",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "6",
+      "when": 1796804195649,
+      "tag": "0020_vehicle_specifications",
+      "breakpoints": true
     }
   ]
 }
