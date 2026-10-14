@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { vehicleIdentitySchema } from '../../../../shared/validation/vehicle-identity'
+import { specificationDraft, specificationPayload, vehicleNumericSpecifications, vehicleTextSpecifications } from '../../../utils/vehicle-specification-fields'
 
 definePageMeta({ layout: 'account' })
 useSeoMeta({ title: 'Vehicle details', robots: 'noindex, nofollow' })
@@ -25,6 +26,8 @@ const draft = ref<{
   version: number
 } | null>(null)
 const branchOptions = ref<{ label: string, value: string }[]>([])
+const specifications = ref(specificationDraft())
+const specificationFields = [...vehicleTextSpecifications, ...vehicleNumericSpecifications]
 const busy = ref(false)
 const message = ref('')
 const editError = ref('')
@@ -48,6 +51,7 @@ async function startEdit() {
     if (id !== vehicleId.value) return
 
     branchOptions.value = branches.map(branch => ({ label: branch.name, value: branch.id }))
+    specifications.value = specificationDraft(current)
     draft.value = {
       branchId: current.branchId,
       make: current.make,
@@ -72,6 +76,7 @@ async function saveEdit() {
   const { version, ...identity } = draft.value
   const input = vehicleIdentitySchema.safeParse({
     ...identity,
+    ...specificationPayload(specifications.value),
     manufactureYear: identity.manufactureYear ? Number(identity.manufactureYear) : null,
     firstRegistrationYear: identity.firstRegistrationYear ? Number(identity.firstRegistrationYear) : null,
   })
@@ -142,6 +147,10 @@ async function cancelEdit() {
         <dd>{{ vehicle.firstRegistrationYear ?? 'Not recorded' }}</dd>
         <dt>Branch</dt>
         <dd class="break-all">{{ vehicle.branch }}</dd>
+        <template v-for="field in specificationFields" :key="field.key">
+          <dt>{{ field.label }}</dt>
+          <dd class="break-words">{{ vehicle[field.key] ?? 'Not recorded' }}</dd>
+        </template>
       </dl>
     </UCard>
     <UButton v-if="canEdit && status === 'success' && vehicle && !draft" :loading="busy" @click="startEdit">
@@ -177,6 +186,7 @@ async function cancelEdit() {
           <UFormField label="First registration year">
             <UInput v-model="draft.firstRegistrationYear" class="w-full" inputmode="numeric" pattern="[1-9][0-9]{3}" :maxlength="4" />
           </UFormField>
+          <VehicleSpecificationFields v-model="specifications" />
           <div class="flex flex-wrap gap-2">
             <UButton type="submit" :loading="busy">Save identity</UButton>
             <UButton type="button" variant="outline" @click="cancelEdit">Discard and reload</UButton>

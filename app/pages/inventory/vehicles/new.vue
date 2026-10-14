@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { vehicleIdentitySchema } from '../../../../shared/validation/vehicle-identity'
+import { specificationDraft, specificationPayload } from '../../../utils/vehicle-specification-fields'
 
 definePageMeta({ layout: 'account' })
 useSeoMeta({ title: 'Register vehicle', robots: 'noindex, nofollow' })
@@ -13,6 +14,7 @@ const branchOptions = computed(() => (branches.value ?? []).map(branch => ({
   value: branch.id,
 })))
 const identity = reactive({ branchId: '', make: '', model: '', grade: '', chassis: '', registration: '', manufactureYear: '', firstRegistrationYear: '' })
+const specifications = ref(specificationDraft())
 const saving = ref(false)
 const reference = ref('')
 const errorMessage = ref('')
@@ -22,6 +24,7 @@ async function submit() {
 
   const result = vehicleIdentitySchema.safeParse({
     ...identity,
+    ...specificationPayload(specifications.value),
     manufactureYear: identity.manufactureYear ? Number(identity.manufactureYear) : null,
     firstRegistrationYear: identity.firstRegistrationYear ? Number(identity.firstRegistrationYear) : null,
   })
@@ -49,6 +52,7 @@ async function submit() {
 function registerAnother() {
   Object.assign(identity, { make: '', model: '', grade: '', chassis: '', registration: '', manufactureYear: '', firstRegistrationYear: '' })
   reference.value = ''
+  specifications.value = specificationDraft()
 }
 </script>
 
@@ -93,6 +97,7 @@ function registerAnother() {
           <UFormField label="First registration year">
             <UInput v-model="identity.firstRegistrationYear" class="w-full" inputmode="numeric" pattern="[1-9][0-9]{3}" :maxlength="4" />
           </UFormField>
+          <VehicleSpecificationFields v-model="specifications" />
           <UButton type="submit" :loading="saving" :disabled="saving">Register vehicle</UButton>
         </fieldset>
         <p v-if="errorMessage" role="alert" class="text-error">{{ errorMessage }}</p>
