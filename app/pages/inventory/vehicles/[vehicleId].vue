@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { businessTimeZone } from '../../../../shared/time/colombo'
 import { vehicleIdentitySchema } from '../../../../shared/validation/vehicle-identity'
 import { specificationDraft, specificationPayload, vehicleNumericSpecifications, vehicleTextSpecifications } from '../../../utils/vehicle-specification-fields'
 
@@ -28,6 +29,14 @@ const draft = ref<{
 const branchOptions = ref<{ label: string, value: string }[]>([])
 const specifications = ref(specificationDraft())
 const specificationFields = [...vehicleTextSpecifications, ...vehicleNumericSpecifications]
+const milestoneDateFormatter = new Intl.DateTimeFormat('en-GB', {
+  dateStyle: 'medium',
+  timeZone: businessTimeZone,
+})
+
+function formatMilestoneDate(timestamp: number | null) {
+  return timestamp === null ? 'Not recorded' : milestoneDateFormatter.format(timestamp)
+}
 const busy = ref(false)
 const message = ref('')
 const editError = ref('')
@@ -147,6 +156,10 @@ async function cancelEdit() {
         <dd>{{ vehicle.firstRegistrationYear ?? 'Not recorded' }}</dd>
         <dt>Branch</dt>
         <dd class="break-all">{{ vehicle.branch }}</dd>
+        <dt>Branch arrival</dt>
+        <dd>{{ formatMilestoneDate(vehicle.branchArrivedAt) }}</dd>
+        <dt>Customs clearance</dt>
+        <dd>{{ formatMilestoneDate(vehicle.customsClearedAt) }}</dd>
         <template v-for="field in specificationFields" :key="field.key">
           <dt>{{ field.label }}</dt>
           <dd class="break-words">{{ vehicle[field.key] ?? 'Not recorded' }}</dd>

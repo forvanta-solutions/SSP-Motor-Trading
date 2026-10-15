@@ -35,6 +35,8 @@ export default defineEventHandler(async (event) => {
     condition: vehicles.condition,
     originCountry: vehicles.originCountry,
     auctionGrade: vehicles.auctionGrade,
+    branchArrivedAt: vehicles.branchArrivedAt,
+    customsClearedAt: vehicles.customsClearedAt,
     version: vehicles.version,
     branchId: vehicles.branchId,
     branch: branches.name,
