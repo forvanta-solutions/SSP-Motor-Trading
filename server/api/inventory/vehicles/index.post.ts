@@ -30,6 +30,11 @@ export default defineEventHandler(async (event) => {
       mileageKm: 'Enter a non-negative whole number in kilometres.',
       drivetrain: 'Enter up to 100 characters.',
       seatCount: 'Enter a positive whole number.',
+      batteryCapacityKwh: 'Enter a positive battery capacity in kWh.',
+      electricRangeKm: 'Enter a positive whole number in kilometres.',
+      condition: 'Enter up to 100 characters.',
+      originCountry: 'Enter up to 100 characters.',
+      auctionGrade: 'Enter up to 100 characters.',
     })
   }
 

@@ -24,4 +24,9 @@ export const vehicleIdentitySchema = z.strictObject({
   mileageKm: z.number().int().nonnegative().nullish(),
   drivetrain: optionalIdentityText,
   seatCount: z.number().int().positive().nullish(),
+  batteryCapacityKwh: z.number().positive().nullish(),
+  electricRangeKm: z.number().int().positive().nullish(),
+  condition: optionalIdentityText,
+  originCountry: optionalIdentityText,
+  auctionGrade: optionalIdentityText,
 })
