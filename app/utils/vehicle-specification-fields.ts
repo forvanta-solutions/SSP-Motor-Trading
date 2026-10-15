@@ -6,12 +6,17 @@ export const vehicleTextSpecifications = [
   { key: 'fuelType', label: 'Fuel type' },
   { key: 'transmission', label: 'Transmission' },
   { key: 'drivetrain', label: 'Drivetrain' },
+  { key: 'condition', label: 'Condition' },
+  { key: 'originCountry', label: 'Origin country' },
+  { key: 'auctionGrade', label: 'Auction grade' },
 ] as const
 
 export const vehicleNumericSpecifications = [
   { key: 'engineCapacityCc', label: 'Engine capacity (cc)' },
   { key: 'mileageKm', label: 'Mileage (km)' },
   { key: 'seatCount', label: 'Seats' },
+  { key: 'electricRangeKm', label: 'Electric range (km)' },
+  { key: 'batteryCapacityKwh', label: 'Battery capacity (kWh)', decimal: true },
 ] as const
 
 type TextKey = typeof vehicleTextSpecifications[number]['key']
@@ -30,6 +35,11 @@ export function specificationDraft(source: VehicleSpecifications = {}) {
     engineCapacityCc: source.engineCapacityCc?.toString() ?? '',
     mileageKm: source.mileageKm?.toString() ?? '',
     seatCount: source.seatCount?.toString() ?? '',
+    condition: source.condition ?? '',
+    originCountry: source.originCountry ?? '',
+    auctionGrade: source.auctionGrade ?? '',
+    electricRangeKm: source.electricRangeKm?.toString() ?? '',
+    batteryCapacityKwh: source.batteryCapacityKwh?.toString() ?? '',
   }
 }
 
@@ -39,5 +49,7 @@ export function specificationPayload(draft: ReturnType<typeof specificationDraft
     engineCapacityCc: draft.engineCapacityCc.trim() ? Number(draft.engineCapacityCc) : null,
     mileageKm: draft.mileageKm.trim() ? Number(draft.mileageKm) : null,
     seatCount: draft.seatCount.trim() ? Number(draft.seatCount) : null,
+    electricRangeKm: draft.electricRangeKm.trim() ? Number(draft.electricRangeKm) : null,
+    batteryCapacityKwh: draft.batteryCapacityKwh.trim() ? Number(draft.batteryCapacityKwh) : null,
   }
 }

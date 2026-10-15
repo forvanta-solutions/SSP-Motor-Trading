@@ -11,8 +11,18 @@ const fields = defineModel<ReturnType<typeof specificationDraft>>({ required: tr
     <UFormField v-for="field in vehicleTextSpecifications" :key="field.key" :label="field.label">
       <UInput v-model="fields[field.key]" class="w-full" :maxlength="100" />
     </UFormField>
-    <UFormField v-for="field in vehicleNumericSpecifications" :key="field.key" :label="field.label">
-      <UInput v-model="fields[field.key]" class="w-full" inputmode="numeric" pattern="[0-9]+" />
+    <UFormField
+      v-for="field in vehicleNumericSpecifications"
+      :key="field.key"
+      :label="field.label"
+      :hint="field.key === 'electricRangeKm' || field.key === 'batteryCapacityKwh' ? 'If applicable' : undefined"
+    >
+      <UInput
+        v-model="fields[field.key]"
+        class="w-full"
+        :inputmode="'decimal' in field ? 'decimal' : 'numeric'"
+        :pattern="'decimal' in field ? '[0-9]+([.][0-9]+)?' : '[0-9]+'"
+      />
     </UFormField>
   </fieldset>
 </template>
