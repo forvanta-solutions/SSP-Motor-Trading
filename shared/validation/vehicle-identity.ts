@@ -29,4 +29,9 @@ export const vehicleIdentitySchema = z.strictObject({
   condition: optionalIdentityText,
   originCountry: optionalIdentityText,
   auctionGrade: optionalIdentityText,
+  listingTitle: optionalIdentityText,
+  listingDescription: z.string().trim().max(2000).transform(value => value === '' ? null : value).nullish(),
+  listingFeatures: z.array(identityText).max(10).nullish(),
+  negotiable: z.boolean().optional(),
+  internalVideoUrl: z.url({ protocol: /^https$/ }).max(500).nullish(),
 })

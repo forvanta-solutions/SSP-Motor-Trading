@@ -124,6 +124,30 @@ it('records branch arrival once and audits the winning vehicle version', async (
     .toMatchObject([{ actorId, previousVersion: 1, resultingVersion: 2 }])
 })
 
+it('preserves omitted listing fields and saves explicit edits', async () => {
+  const { userId: actorId } = await createFixture('valid')
+  const branchId = crypto.randomUUID()
+  await db.insert(branches).values({ id: branchId, name: 'Synthetic listing branch' })
+  const identity = { branchId, make: 'Toyota', model: 'Corolla' }
+  const { id } = await registerVehicle(db, actorId, {
+    ...identity,
+    listingTitle: 'Synthetic listing',
+    listingFeatures: ['Cruise control'],
+    negotiable: true,
+  })
+
+  await expect(editVehicle(db, actorId, id, 1, {
+    ...identity,
+    listingFeatures: ['Parking sensors'],
+    negotiable: false,
+  })).resolves.toEqual({ id, version: 2 })
+  expect(await db.select().from(vehicles).where(eq(vehicles.id, id)).get()).toMatchObject({
+    listingTitle: 'Synthetic listing',
+    listingFeatures: ['Parking sensors'],
+    negotiable: false,
+  })
+})
+
 it('applies one concurrent edit and records only the winning vehicle version', async () => {
   const { userId: actorId } = await createFixture('valid')
   const branchId = crypto.randomUUID()

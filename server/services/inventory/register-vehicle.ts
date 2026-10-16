@@ -41,6 +41,11 @@ export async function registerVehicle(db: Database, actorId: string, identity: V
       condition: identity.condition ?? null,
       originCountry: identity.originCountry ?? null,
       auctionGrade: identity.auctionGrade ?? null,
+      listingTitle: identity.listingTitle ?? null,
+      listingDescription: identity.listingDescription ?? null,
+      listingFeatures: identity.listingFeatures ?? null,
+      negotiable: identity.negotiable ?? false,
+      internalVideoUrl: identity.internalVideoUrl ?? null,
     }),
     db.insert(businessAuditEvents).values({
       id: crypto.randomUUID(),

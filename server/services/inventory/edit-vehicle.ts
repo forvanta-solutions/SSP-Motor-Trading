@@ -39,6 +39,11 @@ export async function editVehicle(db: Database, actorId: string, id: string, exp
         condition = CASE WHEN ? THEN ? ELSE condition END,
         origin_country = CASE WHEN ? THEN ? ELSE origin_country END,
         auction_grade = CASE WHEN ? THEN ? ELSE auction_grade END,
+        listing_title = CASE WHEN ? THEN ? ELSE listing_title END,
+        listing_description = CASE WHEN ? THEN ? ELSE listing_description END,
+        listing_features = CASE WHEN ? THEN ? ELSE listing_features END,
+        negotiable = CASE WHEN ? THEN ? ELSE negotiable END,
+        internal_video_url = CASE WHEN ? THEN ? ELSE internal_video_url END,
         version = version + 1
       WHERE id = (SELECT entity_id FROM business_audit_events WHERE id = ?)
     `).bind(
@@ -82,6 +87,16 @@ export async function editVehicle(db: Database, actorId: string, id: string, exp
       identity.originCountry ?? null,
       identity.auctionGrade !== undefined ? 1 : 0,
       identity.auctionGrade ?? null,
+      identity.listingTitle !== undefined ? 1 : 0,
+      identity.listingTitle ?? null,
+      identity.listingDescription !== undefined ? 1 : 0,
+      identity.listingDescription ?? null,
+      identity.listingFeatures !== undefined ? 1 : 0,
+      identity.listingFeatures == null ? null : JSON.stringify(identity.listingFeatures),
+      identity.negotiable !== undefined ? 1 : 0,
+      identity.negotiable ? 1 : 0,
+      identity.internalVideoUrl !== undefined ? 1 : 0,
+      identity.internalVideoUrl ?? null,
       eventId,
     ),
   ])

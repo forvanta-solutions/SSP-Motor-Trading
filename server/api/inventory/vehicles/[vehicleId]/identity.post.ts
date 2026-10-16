@@ -46,6 +46,11 @@ export default defineEventHandler(async (event) => {
       condition: 'Enter up to 100 characters.',
       originCountry: 'Enter up to 100 characters.',
       auctionGrade: 'Enter up to 100 characters.',
+      listingTitle: 'Enter up to 100 characters.',
+      listingDescription: 'Enter up to 2,000 characters.',
+      listingFeatures: 'Enter up to 10 features of 100 characters each.',
+      negotiable: 'Select whether the listing is negotiable.',
+      internalVideoUrl: 'Enter a valid HTTPS URL of up to 500 characters.',
       version: 'Reload the vehicle and try again.',
     })
   }
