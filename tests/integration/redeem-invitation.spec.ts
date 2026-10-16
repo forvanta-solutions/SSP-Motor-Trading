@@ -14,6 +14,7 @@ import { vehicles } from '../../database/schema/vehicles'
 import { registerVehicle } from '../../server/services/inventory/register-vehicle'
 import { editVehicle } from '../../server/services/inventory/edit-vehicle'
 import { recordBranchArrival } from '../../server/services/inventory/record-branch-arrival'
+import { setVehiclePrice } from '../../server/services/inventory/set-vehicle-price'
 import { invitationEmailAcceptances } from '../../database/schema/invitation-email-acceptances'
 import { passwordResetLifetimeMs, passwordResetTokens } from '../../database/schema/password-reset-tokens'
 import { totpEnrollmentChallenges } from '../../database/schema/totp-enrollment-challenges'
@@ -105,6 +106,38 @@ async function createFixture(state: 'valid' | 'expired' | 'revoked') {
 
   return { userId, invitationId, token: invitation.token }
 }
+
+it('records only one approved price for concurrent writes against the same vehicle version', async () => {
+  const { userId } = await createFixture('valid')
+  const sessionId = crypto.randomUUID()
+  const branchId = crypto.randomUUID()
+  const now = Date.now()
+  await db.insert(branches).values({ id: branchId, name: 'Synthetic price branch' })
+  const { id } = await registerVehicle(db, userId, { branchId, make: 'Toyota', model: 'Corolla' })
+  await db.update(users).set({ role: 'ceo', activatedAt: now, passwordHash: 'synthetic fixture' })
+    .where(eq(users.id, userId))
+
+  try {
+    await db.insert(userSessions).values({
+      id: sessionId,
+      userId,
+      tokenDigest: await digestOpaqueToken(generateOpaqueToken()),
+      createdAt: now,
+      expiresAt: now + sessionLifetimeMs,
+      mfaVerifiedAt: now,
+    })
+    const results = await Promise.all([100, 200].map(amount =>
+      setVehiclePrice(db, sessionId, id, { amount, version: 1, reason: 'Synthetic price' })))
+
+    expect(results.filter(Boolean)).toHaveLength(1)
+    expect(await db.select().from(vehicles).where(eq(vehicles.id, id)).get()).toMatchObject({ version: 2 })
+    expect(await db.select().from(businessAuditEvents)
+      .where(and(eq(businessAuditEvents.entityId, id), eq(businessAuditEvents.action, 'set_approved_price'))))
+      .toMatchObject([{ actorId: userId, previousVersion: 1, resultingVersion: 2 }])
+  } finally {
+    await db.update(users).set({ role: 'staff' }).where(eq(users.id, userId))
+  }
+})
 
 it('records branch arrival once and audits the winning vehicle version', async () => {
   const { userId: actorId } = await createFixture('valid')
