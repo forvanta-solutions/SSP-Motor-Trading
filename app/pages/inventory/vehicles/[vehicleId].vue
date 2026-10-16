@@ -40,12 +40,68 @@ function formatMilestoneDate(timestamp: number | null) {
 const busy = ref(false)
 const message = ref('')
 const editError = ref('')
+const arrivalDate = ref('')
+const arrivalVersion = ref<number | null>(null)
+const arrivalError = ref('')
 
 watch(vehicleId, () => {
   draft.value = null
   message.value = ''
   editError.value = ''
+  closeArrivalForm()
 })
+
+function closeArrivalForm() {
+  arrivalDate.value = ''
+  arrivalVersion.value = null
+  arrivalError.value = ''
+}
+
+async function cancelArrival() {
+  closeArrivalForm()
+  await refresh()
+}
+
+function startArrival() {
+  if (busy.value || !vehicle.value || vehicle.value.branchArrivedAt !== null) return
+
+  message.value = ''
+  editError.value = ''
+  arrivalVersion.value = vehicle.value.version
+}
+
+async function saveArrival() {
+  const version = arrivalVersion.value
+  if (busy.value || version === null || !arrivalDate.value) return
+
+  const id = vehicleId.value
+  busy.value = true
+  arrivalError.value = ''
+  try {
+    await $fetch(`/api/inventory/vehicles/${id}/branch-arrival`, {
+      method: 'POST',
+      body: { version, arrivalDate: arrivalDate.value },
+    })
+    if (id !== vehicleId.value) return
+
+    closeArrivalForm()
+    message.value = 'Branch arrival recorded.'
+    await refresh()
+  } catch (error: unknown) {
+    if (id !== vehicleId.value) return
+
+    const code = error instanceof Error && 'statusCode' in error ? error.statusCode : undefined
+    if (code === 409) {
+      arrivalError.value = 'The vehicle changed or arrival was already recorded. Cancel and reload before trying again.'
+    } else if (code === 400) {
+      arrivalError.value = 'Enter a valid arrival date that is today or earlier in Sri Lanka.'
+    } else {
+      arrivalError.value = 'Could not record branch arrival. Check your session and try again.'
+    }
+  } finally {
+    busy.value = false
+  }
+}
 
 async function startEdit() {
   const current = vehicle.value
@@ -166,9 +222,32 @@ async function cancelEdit() {
         </template>
       </dl>
     </UCard>
-    <UButton v-if="canEdit && status === 'success' && vehicle && !draft" :loading="busy" @click="startEdit">
+    <UButton v-if="canEdit && status === 'success' && vehicle && !draft && arrivalVersion === null" :loading="busy" @click="startEdit">
       Edit identity
     </UButton>
+    <UButton
+      v-if="canEdit && status === 'success' && vehicle?.branchArrivedAt === null && !draft && arrivalVersion === null"
+      variant="outline"
+      :disabled="busy"
+      @click="startArrival"
+    >
+      Record branch arrival
+    </UButton>
+    <UCard v-if="canEdit && arrivalVersion !== null">
+      <template #header>
+        <h2 class="text-lg font-semibold">Record branch arrival</h2>
+      </template>
+      <form class="space-y-4" @submit.prevent="saveArrival">
+        <UFormField label="Arrival date" hint="Sri Lanka time" required>
+          <UInput v-model="arrivalDate" type="date" :disabled="busy" required />
+        </UFormField>
+        <p v-if="arrivalError" role="alert" class="text-error">{{ arrivalError }}</p>
+        <div class="flex flex-wrap gap-2">
+          <UButton type="submit" :loading="busy" :disabled="busy || !arrivalDate">Save arrival</UButton>
+          <UButton type="button" variant="outline" :disabled="busy" @click="cancelArrival">Cancel and reload</UButton>
+        </div>
+      </form>
+    </UCard>
     <UCard v-if="canEdit && draft">
       <template #header>
         <h2 class="text-lg font-semibold">Edit vehicle identity</h2>
