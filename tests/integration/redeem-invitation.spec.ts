@@ -13,6 +13,7 @@ import { businessAuditEvents } from '../../database/schema/business-audit-events
 import { vehicles } from '../../database/schema/vehicles'
 import { registerVehicle } from '../../server/services/inventory/register-vehicle'
 import { editVehicle } from '../../server/services/inventory/edit-vehicle'
+import { recordBranchArrival } from '../../server/services/inventory/record-branch-arrival'
 import { invitationEmailAcceptances } from '../../database/schema/invitation-email-acceptances'
 import { passwordResetLifetimeMs, passwordResetTokens } from '../../database/schema/password-reset-tokens'
 import { totpEnrollmentChallenges } from '../../database/schema/totp-enrollment-challenges'
@@ -104,6 +105,24 @@ async function createFixture(state: 'valid' | 'expired' | 'revoked') {
 
   return { userId, invitationId, token: invitation.token }
 }
+
+it('records branch arrival once and audits the winning vehicle version', async () => {
+  const { userId: actorId } = await createFixture('valid')
+  const branchId = crypto.randomUUID()
+  await db.insert(branches).values({ id: branchId, name: 'Synthetic arrival branch' })
+  const { id } = await registerVehicle(db, actorId, { branchId, make: 'Toyota', model: 'Corolla' })
+  const dates = [Date.UTC(2026, 0, 1), Date.UTC(2026, 0, 2)]
+  const results = await Promise.all(dates.map(date => recordBranchArrival(db, actorId, id, 1, date)))
+  const winningDate = dates[results.indexOf(true)]
+
+  expect(results.filter(Boolean)).toHaveLength(1)
+  expect(await recordBranchArrival(db, actorId, id, 2, dates[0])).toBe(false)
+  expect(await db.select().from(vehicles).where(eq(vehicles.id, id)).get())
+    .toMatchObject({ branchArrivedAt: winningDate, customsClearedAt: null, version: 2 })
+  expect(await db.select().from(businessAuditEvents)
+    .where(and(eq(businessAuditEvents.entityId, id), eq(businessAuditEvents.action, 'record_branch_arrival'))))
+    .toMatchObject([{ actorId, previousVersion: 1, resultingVersion: 2 }])
+})
 
 it('applies one concurrent edit and records only the winning vehicle version', async () => {
   const { userId: actorId } = await createFixture('valid')

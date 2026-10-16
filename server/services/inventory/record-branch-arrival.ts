@@ -1,0 +1,29 @@
+import type { drizzle } from 'drizzle-orm/d1'
+
+type Database = ReturnType<typeof drizzle>
+
+export async function recordBranchArrival(
+  db: Database,
+  actorId: string,
+  vehicleId: string,
+  version: number,
+  arrivedAt: number,
+) {
+  const auditId = crypto.randomUUID()
+  const binding = db.$client
+  const [, updated] = await binding.batch([
+    binding.prepare(`
+      INSERT INTO business_audit_events
+        (id, entity_type, entity_id, action, actor_id, occurred_at, previous_version, resulting_version)
+      SELECT ?, 'vehicle', id, 'record_branch_arrival', ?, ?, version, version + 1
+      FROM vehicles
+      WHERE id = ? AND version = ? AND branch_arrived_at IS NULL
+    `).bind(auditId, actorId, Date.now(), vehicleId, version),
+    binding.prepare(`
+      UPDATE vehicles SET branch_arrived_at = ?, version = version + 1
+      WHERE id = (SELECT entity_id FROM business_audit_events WHERE id = ?)
+    `).bind(arrivedAt, auditId),
+  ])
+
+  return updated.meta.changes === 1
+}
