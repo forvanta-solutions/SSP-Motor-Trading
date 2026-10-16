@@ -1,6 +1,7 @@
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { branches } from '../../../../database/schema/branches'
+import { vehicleApprovedPrices } from '../../../../database/schema/vehicle-approved-prices'
 import { vehicles } from '../../../../database/schema/vehicles'
 import { requireLocalRole } from '../../../utils/local-role-guard'
 
@@ -43,6 +44,11 @@ export default defineEventHandler(async (event) => {
     branchArrivedAt: vehicles.branchArrivedAt,
     customsClearedAt: vehicles.customsClearedAt,
     version: vehicles.version,
+    approvedPriceMinor: sql<number | null>`(
+      SELECT price.amount_minor FROM ${vehicleApprovedPrices} AS price
+      WHERE price.vehicle_id = ${vehicles.id}
+      ORDER BY price.vehicle_version DESC LIMIT 1
+    )`,
     branchId: vehicles.branchId,
     branch: branches.name,
   }).from(vehicles)

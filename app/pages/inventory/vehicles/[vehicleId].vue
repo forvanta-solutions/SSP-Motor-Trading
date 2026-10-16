@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import { formatLkrMinorUnits } from '../../../../shared/money/lkr'
 import { businessTimeZone } from '../../../../shared/time/colombo'
 import { vehicleIdentitySchema } from '../../../../shared/validation/vehicle-identity'
+import { vehiclePriceSchema } from '../../../../shared/validation/vehicle-price'
 import { listingDraft, listingPayload } from '../../../utils/vehicle-listing-fields'
 import { specificationDraft, specificationPayload, vehicleNumericSpecifications, vehicleTextSpecifications } from '../../../utils/vehicle-specification-fields'
 
@@ -45,12 +47,70 @@ const editError = ref('')
 const arrivalDate = ref('')
 const arrivalVersion = ref<number | null>(null)
 const arrivalError = ref('')
+const priceDraft = ref<{ version: number, amount: string, reason: string } | null>(null)
+const priceError = ref('')
+
+function startPriceEdit() {
+  if (!vehicle.value || busy.value) return
+
+  const { version, approvedPriceMinor } = vehicle.value
+  priceDraft.value = {
+    version,
+    amount: approvedPriceMinor === null ? '' : formatLkrMinorUnits(approvedPriceMinor),
+    reason: '',
+  }
+  priceError.value = ''
+  message.value = ''
+}
+
+async function cancelPriceEdit() {
+  priceDraft.value = null
+  priceError.value = ''
+  await refresh()
+}
+
+async function savePrice() {
+  const entry = priceDraft.value
+  if (!entry || busy.value) return
+
+  const result = vehiclePriceSchema.safeParse(entry)
+  if (!result.success) {
+    priceError.value = result.error.issues[0]?.message ?? 'Check the price and reason.'
+    return
+  }
+
+  const id = vehicleId.value
+  busy.value = true
+  priceError.value = ''
+  try {
+    await $fetch(`/api/inventory/vehicles/${id}/approved-price`, {
+      method: 'POST',
+      body: { ...entry, reason: result.data.reason },
+    })
+    if (id !== vehicleId.value) return
+
+    priceDraft.value = null
+    message.value = 'Approved selling price saved.'
+    await refresh()
+  } catch (error: unknown) {
+    if (id !== vehicleId.value) return
+
+    const conflict = error instanceof Error && 'statusCode' in error && error.statusCode === 409
+    priceError.value = conflict
+      ? 'The vehicle or session changed. Cancel and reload before trying again.'
+      : 'Could not save the approved price. Check your session and try again.'
+  } finally {
+    busy.value = false
+  }
+}
 
 watch(vehicleId, () => {
   draft.value = null
   message.value = ''
   editError.value = ''
   closeArrivalForm()
+  priceDraft.value = null
+  priceError.value = ''
 })
 
 function closeArrivalForm() {
@@ -200,6 +260,8 @@ async function cancelEdit() {
       <dl v-else-if="vehicle" class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-3">
         <dt>Reference</dt>
         <dd class="break-all">{{ vehicle.reference }}</dd>
+        <dt>Approved selling price</dt>
+        <dd>{{ vehicle.approvedPriceMinor === null ? 'Not set' : `LKR ${formatLkrMinorUnits(vehicle.approvedPriceMinor)}` }}</dd>
         <dt>Make</dt>
         <dd class="break-all">{{ vehicle.make }}</dd>
         <dt>Model</dt>
@@ -236,17 +298,43 @@ async function cancelEdit() {
         <dd class="break-all">{{ vehicle.internalVideoUrl ?? 'Not recorded' }}</dd>
       </dl>
     </UCard>
-    <UButton v-if="canEdit && status === 'success' && vehicle && !draft && arrivalVersion === null" :loading="busy" @click="startEdit">
+    <UButton v-if="canEdit && status === 'success' && vehicle && !draft && arrivalVersion === null && !priceDraft" :loading="busy" @click="startEdit">
       Edit identity
     </UButton>
     <UButton
-      v-if="canEdit && status === 'success' && vehicle?.branchArrivedAt === null && !draft && arrivalVersion === null"
+      v-if="canEdit && status === 'success' && vehicle?.branchArrivedAt === null && !draft && arrivalVersion === null && !priceDraft"
       variant="outline"
       :disabled="busy"
       @click="startArrival"
     >
       Record branch arrival
     </UButton>
+    <UButton
+      v-if="session?.role === 'ceo' && status === 'success' && vehicle && !draft && arrivalVersion === null && !priceDraft"
+      variant="outline"
+      :disabled="busy"
+      @click="startPriceEdit"
+    >
+      Set approved price
+    </UButton>
+    <UCard v-if="session?.role === 'ceo' && priceDraft">
+      <template #header>
+        <h2 class="text-lg font-semibold">Set approved selling price</h2>
+      </template>
+      <form class="space-y-4" @submit.prevent="savePrice">
+        <UFormField label="Amount in LKR" required>
+          <UInput v-model="priceDraft.amount" inputmode="decimal" :disabled="busy" required />
+        </UFormField>
+        <UFormField label="Reason" required>
+          <UTextarea v-model="priceDraft.reason" :maxlength="500" :disabled="busy" required />
+        </UFormField>
+        <p v-if="priceError" role="alert" class="text-error">{{ priceError }}</p>
+        <div class="flex flex-wrap gap-2">
+          <UButton type="submit" :loading="busy" :disabled="busy">Save approved price</UButton>
+          <UButton type="button" variant="outline" :disabled="busy" @click="cancelPriceEdit">Cancel and reload</UButton>
+        </div>
+      </form>
+    </UCard>
     <UCard v-if="canEdit && arrivalVersion !== null">
       <template #header>
         <h2 class="text-lg font-semibold">Record branch arrival</h2>
