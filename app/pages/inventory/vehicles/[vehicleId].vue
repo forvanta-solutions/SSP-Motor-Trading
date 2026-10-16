@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { businessTimeZone } from '../../../../shared/time/colombo'
 import { vehicleIdentitySchema } from '../../../../shared/validation/vehicle-identity'
+import { listingDraft, listingPayload } from '../../../utils/vehicle-listing-fields'
 import { specificationDraft, specificationPayload, vehicleNumericSpecifications, vehicleTextSpecifications } from '../../../utils/vehicle-specification-fields'
 
 definePageMeta({ layout: 'account' })
@@ -28,6 +29,7 @@ const draft = ref<{
 } | null>(null)
 const branchOptions = ref<{ label: string, value: string }[]>([])
 const specifications = ref(specificationDraft())
+const listing = ref(listingDraft())
 const specificationFields = [...vehicleTextSpecifications, ...vehicleNumericSpecifications]
 const milestoneDateFormatter = new Intl.DateTimeFormat('en-GB', {
   dateStyle: 'medium',
@@ -117,6 +119,7 @@ async function startEdit() {
 
     branchOptions.value = branches.map(branch => ({ label: branch.name, value: branch.id }))
     specifications.value = specificationDraft(current)
+    listing.value = listingDraft(current)
     draft.value = {
       branchId: current.branchId,
       make: current.make,
@@ -142,6 +145,7 @@ async function saveEdit() {
   const input = vehicleIdentitySchema.safeParse({
     ...identity,
     ...specificationPayload(specifications.value),
+    ...listingPayload(listing.value),
     manufactureYear: identity.manufactureYear ? Number(identity.manufactureYear) : null,
     firstRegistrationYear: identity.firstRegistrationYear ? Number(identity.firstRegistrationYear) : null,
   })
@@ -220,6 +224,16 @@ async function cancelEdit() {
           <dt>{{ field.label }}</dt>
           <dd class="break-words">{{ vehicle[field.key] ?? 'Not recorded' }}</dd>
         </template>
+        <dt>Listing title</dt>
+        <dd class="break-words">{{ vehicle.listingTitle ?? 'Not recorded' }}</dd>
+        <dt>Listing description</dt>
+        <dd class="whitespace-pre-wrap break-words">{{ vehicle.listingDescription ?? 'Not recorded' }}</dd>
+        <dt>Listing features</dt>
+        <dd class="break-words">{{ vehicle.listingFeatures?.join(', ') || 'Not recorded' }}</dd>
+        <dt>Negotiable</dt>
+        <dd>{{ vehicle.negotiable ? 'Yes' : 'No' }}</dd>
+        <dt>Internal video URL</dt>
+        <dd class="break-all">{{ vehicle.internalVideoUrl ?? 'Not recorded' }}</dd>
       </dl>
     </UCard>
     <UButton v-if="canEdit && status === 'success' && vehicle && !draft && arrivalVersion === null" :loading="busy" @click="startEdit">
@@ -279,6 +293,7 @@ async function cancelEdit() {
             <UInput v-model="draft.firstRegistrationYear" class="w-full" inputmode="numeric" pattern="[1-9][0-9]{3}" :maxlength="4" />
           </UFormField>
           <VehicleSpecificationFields v-model="specifications" />
+          <VehicleListingFields v-model="listing" />
           <div class="flex flex-wrap gap-2">
             <UButton type="submit" :loading="busy">Save identity</UButton>
             <UButton type="button" variant="outline" @click="cancelEdit">Discard and reload</UButton>
