@@ -176,6 +176,13 @@
       "when": 1796812424622,
       "tag": "0024_vehicle_approved_prices",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "6",
+      "when": 1796812900533,
+      "tag": "0025_vehicle_price_proposals",
+      "breakpoints": true
     }
   ]
 }
