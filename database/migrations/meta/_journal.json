@@ -169,6 +169,13 @@
       "when": 1796811902501,
       "tag": "0023_vehicle_listing_content",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "6",
+      "when": 1796812424622,
+      "tag": "0024_vehicle_approved_prices",
+      "breakpoints": true
     }
   ]
 }
