@@ -31,6 +31,11 @@ export const vehicles = sqliteTable('vehicles', {
   // UTC timestamps in milliseconds. A null milestone has no recorded date.
   branchArrivedAt: integer('branch_arrived_at'),
   customsClearedAt: integer('customs_cleared_at'),
+  listingTitle: text('listing_title'),
+  listingDescription: text('listing_description'),
+  listingFeatures: text('listing_features', { mode: 'json' }).$type<string[]>(),
+  negotiable: integer('negotiable', { mode: 'boolean' }).notNull().default(false),
+  internalVideoUrl: text('internal_video_url'),
   version: integer('version').notNull().default(1),
 }, table => [
   uniqueIndex('vehicles_reference_unique').on(table.reference),
