@@ -391,5 +391,13 @@ async function cancelEdit() {
     </UCard>
     <p v-if="editError" role="alert" class="text-error">{{ editError }}</p>
     <p v-if="message" role="status">{{ message }}</p>
+    <VehiclePriceProposals
+      v-if="vehicle && (session?.role === 'manager' || session?.role === 'ceo')"
+      :key="vehicleId"
+      :vehicle-id="String(route.params.vehicleId)"
+      :version="vehicle.version"
+      :can-decide="session.role === 'ceo'"
+      @decided="refresh()"
+    />
   </main>
 </template>
