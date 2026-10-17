@@ -16,6 +16,7 @@ import { editVehicle } from '../../server/services/inventory/edit-vehicle'
 import { recordBranchArrival } from '../../server/services/inventory/record-branch-arrival'
 import { setVehiclePrice } from '../../server/services/inventory/set-vehicle-price'
 import { proposeVehiclePrice } from '../../server/services/inventory/propose-vehicle-price'
+import { decideVehiclePriceProposal } from '../../server/services/inventory/decide-vehicle-price-proposal'
 import { vehicleApprovedPrices } from '../../database/schema/vehicle-approved-prices'
 import { vehiclePriceProposals } from '../../database/schema/vehicle-price-proposals'
 import { invitationEmailAcceptances } from '../../database/schema/invitation-email-acceptances'
@@ -110,7 +111,7 @@ async function createFixture(state: 'valid' | 'expired' | 'revoked') {
   return { userId, invitationId, token: invitation.token }
 }
 
-it('records a pending proposal and audit event without changing the approved price', async () => {
+it('records pending proposals and applies only one competing CEO decision', async () => {
   const { userId } = await createFixture('valid')
   const branchId = crypto.randomUUID()
   const sessionId = crypto.randomUUID()
@@ -140,6 +141,35 @@ it('records a pending proposal and audit event without changing the approved pri
   expect(await db.select().from(businessAuditEvents)
     .where(and(eq(businessAuditEvents.entityId, id), eq(businessAuditEvents.action, 'propose_price'))))
     .toMatchObject([{ actorId: userId, previousVersion: 1 }])
+
+  if (!proposal) throw new Error('Expected a pending price proposal')
+  const approve = { version: 1, decision: 'approved', reason: 'Synthetic approval' } as const
+  expect(await decideVehiclePriceProposal(db, sessionId, id, proposal.proposalId, approve)).toBeNull()
+
+  await db.update(users).set({ role: 'ceo' }).where(eq(users.id, userId))
+  try {
+    await db.update(userSessions).set({ mfaVerifiedAt: now }).where(eq(userSessions.id, sessionId))
+    const results = await Promise.all([
+      decideVehiclePriceProposal(db, sessionId, id, proposal.proposalId, approve),
+      decideVehiclePriceProposal(db, sessionId, id, proposal.proposalId, {
+        version: 1, decision: 'rejected', reason: 'Synthetic rejection',
+      }),
+    ])
+    expect(results.filter(Boolean)).toHaveLength(1)
+    const winner = results.find(result => result !== null)
+    const approved = winner?.status === 'approved'
+    expect(await db.select().from(vehiclePriceProposals).where(eq(vehiclePriceProposals.id, proposal.proposalId)).get())
+      .toMatchObject({ status: winner?.status, decidedBy: userId, approvedPriceId: winner?.approvedPriceId })
+    const prices = await db.select().from(vehicleApprovedPrices).where(eq(vehicleApprovedPrices.vehicleId, id))
+    expect(prices).toHaveLength(approved ? 1 : 0)
+    if (approved) expect(prices[0]).toMatchObject({ amountMinor: input.amount, vehicleVersion: 2 })
+    expect(await db.select().from(vehicles).where(eq(vehicles.id, id)).get())
+      .toMatchObject({ version: approved ? 2 : 1 })
+    expect(await db.select().from(businessAuditEvents)
+      .where(eq(businessAuditEvents.entityId, proposal.proposalId))).toHaveLength(1)
+  } finally {
+    await db.update(users).set({ role: 'manager' }).where(eq(users.id, userId))
+  }
 })
 
 it('records only one approved price for concurrent writes against the same vehicle version', async () => {
