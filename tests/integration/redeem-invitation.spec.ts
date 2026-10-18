@@ -11,6 +11,7 @@ import { accountPhoneChanges } from '../../database/schema/account-phone-changes
 import { branches } from '../../database/schema/branches'
 import { businessAuditEvents } from '../../database/schema/business-audit-events'
 import { vehicles } from '../../database/schema/vehicles'
+import { vehiclePhotos } from '../../database/schema/vehicle-photos'
 import { registerVehicle } from '../../server/services/inventory/register-vehicle'
 import { editVehicle } from '../../server/services/inventory/edit-vehicle'
 import { recordBranchArrival } from '../../server/services/inventory/record-branch-arrival'
@@ -110,6 +111,37 @@ async function createFixture(state: 'valid' | 'expired' | 'revoked') {
 
   return { userId, invitationId, token: invitation.token }
 }
+
+it('limits each vehicle to ten ordered photo positions', async () => {
+  const { userId } = await createFixture('valid')
+  const branchId = crypto.randomUUID()
+  await db.insert(branches).values({ id: branchId, name: 'Synthetic photo branch' })
+  const identity = { branchId, make: 'Toyota', model: 'Corolla' }
+  const vehicle = await registerVehicle(db, userId, identity)
+  const other = await registerVehicle(db, userId, identity)
+
+  const photo = (vehicleId: string, position: number) => {
+    const id = crypto.randomUUID()
+    return {
+      id,
+      vehicleId,
+      position,
+      imageObjectKey: `vehicles/${vehicleId}/${id}.webp`,
+      thumbnailObjectKey: `vehicles/${vehicleId}/${id}-thumbnail.webp`,
+    }
+  }
+
+  const positions = Array.from({ length: 10 }, (_, index) => index + 1)
+  await db.insert(vehiclePhotos).values(positions.map(position => photo(vehicle.id, position)))
+  await db.insert(vehiclePhotos).values(photo(other.id, 1))
+  await expect(db.insert(vehiclePhotos).values(photo(vehicle.id, 1)).run()).rejects.toThrow()
+  await expect(db.insert(vehiclePhotos).values(photo(vehicle.id, 11)).run()).rejects.toThrow()
+
+  const rows = await db.select({ position: vehiclePhotos.position }).from(vehiclePhotos)
+    .where(eq(vehiclePhotos.vehicleId, vehicle.id))
+    .orderBy(vehiclePhotos.position)
+  expect(rows.map(row => row.position)).toEqual(positions)
+})
 
 it('records pending proposals and applies only one competing CEO decision', async () => {
   const { userId } = await createFixture('valid')
