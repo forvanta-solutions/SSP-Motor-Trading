@@ -28,6 +28,8 @@ export const vehicles = sqliteTable('vehicles', {
   condition: text('condition'),
   originCountry: text('origin_country'),
   auctionGrade: text('auction_grade'),
+  // Private R2 object key, resolved only by an authorized auction-sheet endpoint.
+  auctionSheetObjectKey: text('auction_sheet_object_key'),
   // UTC timestamps in milliseconds. A null milestone has no recorded date.
   branchArrivedAt: integer('branch_arrived_at'),
   customsClearedAt: integer('customs_cleared_at'),

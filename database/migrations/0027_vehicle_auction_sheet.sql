@@ -1,0 +1,1 @@
+ALTER TABLE `vehicles` ADD `auction_sheet_object_key` text;
