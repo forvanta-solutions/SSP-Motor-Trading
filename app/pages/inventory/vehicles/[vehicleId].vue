@@ -391,6 +391,15 @@ async function cancelEdit() {
     </UCard>
     <p v-if="editError" role="alert" class="text-error">{{ editError }}</p>
     <p v-if="message" role="status">{{ message }}</p>
+    <VehicleAuctionSheet
+      v-if="vehicle && session"
+      :key="`auction-sheet-${vehicleId}`"
+      :vehicle-id="String(route.params.vehicleId)"
+      :version="vehicle.version"
+      :has-sheet="vehicle.hasAuctionSheet"
+      :can-upload="canEdit"
+      @saved="refresh()"
+    />
     <VehiclePhotoGallery
       v-if="status === 'success' && vehicle && session"
       :key="`vehicle-photos-${vehicleId}`"

@@ -36,6 +36,7 @@ export default defineEventHandler(async (event) => {
     condition: vehicles.condition,
     originCountry: vehicles.originCountry,
     auctionGrade: vehicles.auctionGrade,
+    hasAuctionSheet: sql<boolean>`${vehicles.auctionSheetObjectKey} IS NOT NULL`.mapWith(Boolean),
     listingTitle: vehicles.listingTitle,
     listingDescription: vehicles.listingDescription,
     listingFeatures: vehicles.listingFeatures,
