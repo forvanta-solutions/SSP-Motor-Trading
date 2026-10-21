@@ -204,6 +204,13 @@
       "when": 1796815280248,
       "tag": "0028_vehicle_publication",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "6",
+      "when": 1796815882230,
+      "tag": "0029_vehicle_availability_restriction",
+      "breakpoints": true
     }
   ]
 }

@@ -1,0 +1,1 @@
+ALTER TABLE `vehicles` ADD `availability_restriction` text;

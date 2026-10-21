@@ -40,6 +40,8 @@ export const vehicles = sqliteTable('vehicles', {
   internalVideoUrl: text('internal_video_url'),
   // UTC milliseconds for the current publication, or null when unpublished.
   publishedAt: integer('published_at'),
+  // Manual inventory restriction, separate from arrival and transaction allocation.
+  availabilityRestriction: text('availability_restriction', { enum: ['unavailable', 'archived'] }),
   version: integer('version').notNull().default(1),
 }, table => [
   uniqueIndex('vehicles_reference_unique').on(table.reference),
