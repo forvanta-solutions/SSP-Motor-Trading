@@ -45,6 +45,7 @@ export default defineEventHandler(async (event) => {
     branchArrivedAt: vehicles.branchArrivedAt,
     customsClearedAt: vehicles.customsClearedAt,
     version: vehicles.version,
+    publishedAt: vehicles.publishedAt,
     approvedPriceMinor: sql<number | null>`(
       SELECT price.amount_minor FROM ${vehicleApprovedPrices} AS price
       WHERE price.vehicle_id = ${vehicles.id}
