@@ -260,6 +260,8 @@ async function cancelEdit() {
       <dl v-else-if="vehicle" class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-3">
         <dt>Reference</dt>
         <dd class="break-all">{{ vehicle.reference }}</dd>
+        <dt>Availability restriction</dt>
+        <dd class="capitalize">{{ vehicle.availabilityRestriction ?? 'None' }}</dd>
         <dt>Approved selling price</dt>
         <dd>{{ vehicle.approvedPriceMinor === null ? 'Not set' : `LKR ${formatLkrMinorUnits(vehicle.approvedPriceMinor)}` }}</dd>
         <dt>Make</dt>
@@ -398,6 +400,7 @@ async function cancelEdit() {
       :version="vehicle.version"
       :published-at="vehicle.publishedAt"
       :approved-price-minor="vehicle.approvedPriceMinor"
+      :availability-restriction="vehicle.availabilityRestriction"
       :can-edit="canEdit"
       @changed="refresh()"
       @reload="refresh()"

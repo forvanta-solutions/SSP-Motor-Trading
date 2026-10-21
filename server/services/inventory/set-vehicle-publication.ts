@@ -30,7 +30,8 @@ export async function setVehiclePublication(
         AND user_sessions.revoked_at IS NULL
         AND user_sessions.created_at <= ? AND user_sessions.expires_at > ?
         AND (
-          (? = 'publish' AND vehicles.published_at IS NULL AND EXISTS (
+          (? = 'publish' AND vehicles.published_at IS NULL
+            AND vehicles.availability_restriction IS NULL AND EXISTS (
             SELECT 1 FROM vehicle_approved_prices WHERE vehicle_id = vehicles.id
           ))
           OR (? = 'unpublish' AND vehicles.published_at IS NOT NULL)

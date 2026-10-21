@@ -4,6 +4,7 @@ const props = defineProps<{
   version: number
   publishedAt: number | null
   approvedPriceMinor: number | null
+  availabilityRestriction: 'unavailable' | 'archived' | null
   canEdit: boolean
 }>()
 const emit = defineEmits<{ changed: [], reload: [] }>()
@@ -63,7 +64,10 @@ async function confirm() {
     </template>
     <div class="space-y-3">
       <p>{{ publishedAt === null ? 'Unpublished' : 'Marked for publication' }}</p>
-      <p v-if="canEdit && publishedAt === null && approvedPriceMinor === null">
+      <p v-if="publishedAt === null && availabilityRestriction">
+        {{ availabilityRestriction === 'archived' ? 'Archived' : 'Unavailable' }} vehicles cannot be marked for publication.
+      </p>
+      <p v-else-if="canEdit && publishedAt === null && approvedPriceMinor === null">
         Set an approved selling price before marking this vehicle for publication.
       </p>
       <UButton

@@ -113,7 +113,7 @@ async function createFixture(state: 'valid' | 'expired' | 'revoked') {
   return { userId, invitationId, token: invitation.token }
 }
 
-it('requires an approved price and applies each publication transition once', async () => {
+it('requires an approved price and no availability restriction to publish', async () => {
   const { userId } = await createFixture('valid')
   const branchId = crypto.randomUUID()
   const sessionId = crypto.randomUUID()
@@ -139,6 +139,12 @@ it('requires an approved price and applies each publication transition once', as
     approvedAt: now,
     reason: 'Synthetic approved price fixture',
   })
+
+  await db.update(vehicles).set({ availabilityRestriction: 'unavailable' }).where(eq(vehicles.id, id))
+  expect(await setVehiclePublication(db, sessionId, id, 1, 'publish')).toBeNull()
+  await db.update(vehicles).set({ availabilityRestriction: 'archived' }).where(eq(vehicles.id, id))
+  expect(await setVehiclePublication(db, sessionId, id, 1, 'publish')).toBeNull()
+  await db.update(vehicles).set({ availabilityRestriction: null }).where(eq(vehicles.id, id))
 
   const results = await Promise.all([
     setVehiclePublication(db, sessionId, id, 1, 'publish'),
