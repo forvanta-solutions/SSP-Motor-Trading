@@ -16,6 +16,7 @@ import { registerVehicle } from '../../server/services/inventory/register-vehicl
 import { editVehicle } from '../../server/services/inventory/edit-vehicle'
 import { recordBranchArrival } from '../../server/services/inventory/record-branch-arrival'
 import { setVehiclePrice } from '../../server/services/inventory/set-vehicle-price'
+import { setVehiclePublication } from '../../server/services/inventory/set-vehicle-publication'
 import { proposeVehiclePrice } from '../../server/services/inventory/propose-vehicle-price'
 import { decideVehiclePriceProposal } from '../../server/services/inventory/decide-vehicle-price-proposal'
 import { vehicleApprovedPrices } from '../../database/schema/vehicle-approved-prices'
@@ -111,6 +112,48 @@ async function createFixture(state: 'valid' | 'expired' | 'revoked') {
 
   return { userId, invitationId, token: invitation.token }
 }
+
+it('requires an approved price and applies each publication transition once', async () => {
+  const { userId } = await createFixture('valid')
+  const branchId = crypto.randomUUID()
+  const sessionId = crypto.randomUUID()
+  const now = Date.now()
+  await db.insert(branches).values({ id: branchId, name: 'Synthetic publication branch' })
+  const { id } = await registerVehicle(db, userId, { branchId, make: 'Toyota', model: 'Corolla' })
+  await db.update(users).set({ activatedAt: now, passwordHash: 'synthetic fixture' }).where(eq(users.id, userId))
+  await db.insert(userSessions).values({
+    id: sessionId,
+    userId,
+    tokenDigest: await digestOpaqueToken(generateOpaqueToken()),
+    createdAt: now,
+    expiresAt: now + sessionLifetimeMs,
+  })
+
+  expect(await setVehiclePublication(db, sessionId, id, 1, 'publish')).toBeNull()
+  await db.insert(vehicleApprovedPrices).values({
+    id: crypto.randomUUID(),
+    vehicleId: id,
+    vehicleVersion: 1,
+    amountMinor: 3_500_000_000,
+    approvedBy: userId,
+    approvedAt: now,
+    reason: 'Synthetic approved price fixture',
+  })
+
+  const results = await Promise.all([
+    setVehiclePublication(db, sessionId, id, 1, 'publish'),
+    setVehiclePublication(db, sessionId, id, 1, 'publish'),
+  ])
+  expect(results.filter(Boolean)).toHaveLength(1)
+  expect(await db.select().from(vehicles).where(eq(vehicles.id, id)).get())
+    .toMatchObject({ publishedAt: expect.any(Number), version: 2 })
+  expect(await setVehiclePublication(db, sessionId, id, 1, 'unpublish')).toBeNull()
+  expect(await setVehiclePublication(db, sessionId, id, 2, 'unpublish'))
+    .toEqual({ publishedAt: null, version: 3 })
+  const audit = await db.select().from(businessAuditEvents).where(eq(businessAuditEvents.entityId, id))
+  expect(audit.filter(event => event.action === 'publish')).toHaveLength(1)
+  expect(audit.filter(event => event.action === 'unpublish')).toHaveLength(1)
+})
 
 it('limits each vehicle to ten ordered photo positions', async () => {
   const { userId } = await createFixture('valid')
