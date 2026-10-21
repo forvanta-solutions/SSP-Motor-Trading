@@ -1,0 +1,1 @@
+ALTER TABLE `vehicles` ADD `published_at` integer;
