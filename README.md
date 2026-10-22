@@ -78,3 +78,26 @@ npm.cmd exec -- wrangler d1 migrations list DB --config wrangler.local.jsonc --l
 - Check the unit results for exact LKR conversion, Colombo dates, derived references, role restrictions, account-list response fields, and validation response and log correlation.
 - With the rebuilt local HTTPS Worker, confirm Manage accounts opens for a synthetic Admin and rejects a signed-in Staff account. Sign in as Staff and confirm My profile still loads.
 - Record the tested commit, check results, and any outstanding failures in [PROGRESS.md](PROGRESS.md). Apply business-specific permissions, audit writes, and reference allocation to each workflow as it is implemented.
+
+### Phase 6 inventory verification
+
+From the repository root in PowerShell, verify the full migration chain against local D1 and rebuild the local Worker:
+
+```powershell
+git rev-parse --short HEAD
+git status --short
+npm.cmd exec -- wrangler d1 migrations apply DB --config wrangler.local.jsonc --local
+npm.cmd exec -- wrangler d1 migrations list DB --config wrangler.local.jsonc --local
+npm.cmd run lint
+npm.cmd run typecheck
+npm.cmd test
+npm.cmd run build
+npm.cmd exec -- wrangler dev --config wrangler.local.jsonc --local --local-protocol https --ip 127.0.0.1 --port 8787
+```
+
+Use a synthetic branch, vehicle, and accounts:
+
+- As Staff, register a vehicle, find it by reference, and update its specs and listing content. Check that a duplicate chassis is rejected and that saving an edit from an older tab prompts a reload. Record the branch arrival date and check the Colombo date after reloading.
+- Upload an image and an auction-sheet PDF. Confirm the thumbnail, full image, and downloaded PDF still work after a reload. As Manager, verify the files open and upload controls are hidden. As Admin, verify the internal file URLs are denied.
+- As Manager, submit a price proposal. As CEO, approve it, check price history, and reject a second proposal. Confirm the rejection preserves the approved price. Use a separate vehicle to check that marking for publication requires an approved price, then confirm marking and unmarking persist.
+- Record the tested commit and actual results in [PROGRESS.md](PROGRESS.md).

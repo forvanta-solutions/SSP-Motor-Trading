@@ -35,7 +35,9 @@ Status: Phases 1–5 complete. Phase 6 inventory and prices are next.
 
 - [ ] Phase 6: Inventory and prices
   - [ ] Acceptance: vehicle fields/photos, price approval/history, status/publication, no costs
-  - [ ] Relevant checks pass; commit and record evidence.
+  - Inventory registration and edits, private photos and auction sheets, price proposals and approvals, branch arrival, and internal publication controls are in Git through `fa2a6c2`.
+  - [ ] Record results from the [Phase 6 verification checklist](README.md#phase-6-inventory-verification).
+  - [ ] Complete the remaining inventory safeguards. Archive and unavailable actions need the exclusive allocation model. Customs clearance belongs to the import milestone flow. Public catalogue queries must exclude private customer-import allocations and restricted vehicles.
 - [ ] Phase 7: Customers and internal engagement
   - [ ] Acceptance: unique identity, private ID, notes, enquiry inbox, archive restrictions
   - [ ] Relevant checks pass; commit and record evidence.
