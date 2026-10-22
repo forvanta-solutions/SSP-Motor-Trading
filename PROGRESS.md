@@ -1,6 +1,6 @@
 # Development progress
 
-Status: Phases 1–5 complete. Phase 6 inventory and prices are next.
+Status: Phases 1–5 complete. The implemented Phase 6 inventory flows passed local verification as reported by the project owner. Phase 6 remains open for the safeguards below.
 
 ## Documentation integration
 
@@ -36,7 +36,7 @@ Status: Phases 1–5 complete. Phase 6 inventory and prices are next.
 - [ ] Phase 6: Inventory and prices
   - [ ] Acceptance: vehicle fields/photos, price approval/history, status/publication, no costs
   - Inventory registration and edits, private photos and auction sheets, price proposals and approvals, branch arrival, and internal publication controls are in Git through `fa2a6c2`.
-  - [ ] Record results from the [Phase 6 verification checklist](README.md#phase-6-inventory-verification).
+  - [x] The project owner reported that the local migration, lint, type check, test, build, and browser checks in the [Phase 6 verification checklist](README.md#phase-6-inventory-verification) passed. The checkout was at `5ab31a7` when recorded. Individual output and test totals were not supplied.
   - [ ] Complete the remaining inventory safeguards. Archive and unavailable actions need the exclusive allocation model. Customs clearance belongs to the import milestone flow. Public catalogue queries must exclude private customer-import allocations and restricted vehicles.
 - [ ] Phase 7: Customers and internal engagement
   - [ ] Acceptance: unique identity, private ID, notes, enquiry inbox, archive restrictions
