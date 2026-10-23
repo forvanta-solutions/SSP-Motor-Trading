@@ -11,6 +11,8 @@ import { accountPhoneChanges } from '../../database/schema/account-phone-changes
 import { branches } from '../../database/schema/branches'
 import { businessAuditEvents } from '../../database/schema/business-audit-events'
 import { customers } from '../../database/schema/customers'
+import { registerCustomer } from '../../server/services/customers/register-customer'
+import { customerIdentitySchema } from '../../shared/validation/customer-identity'
 import { vehicles } from '../../database/schema/vehicles'
 import { vehiclePhotos } from '../../database/schema/vehicle-photos'
 import { registerVehicle } from '../../server/services/inventory/register-vehicle'
@@ -117,7 +119,7 @@ async function createFixture(state: 'valid' | 'expired' | 'revoked') {
 it('enforces customer identity uniqueness in D1', async () => {
   const customer = {
     id: crypto.randomUUID(),
-    reference: 'CUS-000001',
+    reference: 'CUS-900001',
     name: 'Synthetic customer',
     phone: '+94000000001',
     email: 'customer@example.test',
@@ -129,7 +131,7 @@ it('enforces customer identity uniqueness in D1', async () => {
   const anotherCustomer = {
     ...customer,
     id: crypto.randomUUID(),
-    reference: 'CUS-000002',
+    reference: 'CUS-900002',
     phone: '+94000000002',
     email: 'other-customer@example.test',
     identityNumber: 'TEST-PASSPORT-02',
@@ -139,7 +141,28 @@ it('enforces customer identity uniqueness in D1', async () => {
   await expect(db.insert(customers).values({ ...anotherCustomer, identityNumber: ' test-passport-01 ' }).run()).rejects.toThrow()
 
   await db.insert(customers).values(anotherCustomer)
-  expect(await db.select({ id: customers.id }).from(customers)).toHaveLength(2)
+  expect(await db.select({ id: customers.id }).from(customers).where(eq(customers.email, anotherCustomer.email))).toHaveLength(1)
+})
+
+it('registers one customer and one audit event for competing normalized phone numbers', async () => {
+  const { userId: actorId } = await createFixture('valid')
+  const registrations = ['0770000003', '+94 77 000 0003'].map((phone, index) =>
+    customerIdentitySchema.parse({
+      name: 'Synthetic registration',
+      email: `registration-${index}@example.test`,
+      identityType: 'passport',
+      identityNumber: `TEST-REGISTRATION-${index}`,
+      phone,
+    }))
+  const results = await Promise.allSettled(registrations.map(identity => registerCustomer(db, actorId, identity)))
+  const successful = results.filter(result => result.status === 'fulfilled')
+  expect(successful).toHaveLength(1)
+  const winner = successful[0]?.value
+  expect(winner?.reference).toMatch(/^CUS-\d{6}$/)
+  expect(await db.select({ id: customers.id }).from(customers).where(eq(customers.phone, '+94770000003')))
+    .toEqual([{ id: winner?.id }])
+  expect(await db.select().from(businessAuditEvents).where(eq(businessAuditEvents.actorId, actorId)))
+    .toMatchObject([{ entityType: 'customer', entityId: winner?.id, action: 'register' }])
 })
 
 it('requires an approved price and no availability restriction to publish', async () => {
