@@ -10,6 +10,7 @@ import { accountPasswordChanges } from '../../database/schema/account-password-c
 import { accountPhoneChanges } from '../../database/schema/account-phone-changes'
 import { branches } from '../../database/schema/branches'
 import { businessAuditEvents } from '../../database/schema/business-audit-events'
+import { customers } from '../../database/schema/customers'
 import { vehicles } from '../../database/schema/vehicles'
 import { vehiclePhotos } from '../../database/schema/vehicle-photos'
 import { registerVehicle } from '../../server/services/inventory/register-vehicle'
@@ -112,6 +113,34 @@ async function createFixture(state: 'valid' | 'expired' | 'revoked') {
 
   return { userId, invitationId, token: invitation.token }
 }
+
+it('enforces customer identity uniqueness in D1', async () => {
+  const customer = {
+    id: crypto.randomUUID(),
+    reference: 'CUS-000001',
+    name: 'Synthetic customer',
+    phone: '+94000000001',
+    email: 'customer@example.test',
+    identityType: 'passport' as const,
+    identityNumber: 'TEST-PASSPORT-01',
+  }
+  await db.insert(customers).values(customer)
+
+  const anotherCustomer = {
+    ...customer,
+    id: crypto.randomUUID(),
+    reference: 'CUS-000002',
+    phone: '+94000000002',
+    email: 'other-customer@example.test',
+    identityNumber: 'TEST-PASSPORT-02',
+  }
+  await expect(db.insert(customers).values({ ...anotherCustomer, phone: customer.phone }).run()).rejects.toThrow()
+  await expect(db.insert(customers).values({ ...anotherCustomer, email: ' CUSTOMER@EXAMPLE.TEST ' }).run()).rejects.toThrow()
+  await expect(db.insert(customers).values({ ...anotherCustomer, identityNumber: ' test-passport-01 ' }).run()).rejects.toThrow()
+
+  await db.insert(customers).values(anotherCustomer)
+  expect(await db.select({ id: customers.id }).from(customers)).toHaveLength(2)
+})
 
 it('requires an approved price and no availability restriction to publish', async () => {
   const { userId } = await createFixture('valid')
