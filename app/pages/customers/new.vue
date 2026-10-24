@@ -66,6 +66,7 @@ async function register() {
       <template #header>
         <h1 class="text-xl font-semibold">Register customer</h1>
       </template>
+      <NuxtLink v-if="canRegister" to="/customers" class="mb-4 inline-block text-primary underline">Find an existing customer</NuxtLink>
       <p v-if="status === 'pending' || status === 'idle'" role="status">Checking access…</p>
       <div v-else-if="!canRegister" class="space-y-3">
         <p role="alert">Customer registration requires CEO, Manager, or Staff access.</p>

@@ -34,6 +34,14 @@ async function signOut() {
           <UButton to="/account/profile" color="neutral" variant="ghost">My profile</UButton>
           <UButton
             v-if="['ceo', 'manager', 'staff'].includes(session.role)"
+            to="/customers"
+            color="neutral"
+            variant="ghost"
+          >
+            Find customer
+          </UButton>
+          <UButton
+            v-if="['ceo', 'manager', 'staff'].includes(session.role)"
             to="/customers/new"
             color="neutral"
             variant="ghost"

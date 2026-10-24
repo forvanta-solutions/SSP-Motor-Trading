@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-const customerPhoneSchema = z.string().trim().max(40).transform((value) => {
+export const customerPhoneSchema = z.string().trim().max(40).transform((value) => {
   const compact = value.replace(/[ ()-]/g, '')
   if (/^0[1-9]\d{8}$/.test(compact)) return '+94' + compact.slice(1)
   if (compact.startsWith('00')) return '+' + compact.slice(2)
