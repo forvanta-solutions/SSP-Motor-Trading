@@ -44,7 +44,7 @@ async function search(value: string, nextPage: number) {
       <p v-if="!results.customers.length" role="status">No matching customers.</p>
       <ul v-else class="divide-y divide-default">
         <li v-for="customer in results.customers" :key="customer.id" class="break-words py-3">
-          <span class="font-medium">{{ customer.name }}</span>
+          <NuxtLink :to="`/customers/${customer.id}`" class="font-medium text-primary underline">{{ customer.name }}</NuxtLink>
           <span class="ml-2 text-sm">{{ customer.reference }}</span>
         </li>
       </ul>

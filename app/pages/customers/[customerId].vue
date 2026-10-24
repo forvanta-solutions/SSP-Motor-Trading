@@ -1,0 +1,42 @@
+<script setup lang="ts">
+import type { CustomerDetails } from '../../../shared/types/customer-details'
+
+definePageMeta({ layout: 'account' })
+useSeoMeta({ title: 'Customer details', robots: 'noindex, nofollow' })
+
+const route = useRoute()
+const customerId = computed(() => encodeURIComponent(String(route.params.customerId)))
+const endpoint = computed(() => `/api/customers/${customerId.value}` as const)
+const { data: customer, status, error } = await useAsyncData('internal-customer-details', () =>
+  $fetch<CustomerDetails>(endpoint.value, { method: 'GET' }), {
+  server: false,
+  watch: [customerId],
+})
+</script>
+
+<template>
+  <main class="mx-auto max-w-xl space-y-4 px-4 py-10">
+    <NuxtLink to="/customers" class="text-primary underline">Back to customer lookup</NuxtLink>
+    <UCard>
+      <template #header>
+        <h1 class="text-xl font-semibold">Customer details</h1>
+      </template>
+      <p v-if="status === 'idle' || status === 'pending'" role="status">Loading customer…</p>
+      <p v-else-if="error" role="alert">
+        {{ error.statusCode === 404 ? 'Customer not found.' : 'Customer details are unavailable. Check your session and permissions.' }}
+      </p>
+      <dl v-else-if="customer" class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-3">
+        <dt>Reference</dt>
+        <dd>{{ customer.reference }}</dd>
+        <dt>Full name</dt>
+        <dd class="break-words">{{ customer.name }}</dd>
+        <dt>Phone</dt>
+        <dd class="break-words">{{ customer.phone }}</dd>
+        <dt>Email</dt>
+        <dd class="break-words">{{ customer.email }}</dd>
+        <dt>Address</dt>
+        <dd class="whitespace-pre-wrap break-words">{{ customer.address ?? 'Not recorded' }}</dd>
+      </dl>
+    </UCard>
+  </main>
+</template>
