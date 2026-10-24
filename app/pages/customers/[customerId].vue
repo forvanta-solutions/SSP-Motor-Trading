@@ -5,6 +5,8 @@ definePageMeta({ layout: 'account' })
 useSeoMeta({ title: 'Customer details', robots: 'noindex, nofollow' })
 
 const route = useRoute()
+const { data: session } = useNuxtData<{ role: string }>('account-layout-session')
+const canDownloadId = computed(() => session.value?.role === 'ceo' || session.value?.role === 'manager')
 const customerId = computed(() => encodeURIComponent(String(route.params.customerId)))
 const endpoint = computed(() => `/api/customers/${customerId.value}` as const)
 const { data: customer, status, error } = await useAsyncData('internal-customer-details', () =>
@@ -38,5 +40,11 @@ const { data: customer, status, error } = await useAsyncData('internal-customer-
         <dd class="whitespace-pre-wrap break-words">{{ customer.address ?? 'Not recorded' }}</dd>
       </dl>
     </UCard>
+    <CustomerIdDocument
+      v-if="status === 'success' && customer && (canDownloadId || session?.role === 'staff')"
+      :key="customerId"
+      :customer-id="String(route.params.customerId)"
+      :can-download="canDownloadId"
+    />
   </main>
 </template>
