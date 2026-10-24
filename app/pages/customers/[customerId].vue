@@ -46,5 +46,10 @@ const { data: customer, status, error } = await useAsyncData('internal-customer-
       :customer-id="String(route.params.customerId)"
       :can-download="canDownloadId"
     />
+    <CustomerContactHistory
+      v-if="status === 'success' && customer && (canDownloadId || session?.role === 'staff')"
+      :key="`contact-history-${customerId}`"
+      :customer-id="String(route.params.customerId)"
+    />
   </main>
 </template>
