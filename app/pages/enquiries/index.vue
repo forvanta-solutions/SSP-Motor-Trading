@@ -18,11 +18,17 @@ const formatter = new Intl.DateTimeFormat('en-GB', {
   timeStyle: 'short',
   timeZone: businessTimeZone,
 })
+
+async function showNewestEnquiry() {
+  if (page.value === 1) await refresh()
+  else page.value = 1
+}
 </script>
 
 <template>
   <main class="mx-auto max-w-4xl space-y-5 px-4 py-10">
     <h1 class="text-2xl font-semibold">Enquiry inbox</h1>
+    <InternalEnquiryForm v-if="data && !error" @saved="showNewestEnquiry" />
     <p v-if="status === 'idle' || status === 'pending'" role="status">Loading enquiries…</p>
     <div v-else-if="error" class="space-y-3">
       <p role="alert">Enquiries could not be loaded. Check your session and permissions.</p>
