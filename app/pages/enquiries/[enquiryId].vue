@@ -7,7 +7,7 @@ useSeoMeta({ title: 'Enquiry details', robots: 'noindex, nofollow' })
 
 const route = useRoute()
 const endpoint = computed(() => `/api/enquiries/${encodeURIComponent(String(route.params.enquiryId))}` as const)
-const { data: enquiry, status, error } = await useFetch<EnquiryDetails>(endpoint, {
+const { data: enquiry, status, error, refresh } = await useFetch<EnquiryDetails>(endpoint, {
   key: 'internal-enquiry-details',
   method: 'GET',
   server: false,
@@ -52,5 +52,11 @@ const formatter = new Intl.DateTimeFormat('en-GB', {
         <dd>{{ enquiry.vehicleReference ?? 'Not linked' }}</dd>
       </dl>
     </UCard>
+    <EnquiryCustomerPicker
+      v-if="status === 'success' && enquiry && !enquiry.customerReference"
+      :key="enquiry.id"
+      :enquiry-id="enquiry.id"
+      @linked="refresh()"
+    />
   </main>
 </template>
