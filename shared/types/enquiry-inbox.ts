@@ -8,3 +8,11 @@ export interface EnquiryInboxPage {
   }[]
   hasNextPage: boolean
 }
+
+export type EnquiryDetails = EnquiryInboxPage['enquiries'][number] & {
+  phone: string | null
+  email: string | null
+  message: string
+  customerReference: string | null
+  vehicleReference: string | null
+}

@@ -40,7 +40,7 @@ async function showNewestEnquiry() {
       <ul v-else class="divide-y divide-default">
         <li v-for="enquiry in data.enquiries" :key="enquiry.id" class="flex flex-wrap justify-between gap-2 py-3">
           <div class="min-w-0">
-            <p class="break-words font-medium">{{ enquiry.name }}</p>
+            <NuxtLink :to="`/enquiries/${enquiry.id}`" class="break-words font-medium text-primary underline">{{ enquiry.name }}</NuxtLink>
             <p class="text-sm">{{ enquiry.reference }} · {{ channels[enquiry.channel] }}</p>
           </div>
           <time class="text-sm" :datetime="new Date(enquiry.createdAt).toISOString()">{{ formatter.format(enquiry.createdAt) }}</time>

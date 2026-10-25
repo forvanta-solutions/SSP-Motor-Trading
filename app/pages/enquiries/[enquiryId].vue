@@ -1,0 +1,56 @@
+<script setup lang="ts">
+import { businessTimeZone } from '../../../shared/time/colombo'
+import type { EnquiryDetails } from '../../../shared/types/enquiry-inbox'
+
+definePageMeta({ layout: 'account' })
+useSeoMeta({ title: 'Enquiry details', robots: 'noindex, nofollow' })
+
+const route = useRoute()
+const endpoint = computed(() => `/api/enquiries/${encodeURIComponent(String(route.params.enquiryId))}` as const)
+const { data: enquiry, status, error } = await useFetch<EnquiryDetails>(endpoint, {
+  key: 'internal-enquiry-details',
+  method: 'GET',
+  server: false,
+})
+const channels = { 'walk-in': 'Walk-in', 'phone': 'Phone', 'website': 'Website', 'whatsapp': 'WhatsApp' }
+const formatter = new Intl.DateTimeFormat('en-GB', {
+  dateStyle: 'medium',
+  timeStyle: 'short',
+  timeZone: businessTimeZone,
+})
+</script>
+
+<template>
+  <main class="mx-auto max-w-2xl space-y-4 px-4 py-10">
+    <NuxtLink to="/enquiries" class="text-primary underline">Back to enquiry inbox</NuxtLink>
+    <UCard>
+      <template #header>
+        <h1 class="text-xl font-semibold">Enquiry details</h1>
+      </template>
+      <p v-if="status === 'idle' || status === 'pending'" role="status">Loading enquiry…</p>
+      <p v-else-if="error" role="alert">
+        {{ error.statusCode === 404 ? 'Enquiry not found.' : 'Enquiry details are unavailable. Check your session and permissions.' }}
+      </p>
+      <dl v-else-if="enquiry" class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-3 break-words">
+        <dt>Reference</dt>
+        <dd>{{ enquiry.reference }}</dd>
+        <dt>Name</dt>
+        <dd>{{ enquiry.name }}</dd>
+        <dt>Channel</dt>
+        <dd>{{ channels[enquiry.channel] }}</dd>
+        <dt>Received</dt>
+        <dd>{{ formatter.format(enquiry.createdAt) }}</dd>
+        <dt>Phone</dt>
+        <dd>{{ enquiry.phone ?? 'Not recorded' }}</dd>
+        <dt>Email</dt>
+        <dd>{{ enquiry.email ?? 'Not recorded' }}</dd>
+        <dt>Message</dt>
+        <dd class="whitespace-pre-wrap">{{ enquiry.message }}</dd>
+        <dt>Customer</dt>
+        <dd>{{ enquiry.customerReference ?? 'Not linked' }}</dd>
+        <dt>Vehicle</dt>
+        <dd>{{ enquiry.vehicleReference ?? 'Not linked' }}</dd>
+      </dl>
+    </UCard>
+  </main>
+</template>
