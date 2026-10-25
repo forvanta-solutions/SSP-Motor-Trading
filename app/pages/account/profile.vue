@@ -72,7 +72,7 @@ async function submitPasswordChange() {
 
   passwords.newPassword = ''
   passwords.confirmation = ''
-  clearNuxtData(['account-layout-session', 'admin-account-list', 'own-account-profile', 'internal-customer-details'])
+  clearNuxtData(['account-layout-session', 'admin-account-list', 'own-account-profile', 'internal-customer-details', 'internal-enquiry-inbox'])
   await navigateTo('/sign-in?passwordChanged=1', { replace: true })
 }
 </script>

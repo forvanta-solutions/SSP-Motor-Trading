@@ -15,7 +15,7 @@ async function signOut() {
   signOutError.value = ''
   try {
     await $fetch('/api/auth/logout', { method: 'POST' })
-    clearNuxtData(['account-layout-session', 'admin-account-list', 'own-account-profile', 'vehicle-registration-branches', 'operational-vehicle-list', 'operational-vehicle-details', 'internal-customer-details'])
+    clearNuxtData(['account-layout-session', 'admin-account-list', 'own-account-profile', 'vehicle-registration-branches', 'operational-vehicle-list', 'operational-vehicle-details', 'internal-customer-details', 'internal-enquiry-inbox'])
     await navigateTo('/sign-in', { replace: true })
   } catch {
     signOutError.value = 'Sign-out failed. Try again.'
@@ -32,6 +32,9 @@ async function signOut() {
         <NuxtLink to="/" class="font-semibold text-highlighted">SSP Motor Trading</NuxtLink>
         <nav v-if="session" aria-label="Account navigation" class="flex flex-wrap items-center gap-3">
           <UButton to="/account/profile" color="neutral" variant="ghost">My profile</UButton>
+          <UButton v-if="['ceo', 'manager', 'staff'].includes(session.role)" to="/enquiries" color="neutral" variant="ghost">
+            Enquiry inbox
+          </UButton>
           <UButton
             v-if="['ceo', 'manager', 'staff'].includes(session.role)"
             to="/customers"
