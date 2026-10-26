@@ -52,6 +52,11 @@ const formatter = new Intl.DateTimeFormat('en-GB', {
         <dd>{{ enquiry.vehicleReference ?? 'Not linked' }}</dd>
       </dl>
     </UCard>
+    <EnquiryStatusHistory
+      v-if="status === 'success' && enquiry"
+      :key="`status-history-${enquiry.id}`"
+      :enquiry-id="enquiry.id"
+    />
     <EnquiryCustomerPicker
       v-if="status === 'success' && enquiry && !enquiry.customerReference"
       :key="enquiry.id"
