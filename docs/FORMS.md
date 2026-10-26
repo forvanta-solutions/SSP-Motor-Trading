@@ -42,6 +42,8 @@ Vehicle creation/edit (CEO/Staff): text make/model/grade, chassis (unique when s
 | Public import request | name/contact, requested vehicle specs, message, consent, Turnstile | shared inbox; CEO/Staff conversion to import draft |
 | Enquiry disposition | enquiry, linked customer, follow-up note/status | retain communication history |
 
+Enquiries start as **New**. CEO, Manager, and Staff can move New enquiries to **In follow-up** or **Closed**, close enquiries in follow-up, and reopen closed enquiries to **In follow-up**. Record the author and time of each status change. Linking a customer leaves the status unchanged.
+
 ## Reservations and quotations
 
 | Form | Inputs | Validation / behavior |
