@@ -58,5 +58,11 @@ const formatter = new Intl.DateTimeFormat('en-GB', {
       :enquiry-id="enquiry.id"
       @linked="refresh()"
     />
+    <ContactHistory
+      v-if="status === 'success' && enquiry"
+      :key="`contact-history-${enquiry.id}`"
+      scope="enquiries"
+      :record-id="enquiry.id"
+    />
   </main>
 </template>

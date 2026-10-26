@@ -2,13 +2,13 @@
 import { businessTimeZone } from '../../shared/time/colombo'
 import { customerContactNoteSchema } from '../../shared/validation/customer-contact-note'
 
-const props = defineProps<{ customerId: string }>()
+const props = defineProps<{ scope: 'customers' | 'enquiries', recordId: string }>()
 interface ContactHistory {
   notes: { id: string, channel: string, note: string, contactedAt: number, authorName: string }[]
   hasNextPage: boolean
 }
 
-const endpoint = computed(() => `/api/customers/${encodeURIComponent(props.customerId)}/notes` as const)
+const endpoint = computed(() => `/api/${props.scope}/${encodeURIComponent(props.recordId)}/notes` as const)
 const page = ref(1)
 const { data, status, refresh } = await useFetch<ContactHistory>(endpoint, {
   method: 'GET',
