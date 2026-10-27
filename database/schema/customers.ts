@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm'
-import { check, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
+import { check, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
 
 export const customers = sqliteTable('customers', {
   id: text('id').primaryKey().notNull(),
@@ -10,6 +10,7 @@ export const customers = sqliteTable('customers', {
   identityType: text('identity_type', { enum: ['nic', 'passport'] }).notNull(),
   identityNumber: text('identity_number').notNull(),
   address: text('address'),
+  version: integer('version').notNull().default(1),
 }, table => [
   uniqueIndex('customers_reference_unique').on(table.reference),
   uniqueIndex('customers_phone_unique').on(table.phone),

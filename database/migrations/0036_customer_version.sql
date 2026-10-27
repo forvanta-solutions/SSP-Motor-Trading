@@ -1,0 +1,1 @@
+ALTER TABLE `customers` ADD `version` integer DEFAULT 1 NOT NULL;

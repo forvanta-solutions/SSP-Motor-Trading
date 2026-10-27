@@ -17,6 +17,7 @@ export default defineEventHandler(async (event): Promise<CustomerDetails> => {
     phone: customers.phone,
     email: customers.email,
     address: customers.address,
+    version: customers.version,
   }).from(customers).where(eq(customers.id, id.data)).get()
 
   if (!customer) {

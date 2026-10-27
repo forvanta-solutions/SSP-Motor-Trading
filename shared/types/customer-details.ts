@@ -4,4 +4,5 @@ export interface CustomerDetails {
   phone: string
   email: string
   address: string | null
+  version: number
 }
