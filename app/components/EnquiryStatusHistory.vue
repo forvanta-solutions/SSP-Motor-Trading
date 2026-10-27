@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { businessTimeZone } from '../../shared/time/colombo'
 import { canChangeEnquiryStatus } from '../../shared/validation/enquiry-status'
+import { enquiryStatusLabel } from '../utils/enquiry-status-label'
 
 interface StatusHistoryPage {
   events: { version: number, status: string, recordedAt: number, authorName: string }[]
@@ -31,13 +32,6 @@ const dateFormatter = new Intl.DateTimeFormat('en-GB', {
   timeZone: businessTimeZone,
 })
 
-function statusLabel(value: string) {
-  if (value === 'new') return 'New'
-  if (value === 'in-follow-up') return 'In follow-up'
-  if (value === 'closed') return 'Closed'
-  return value
-}
-
 async function saveStatus() {
   const action = selected.value
   if (!action || saving.value || page.value !== 1 || status.value !== 'success') return
@@ -52,6 +46,7 @@ async function saveStatus() {
       retry: 0,
     })
     feedback.value = 'Enquiry status updated.'
+    clearNuxtData('internal-enquiry-inbox')
   } catch (error: unknown) {
     const conflict = error instanceof Error && 'statusCode' in error && error.statusCode === 409
     errorMessage.value = conflict
@@ -81,14 +76,14 @@ async function saveStatus() {
       </div>
       <template v-else-if="data">
         <template v-if="page === 1">
-          <p>Current status <strong>{{ statusLabel(current) }}</strong></p>
+          <p>Current status <strong>{{ enquiryStatusLabel(current) }}</strong></p>
           <div v-if="!selected" class="flex flex-wrap gap-2">
             <UButton v-for="action in allowed" :key="action.value" variant="outline" :disabled="saving" @click="selected = action">
               {{ current === 'closed' ? 'Reopen enquiry' : action.label }}
             </UButton>
           </div>
           <form v-else class="space-y-2" @submit.prevent="saveStatus">
-            <p>Change the status to {{ statusLabel(selected.value) }}?</p>
+            <p>Change the status to {{ enquiryStatusLabel(selected.value) }}?</p>
             <div class="flex gap-2">
               <UButton type="submit" :loading="saving" :disabled="saving">Confirm change</UButton>
               <UButton type="button" variant="outline" :disabled="saving" @click="selected = null">Cancel</UButton>
@@ -98,7 +93,7 @@ async function saveStatus() {
         <p v-if="!data.events.length">No status changes recorded.</p>
         <ol v-else class="divide-y divide-default" aria-label="Status changes">
           <li v-for="entry in data.events" :key="entry.version" class="py-2">
-            <p class="font-medium">{{ statusLabel(entry.status) }}</p>
+            <p class="font-medium">{{ enquiryStatusLabel(entry.status) }}</p>
             <p class="text-sm">{{ entry.authorName }} · {{ dateFormatter.format(entry.recordedAt) }}</p>
           </li>
         </ol>

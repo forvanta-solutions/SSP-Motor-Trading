@@ -5,11 +5,12 @@ export interface EnquiryInboxPage {
     channel: 'walk-in' | 'phone' | 'website' | 'whatsapp'
     name: string
     createdAt: number
+    status: string
   }[]
   hasNextPage: boolean
 }
 
-export type EnquiryDetails = EnquiryInboxPage['enquiries'][number] & {
+export type EnquiryDetails = Omit<EnquiryInboxPage['enquiries'][number], 'status'> & {
   phone: string | null
   email: string | null
   message: string

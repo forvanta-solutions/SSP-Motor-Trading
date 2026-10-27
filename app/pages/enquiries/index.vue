@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { businessTimeZone } from '../../../shared/time/colombo'
 import type { EnquiryInboxPage } from '../../../shared/types/enquiry-inbox'
+import { enquiryStatusLabel } from '../../utils/enquiry-status-label'
 
 definePageMeta({ layout: 'account' })
 useSeoMeta({ title: 'Enquiry inbox', robots: 'noindex, nofollow' })
@@ -42,6 +43,7 @@ async function showNewestEnquiry() {
           <div class="min-w-0">
             <NuxtLink :to="`/enquiries/${enquiry.id}`" class="break-words font-medium text-primary underline">{{ enquiry.name }}</NuxtLink>
             <p class="text-sm">{{ enquiry.reference }} · {{ channels[enquiry.channel] }}</p>
+            <p class="text-sm">{{ enquiryStatusLabel(enquiry.status) }}</p>
           </div>
           <time class="text-sm" :datetime="new Date(enquiry.createdAt).toISOString()">{{ formatter.format(enquiry.createdAt) }}</time>
         </li>

@@ -1,6 +1,7 @@
-import { desc } from 'drizzle-orm'
+import { desc, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { enquiries } from '../../../database/schema/enquiries'
+import { enquiryStatusEvents } from '../../../database/schema/enquiry-status-events'
 import type { EnquiryInboxPage } from '../../../shared/types/enquiry-inbox'
 import { requireLocalRole } from '../../utils/local-role-guard'
 
@@ -20,6 +21,11 @@ export default defineEventHandler(async (event): Promise<EnquiryInboxPage> => {
     channel: enquiries.channel,
     name: enquiries.name,
     createdAt: enquiries.createdAt,
+    status: sql<string>`coalesce((
+      select history.status from ${enquiryStatusEvents} as history
+      where history.enquiry_id = enquiries.id
+      order by history.version desc limit 1
+    ), 'new')`,
   }).from(enquiries)
     .orderBy(desc(enquiries.createdAt), desc(enquiries.id))
     .limit(pageSize + 1)
