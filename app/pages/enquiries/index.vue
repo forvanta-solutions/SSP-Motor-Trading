@@ -7,10 +7,19 @@ definePageMeta({ layout: 'account' })
 useSeoMeta({ title: 'Enquiry inbox', robots: 'noindex, nofollow' })
 
 const page = ref(1)
+const statusFilter = ref('all')
+const statusOptions = [
+  { label: 'All statuses', value: 'all' },
+  ...['new', 'in-follow-up', 'closed'].map(value => ({ label: enquiryStatusLabel(value), value })),
+]
+watch(statusFilter, () => {
+  page.value = 1
+}, { flush: 'sync' })
+
 const { data, status, error, refresh } = await useFetch<EnquiryInboxPage>('/api/enquiries', {
   key: 'internal-enquiry-inbox',
   method: 'GET',
-  query: { page },
+  query: { page, status: statusFilter },
   server: false,
 })
 const channels = { 'walk-in': 'Walk-in', 'phone': 'Phone', 'website': 'Website', 'whatsapp': 'WhatsApp' }
@@ -21,6 +30,11 @@ const formatter = new Intl.DateTimeFormat('en-GB', {
 })
 
 async function showNewestEnquiry() {
+  if (statusFilter.value !== 'all' && statusFilter.value !== 'new') {
+    statusFilter.value = 'new'
+    return
+  }
+
   if (page.value === 1) await refresh()
   else page.value = 1
 }
@@ -30,6 +44,9 @@ async function showNewestEnquiry() {
   <main class="mx-auto max-w-4xl space-y-5 px-4 py-10">
     <h1 class="text-2xl font-semibold">Enquiry inbox</h1>
     <InternalEnquiryForm v-if="data && !error" @saved="showNewestEnquiry" />
+    <UFormField v-if="data && !error" label="Filter by status">
+      <USelect v-model="statusFilter" :items="statusOptions" :disabled="status === 'pending'" />
+    </UFormField>
     <p v-if="status === 'idle' || status === 'pending'" role="status">Loading enquiries…</p>
     <div v-else-if="error" class="space-y-3">
       <p role="alert">Enquiries could not be loaded. Check your session and permissions.</p>
@@ -37,7 +54,7 @@ async function showNewestEnquiry() {
       <UButton v-else-if="error.statusCode !== 403" variant="outline" @click="refresh()">Try again</UButton>
     </div>
     <template v-else-if="data">
-      <p v-if="!data.enquiries.length" role="status">No enquiries on this page.</p>
+      <p v-if="!data.enquiries.length" role="status">{{ statusFilter === 'all' ? 'No enquiries on this page.' : 'No enquiries match this status.' }}</p>
       <ul v-else class="divide-y divide-default">
         <li v-for="enquiry in data.enquiries" :key="enquiry.id" class="flex flex-wrap justify-between gap-2 py-3">
           <div class="min-w-0">

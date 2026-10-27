@@ -1,4 +1,4 @@
-import { desc, sql } from 'drizzle-orm'
+import { desc, eq, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { enquiries } from '../../../database/schema/enquiries'
 import { enquiryStatusEvents } from '../../../database/schema/enquiry-status-events'
@@ -7,12 +7,20 @@ import { requireLocalRole } from '../../utils/local-role-guard'
 
 const pageSize = 25
 const pageSchema = z.string().regex(/^[1-9]\d{0,5}$/).transform(Number).pipe(z.number().max(100_000))
+const statusFilterSchema = z.enum(['all', 'new', 'in-follow-up', 'closed'])
+const currentStatus = sql<string>`coalesce((
+  select history.status from ${enquiryStatusEvents} as history
+  where history.enquiry_id = enquiries.id
+  order by history.version desc limit 1
+), 'new')`
 
 export default defineEventHandler(async (event): Promise<EnquiryInboxPage> => {
   const { db } = await requireLocalRole(event, ['ceo', 'manager', 'staff'])
-  const page = pageSchema.safeParse(getQuery(event).page ?? '1')
-  if (!page.success) {
-    throw createError({ statusCode: 400, statusMessage: 'Invalid page number' })
+  const query = getQuery(event)
+  const page = pageSchema.safeParse(query.page ?? '1')
+  const filter = statusFilterSchema.safeParse(query.status ?? 'all')
+  if (!page.success || !filter.success) {
+    throw createError({ statusCode: 400, statusMessage: 'Invalid page number or enquiry status' })
   }
 
   const rows = await db.select({
@@ -21,12 +29,9 @@ export default defineEventHandler(async (event): Promise<EnquiryInboxPage> => {
     channel: enquiries.channel,
     name: enquiries.name,
     createdAt: enquiries.createdAt,
-    status: sql<string>`coalesce((
-      select history.status from ${enquiryStatusEvents} as history
-      where history.enquiry_id = enquiries.id
-      order by history.version desc limit 1
-    ), 'new')`,
+    status: currentStatus,
   }).from(enquiries)
+    .where(filter.data === 'all' ? undefined : eq(currentStatus, filter.data))
     .orderBy(desc(enquiries.createdAt), desc(enquiries.id))
     .limit(pageSize + 1)
     .offset((page.data - 1) * pageSize)
