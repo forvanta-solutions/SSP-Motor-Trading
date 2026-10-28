@@ -40,7 +40,10 @@ Status: Phases 1–5 complete. The implemented Phase 6 inventory flows passed lo
   - [ ] Complete the remaining inventory safeguards. Archive and unavailable actions need the exclusive allocation model. Customs clearance belongs to the import milestone flow. Public catalogue queries must exclude private customer-import allocations and restricted vehicles.
 - [ ] Phase 7: Customers and internal engagement
   - [ ] Acceptance: unique identity, private ID, notes, enquiry inbox, archive restrictions
-  - [ ] Relevant checks pass; commit and record evidence.
+  - Customer registration, lookup, contact editing, private ID documents, and internal enquiry intake, linking, notes, and status are in Git through `1fe3705`.
+  - [ ] Record results from the [Phase 7 verification checklist](README.md#phase-7-customer-and-enquiry-verification).
+  - [ ] Complete sensitive identity-number edits with field-level permissions.
+  - [ ] Complete customer archive and restore after the system can check active transactions and outstanding balances.
 - [ ] Phase 8: Reservations
   - [ ] Acceptance: atomic allocation, expiry/reminders, conversion at latest price
   - [ ] Relevant checks pass; commit and record evidence.

@@ -101,3 +101,24 @@ Use a synthetic branch, vehicle, and accounts:
 - Upload an image and an auction-sheet PDF. Confirm the thumbnail, full image, and downloaded PDF still work after a reload. As Manager, verify the files open and upload controls are hidden. As Admin, verify the internal file URLs are denied.
 - As Manager, submit a price proposal. As CEO, approve it, check price history, and reject a second proposal. Confirm the rejection preserves the approved price. Use a separate vehicle to check that marking for publication requires an approved price, then confirm marking and unmarking persist.
 - Record the tested commit and actual results in [PROGRESS.md](PROGRESS.md).
+
+### Phase 7 customer and enquiry verification
+
+From the repository root in PowerShell, verify the local D1 migrations and build:
+
+```powershell
+git rev-parse --short HEAD
+npm.cmd exec -- wrangler d1 migrations apply DB --config wrangler.local.jsonc --local
+npm.cmd run lint
+npm.cmd run typecheck
+npm.cmd test
+npm.cmd run build
+npm.cmd exec -- wrangler dev --config wrangler.local.jsonc --local --local-protocol https --ip 127.0.0.1 --port 8787
+```
+
+Use synthetic accounts, records, and PDFs:
+
+- As Staff, register a customer, search for it using two formats of the same phone number, and check that duplicate registration is rejected. Edit the contact details in one tab and verify that a stale edit in another tab is rejected.
+- Submit two ID PDFs as Staff. Verify Staff cannot download the latest PDF, then sign in as Manager and confirm the second PDF downloads. Confirm that Staff cannot see NIC or passport details in the customer details response.
+- Record a walk-in enquiry and add a follow-up note before linking an existing customer. Close and reopen the enquiry and confirm the author and time appear in status history. Check that the inbox filters use the latest status and that the customer link and notes persist after reload.
+- As Admin, verify direct access to customer and enquiry details is denied. Record the tested commit and results in [PROGRESS.md](PROGRESS.md).
