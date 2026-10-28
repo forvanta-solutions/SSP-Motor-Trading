@@ -9,7 +9,7 @@ const { data: session } = useNuxtData<{ role: string }>('account-layout-session'
 const canDownloadId = computed(() => session.value?.role === 'ceo' || session.value?.role === 'manager')
 const customerId = computed(() => encodeURIComponent(String(route.params.customerId)))
 const endpoint = computed(() => `/api/customers/${customerId.value}` as const)
-const { data: customer, status, error } = await useAsyncData('internal-customer-details', () =>
+const { data: customer, status, error, refresh } = await useAsyncData('internal-customer-details', () =>
   $fetch<CustomerDetails>(endpoint.value, { method: 'GET' }), {
   server: false,
   watch: [customerId],
@@ -40,6 +40,14 @@ const { data: customer, status, error } = await useAsyncData('internal-customer-
         <dd class="whitespace-pre-wrap break-words">{{ customer.address ?? 'Not recorded' }}</dd>
       </dl>
     </UCard>
+    <CustomerContactEditor
+      v-if="customer && !error && (canDownloadId || session?.role === 'staff')"
+      :key="`contact-editor-${customerId}`"
+      :customer-id="String(route.params.customerId)"
+      :customer="customer"
+      :refreshing="status === 'pending'"
+      @refresh="refresh()"
+    />
     <CustomerIdDocument
       v-if="status === 'success' && customer && (canDownloadId || session?.role === 'staff')"
       :key="customerId"
