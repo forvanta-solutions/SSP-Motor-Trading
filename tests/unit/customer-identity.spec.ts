@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { customerContactEditSchema, customerIdentitySchema } from '../../shared/validation/customer-identity'
+import { customerContactEditSchema, customerIdentityEditSchema, customerIdentitySchema } from '../../shared/validation/customer-identity'
 
 const input = {
   name: ' Synthetic customer ',
@@ -8,6 +8,14 @@ const input = {
   identityNumber: ' test-id-01 ',
   address: ' ',
 }
+
+it('normalizes identity edits and rejects unrelated fields and invalid version input', () => {
+  const edit = { identityType: 'passport', identityNumber: ' test-id-02 ', version: 1 }
+
+  expect(customerIdentityEditSchema.parse(edit)).toEqual({ ...edit, identityNumber: 'TEST-ID-02' })
+  expect(customerIdentityEditSchema.safeParse({ ...edit, phone: '0770000001' }).success).toBe(false)
+  expect(customerIdentityEditSchema.safeParse({ ...edit, version: 0 }).success).toBe(false)
+})
 
 it('normalizes contact edits and rejects identity fields', () => {
   const contact = { name: input.name, email: input.email, phone: '077 000 0001', version: 1, address: ' ' }

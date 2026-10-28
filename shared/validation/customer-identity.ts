@@ -20,3 +20,7 @@ export const customerIdentitySchema = z.strictObject({
 export const customerContactEditSchema = customerIdentitySchema
   .pick({ name: true, phone: true, email: true, address: true })
   .extend({ version: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER - 1) })
+
+export const customerIdentityEditSchema = customerIdentitySchema
+  .pick({ identityType: true, identityNumber: true })
+  .extend({ version: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER - 1) })
