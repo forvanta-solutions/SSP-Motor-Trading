@@ -16,3 +16,7 @@ export const customerIdentitySchema = z.strictObject({
   identityNumber: z.string().trim().min(1).max(64).toUpperCase(),
   address: z.string().trim().max(500).transform(value => value || null).nullish(),
 })
+
+export const customerContactEditSchema = customerIdentitySchema
+  .pick({ name: true, phone: true, email: true, address: true })
+  .extend({ version: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER - 1) })
