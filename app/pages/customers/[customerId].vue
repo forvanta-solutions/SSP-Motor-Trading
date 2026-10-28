@@ -48,6 +48,14 @@ const { data: customer, status, error, refresh } = await useAsyncData('internal-
       :refreshing="status === 'pending'"
       @refresh="refresh()"
     />
+    <CustomerIdentityEditor
+      v-if="customer && !error && canDownloadId"
+      :key="`identity-editor-${customerId}`"
+      :customer-id="String(route.params.customerId)"
+      :version="customer.version"
+      :refreshing="status === 'pending'"
+      @refresh="refresh()"
+    />
     <CustomerIdDocument
       v-if="status === 'success' && customer && (canDownloadId || session?.role === 'staff')"
       :key="customerId"
