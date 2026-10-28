@@ -11,6 +11,8 @@ export const customers = sqliteTable('customers', {
   identityNumber: text('identity_number').notNull(),
   address: text('address'),
   version: integer('version').notNull().default(1),
+  // UTC milliseconds for the current archive state. Null means active.
+  archivedAt: integer('archived_at'),
 }, table => [
   uniqueIndex('customers_reference_unique').on(table.reference),
   uniqueIndex('customers_phone_unique').on(table.phone),
