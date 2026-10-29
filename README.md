@@ -120,5 +120,7 @@ Use synthetic accounts, records, and PDFs:
 
 - As Staff, register a customer, search for it using two formats of the same phone number, and check that duplicate registration is rejected. Edit the contact details in one tab and verify that a stale edit in another tab is rejected.
 - Submit two ID PDFs as Staff. Verify Staff cannot download the latest PDF, then sign in as Manager and confirm the second PDF downloads. Confirm that Staff cannot see NIC or passport details in the customer details response.
+- As Manager, replace a synthetic identity number and verify a duplicate number is rejected. Verify Staff cannot open the replacement form or submit to its endpoint.
+- With a disposable synthetic customer marked archived in local D1, check that lookup labels it Archived and the enquiry picker omits it. As CEO, restore it with a reason. Confirm it becomes Active, can be selected again, and has one restore audit entry. Check that Manager cannot restore an archived record.
 - Record a walk-in enquiry and add a follow-up note before linking an existing customer. Close and reopen the enquiry and confirm the author and time appear in status history. Check that the inbox filters use the latest status and that the customer link and notes persist after reload.
 - As Admin, verify direct access to customer and enquiry details is denied. Record the tested commit and results in [PROGRESS.md](PROGRESS.md).
