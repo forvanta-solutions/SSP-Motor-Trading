@@ -267,6 +267,13 @@
       "when": 1796831272262,
       "tag": "0037_customer_archive",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "6",
+      "when": 1796832226490,
+      "tag": "0038_vehicle_allocations",
+      "breakpoints": true
     }
   ]
 }

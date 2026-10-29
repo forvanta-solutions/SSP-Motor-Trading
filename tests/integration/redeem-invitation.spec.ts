@@ -14,6 +14,7 @@ import { customers } from '../../database/schema/customers'
 import { registerCustomer } from '../../server/services/customers/register-customer'
 import { customerIdentitySchema } from '../../shared/validation/customer-identity'
 import { vehicles } from '../../database/schema/vehicles'
+import { vehicleAllocations } from '../../database/schema/vehicle-allocations'
 import { vehiclePhotos } from '../../database/schema/vehicle-photos'
 import { registerVehicle } from '../../server/services/inventory/register-vehicle'
 import { editVehicle } from '../../server/services/inventory/edit-vehicle'
@@ -163,6 +164,27 @@ it('registers one customer and one audit event for competing normalized phone nu
     .toEqual([{ id: winner?.id }])
   expect(await db.select().from(businessAuditEvents).where(eq(businessAuditEvents.actorId, actorId)))
     .toMatchObject([{ entityType: 'customer', entityId: winner?.id, action: 'register' }])
+})
+
+it('allows only one vehicle allocation across competing workflow types', async () => {
+  const { userId } = await createFixture('valid')
+  const branchId = crypto.randomUUID()
+  await db.insert(branches).values({ id: branchId, name: 'Synthetic allocation branch' })
+  const { id: vehicleId } = await registerVehicle(db, userId, { branchId, make: 'Toyota', model: 'Corolla' })
+  const ownerTypes = ['reservation', 'customer-import', 'sale'] as const
+  const claims = ownerTypes.map(ownerType => ({
+    vehicleId,
+    ownerType,
+    ownerId: crypto.randomUUID(),
+    acquiredAt: Date.now(),
+  }))
+
+  const results = await Promise.allSettled(claims.map(claim => db.insert(vehicleAllocations).values(claim).run()))
+
+  expect(results.filter(result => result.status === 'fulfilled')).toHaveLength(1)
+  const winner = claims[results.findIndex(result => result.status === 'fulfilled')]
+  expect(await db.select().from(vehicleAllocations).where(eq(vehicleAllocations.vehicleId, vehicleId)))
+    .toEqual([winner])
 })
 
 it('requires an approved price and no availability restriction to publish', async () => {
