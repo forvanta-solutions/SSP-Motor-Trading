@@ -42,6 +42,14 @@ const { data: customer, status, error, refresh } = await useAsyncData('internal-
         <dd class="whitespace-pre-wrap break-words">{{ customer.address ?? 'Not recorded' }}</dd>
       </dl>
     </UCard>
+    <CustomerRestoreForm
+      v-if="customer?.archived && !error && session?.role === 'ceo'"
+      :key="`customer-restore-${customerId}`"
+      :customer-id="String(route.params.customerId)"
+      :version="customer.version"
+      :refreshing="status === 'pending'"
+      @refresh="refresh()"
+    />
     <CustomerContactEditor
       v-if="customer && !error && (canDownloadId || session?.role === 'staff')"
       :key="`contact-editor-${customerId}`"
