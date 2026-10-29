@@ -20,7 +20,7 @@ async function search(value: string, nextPage: number) {
   try {
     results.value = await $fetch('/api/customers/lookup', {
       method: 'POST',
-      body: { term: value, page: nextPage },
+      body: { term: value, page: nextPage, activeOnly: true },
     })
     submittedTerm.value = value
     page.value = nextPage

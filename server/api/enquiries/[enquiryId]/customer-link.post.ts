@@ -30,7 +30,7 @@ export default defineEventHandler(async (event) => {
       INSERT INTO business_audit_events (id, entity_type, entity_id, action, actor_id, occurred_at)
       SELECT ?, 'enquiry', enquiries.id, 'link_customer', users.id, ?
       FROM enquiries
-      JOIN customers ON customers.id = ?
+      JOIN customers ON customers.id = ? AND customers.archived_at IS NULL
       JOIN user_sessions ON user_sessions.id = ?
       JOIN users ON users.id = user_sessions.user_id
       WHERE enquiries.id = ? AND enquiries.customer_id IS NULL
