@@ -41,8 +41,9 @@ Status: Phases 1–5 complete. The implemented Phase 6 inventory flows passed lo
 - [ ] Phase 7: Customers and internal engagement
   - [ ] Acceptance: unique identity, private ID, notes, enquiry inbox, archive restrictions
   - Customer registration, lookup, contact and restricted identity editing, private ID documents, CEO restore, and internal enquiry intake, linking, notes, and status are in Git through `ff20798`.
-  - [ ] Record results from the [Phase 7 verification checklist](README.md#phase-7-customer-and-enquiry-verification).
-  - The project owner reported that local migrations through `0037`, lint, type checking, and the Workers build passed. The initial test run reported 155 passed and one failed because the Phase 8 allocation test ran before its table migration was generated. The project owner reported that the targeted test and full suite passed after adding `0038_vehicle_allocations.sql`. Browser results are pending.
+  - [x] Record results from the [Phase 7 verification checklist](README.md#phase-7-customer-and-enquiry-verification).
+  - The project owner reported that local migrations through `0037`, lint, type checking, and the Workers build passed. The initial test run reported 155 passed and one failed because the Phase 8 allocation test ran before its table migration was generated. The project owner reported that the targeted test and full suite passed after adding `0038_vehicle_allocations.sql`.
+  - The project owner reported that the Phase 7 browser checks worked. The checkout was at `0ef02ce` when the report was recorded. Individual browser results, including whether the CEO restore fixture was used, were not supplied.
   - [ ] Enable customer archiving once the system can check active transactions and outstanding balances in the same operation.
 - [ ] Phase 8: Reservations
   - [ ] Acceptance: atomic allocation, expiry/reminders, conversion at latest price
