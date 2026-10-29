@@ -5,4 +5,5 @@ export interface CustomerDetails {
   email: string
   address: string | null
   version: number
+  archived: boolean
 }

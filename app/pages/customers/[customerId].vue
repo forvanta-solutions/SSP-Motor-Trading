@@ -30,6 +30,8 @@ const { data: customer, status, error, refresh } = await useAsyncData('internal-
       <dl v-else-if="customer" class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-3">
         <dt>Reference</dt>
         <dd>{{ customer.reference }}</dd>
+        <dt>Status</dt>
+        <dd>{{ customer.archived ? 'Archived' : 'Active' }}</dd>
         <dt>Full name</dt>
         <dd class="break-words">{{ customer.name }}</dd>
         <dt>Phone</dt>

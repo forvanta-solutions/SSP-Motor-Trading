@@ -5,7 +5,7 @@ useSeoMeta({ title: 'Find customer', robots: 'noindex, nofollow' })
 const term = ref('')
 const submittedTerm = ref('')
 const page = ref(1)
-const results = ref<{ customers: { id: string, reference: string, name: string }[], hasNextPage: boolean } | null>(null)
+const results = ref<{ customers: { id: string, reference: string, name: string, archived: boolean }[], hasNextPage: boolean } | null>(null)
 const searching = ref(false)
 const errorMessage = ref('')
 
@@ -46,6 +46,7 @@ async function search(value: string, nextPage: number) {
         <li v-for="customer in results.customers" :key="customer.id" class="break-words py-3">
           <NuxtLink :to="`/customers/${customer.id}`" class="font-medium text-primary underline">{{ customer.name }}</NuxtLink>
           <span class="ml-2 text-sm">{{ customer.reference }}</span>
+          <UBadge v-if="customer.archived" class="ml-2" color="neutral" variant="subtle">Archived</UBadge>
         </li>
       </ul>
       <nav v-if="page > 1 || results.hasNextPage" class="flex gap-2" aria-label="Customer result pages">

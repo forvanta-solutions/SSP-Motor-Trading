@@ -25,6 +25,7 @@ export default defineEventHandler(async (event) => {
     id: customers.id,
     reference: customers.reference,
     name: customers.name,
+    archived: sql<boolean>`${customers.archivedAt} IS NOT NULL`.mapWith(Boolean),
   }).from(customers)
     .where(and(
       activeOnly ? isNull(customers.archivedAt) : undefined,
