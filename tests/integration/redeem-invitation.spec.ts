@@ -11,6 +11,8 @@ import { accountPhoneChanges } from '../../database/schema/account-phone-changes
 import { branches } from '../../database/schema/branches'
 import { businessAuditEvents } from '../../database/schema/business-audit-events'
 import { customers } from '../../database/schema/customers'
+import { reservations } from '../../database/schema/reservations'
+import { createReservation } from '../../server/services/reservations/create-reservation'
 import { registerCustomer } from '../../server/services/customers/register-customer'
 import { customerIdentitySchema } from '../../shared/validation/customer-identity'
 import { vehicles } from '../../database/schema/vehicles'
@@ -164,6 +166,46 @@ it('registers one customer and one audit event for competing normalized phone nu
     .toEqual([{ id: winner?.id }])
   expect(await db.select().from(businessAuditEvents).where(eq(businessAuditEvents.actorId, actorId)))
     .toMatchObject([{ entityType: 'customer', entityId: winner?.id, action: 'register' }])
+})
+
+it('creates only one reservation and audit entry for competing requests', async () => {
+  const { userId } = await createFixture('valid')
+  const now = Date.now()
+  const sessionId = crypto.randomUUID()
+  const branchId = crypto.randomUUID()
+  await db.update(users).set({ activatedAt: now, passwordHash: 'synthetic fixture' }).where(eq(users.id, userId))
+  await db.insert(userSessions).values({
+    id: sessionId, userId, tokenDigest: await digestOpaqueToken(generateOpaqueToken()),
+    createdAt: now, expiresAt: now + sessionLifetimeMs,
+  })
+  await db.insert(branches).values({ id: branchId, name: 'Synthetic reservation branch' })
+  const vehicle = await registerVehicle(db, userId, { branchId, make: 'Toyota', model: 'Corolla' })
+  const customer = await registerCustomer(db, userId, {
+    name: 'Synthetic reservation customer', phone: '+94770000009',
+    email: 'reservation@example.test', identityType: 'passport', identityNumber: 'TEST-RESERVATION',
+  })
+  const input = { vehicleId: vehicle.id, customerId: customer.id, expiresAt: now + 60_000 }
+
+  expect(await createReservation(db, sessionId, input)).toBeNull()
+  await db.insert(vehicleApprovedPrices).values({
+    id: crypto.randomUUID(), vehicleId: vehicle.id, vehicleVersion: 1,
+    amountMinor: 3_500_000_000, approvedBy: userId, approvedAt: now, reason: 'Synthetic price fixture',
+  })
+
+  const results = await Promise.all([
+    createReservation(db, sessionId, input),
+    createReservation(db, sessionId, input),
+  ])
+  const winner = results.find(result => result !== null)
+  expect(results.filter(Boolean)).toHaveLength(1)
+  if (!winner) throw new Error('Expected one reservation')
+
+  expect(await db.select().from(reservations).where(eq(reservations.vehicleId, vehicle.id)))
+    .toMatchObject([{ ...winner, customerId: customer.id, status: 'active' }])
+  expect(await db.select().from(vehicleAllocations).where(eq(vehicleAllocations.vehicleId, vehicle.id)))
+    .toMatchObject([{ ownerType: 'reservation', ownerId: winner.id }])
+  expect(await db.select().from(businessAuditEvents).where(eq(businessAuditEvents.entityId, winner.id)))
+    .toMatchObject([{ entityType: 'reservation', action: 'create', actorId: userId }])
 })
 
 it('allows only one vehicle allocation across competing workflow types', async () => {
