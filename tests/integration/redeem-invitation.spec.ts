@@ -15,6 +15,7 @@ import { reservations } from '../../database/schema/reservations'
 import { createReservation } from '../../server/services/reservations/create-reservation'
 import { cancelReservation } from '../../server/services/reservations/cancel-reservation'
 import { extendReservation } from '../../server/services/reservations/extend-reservation'
+import { expireReservations } from '../../server/services/reservations/expire-reservations'
 import { registerCustomer } from '../../server/services/customers/register-customer'
 import { customerIdentitySchema } from '../../shared/validation/customer-identity'
 import { vehicles } from '../../database/schema/vehicles'
@@ -239,6 +240,46 @@ it('creates only one reservation and audit entry for competing requests', async 
   expect(await db.select().from(businessAuditEvents)
     .where(and(eq(businessAuditEvents.entityId, winner.id), eq(businessAuditEvents.action, 'cancel'))))
     .toMatchObject([{ actorId: userId, reason }])
+})
+
+it('expires reservations at the cutoff and only releases their own claims', async () => {
+  const { userId } = await createFixture('valid')
+  const branchId = crypto.randomUUID()
+  await db.insert(branches).values({ id: branchId, name: 'Synthetic expiry branch' })
+  const customer = await registerCustomer(db, userId, {
+    name: 'Synthetic expiry customer', phone: '+94770000008', email: 'expiry@example.test',
+    identityType: 'passport', identityNumber: 'TEST-EXPIRY',
+  })
+  const cutoff = Date.UTC(2000, 0, 1)
+  const identity = { branchId, make: 'Toyota', model: 'Corolla' }
+  const fixtures = []
+
+  for (const [index, ownerType] of (['reservation', 'reservation', 'sale'] as const).entries()) {
+    const vehicle = await registerVehicle(db, userId, identity)
+    const id = crypto.randomUUID()
+    const expiresAt = index === 1 ? cutoff + 1 : cutoff
+    const createdAt = cutoff - 60_000
+    await db.insert(reservations).values({
+      id, reference: `RES-2000-00000${index + 1}`, vehicleId: vehicle.id,
+      customerId: customer.id, createdBy: userId, createdAt, expiresAt,
+      status: ownerType === 'sale' ? 'converted' : 'active',
+    })
+    await db.insert(vehicleAllocations).values({
+      vehicleId: vehicle.id, ownerType, ownerId: ownerType === 'sale' ? crypto.randomUUID() : id,
+      acquiredAt: createdAt,
+    })
+    fixtures.push({ id, vehicleId: vehicle.id, ownerType })
+  }
+
+  expect(await expireReservations(db, cutoff)).toEqual({ expired: 1, released: 1 })
+  for (const [index, fixture] of fixtures.entries()) {
+    const reservation = await db.select().from(reservations).where(eq(reservations.id, fixture.id)).get()
+    const allocation = await db.select().from(vehicleAllocations)
+      .where(eq(vehicleAllocations.vehicleId, fixture.vehicleId)).get()
+    expect(reservation?.status).toBe(['expired', 'active', 'converted'][index])
+    expect(allocation?.ownerType).toBe(index === 0 ? undefined : fixture.ownerType)
+  }
+  expect(await expireReservations(db, cutoff)).toEqual({ expired: 0, released: 0 })
 })
 
 it('allows only one vehicle allocation across competing workflow types', async () => {
