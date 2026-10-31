@@ -4,6 +4,9 @@
   "compatibility_date": "2026-12-08",
 
   "main": ".output/server/index.mjs",
+  "triggers": {
+    "crons": ["*/15 * * * *"]
+  },
   "assets": {
     "binding": "ASSETS",
     "directory": ".output/public"
