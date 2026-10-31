@@ -1,0 +1,50 @@
+<script setup lang="ts">
+import { businessTimeZone } from '../../../shared/time/colombo'
+
+definePageMeta({ layout: 'account' })
+useSeoMeta({ title: 'Reservations', robots: 'noindex, nofollow' })
+
+const page = ref(1)
+const { data, status, error, refresh } = await useFetch('/api/reservations', {
+  method: 'GET',
+  query: { page },
+  server: false,
+})
+const expiryFormatter = new Intl.DateTimeFormat('en-GB', {
+  dateStyle: 'medium',
+  timeStyle: 'short',
+  timeZone: businessTimeZone,
+})
+</script>
+
+<template>
+  <main class="mx-auto max-w-4xl space-y-5 px-4 py-10">
+    <h1 class="text-2xl font-semibold">Reservations</h1>
+    <p v-if="status === 'idle' || status === 'pending'" role="status">Loading reservations…</p>
+    <div v-else-if="error" class="space-y-3">
+      <p role="alert">Reservations could not be loaded. Check your session and permissions.</p>
+      <UButton v-if="error.statusCode === 401" to="/sign-in">Sign in</UButton>
+      <UButton v-else-if="error.statusCode !== 403" variant="outline" @click="refresh()">Try again</UButton>
+    </div>
+    <template v-else-if="data">
+      <p v-if="!data.reservations.length" role="status">No reservations on this page.</p>
+      <ul v-else class="divide-y divide-default">
+        <li v-for="reservation in data.reservations" :key="reservation.id" class="flex flex-wrap justify-between gap-3 py-3">
+          <div class="min-w-0 break-words">
+            <p class="font-medium">{{ reservation.reference }} · <span class="capitalize">{{ reservation.status }}</span></p>
+            <p class="text-sm">{{ reservation.customerName }} · {{ reservation.customerReference }}</p>
+            <NuxtLink :to="`/inventory/vehicles/${reservation.vehicleId}`" class="text-sm text-primary underline">
+              {{ reservation.vehicleReference }}
+            </NuxtLink>
+          </div>
+          <p class="text-sm">Expiry {{ expiryFormatter.format(reservation.expiresAt) }} (Sri Lanka time)</p>
+        </li>
+      </ul>
+      <nav v-if="page > 1 || data.hasNextPage" class="flex items-center gap-3" aria-label="Reservation pages">
+        <UButton variant="outline" :disabled="page === 1" @click="page--">Previous</UButton>
+        <span>Page {{ page }}</span>
+        <UButton variant="outline" :disabled="!data.hasNextPage || page >= 100_000" @click="page++">Next</UButton>
+      </nav>
+    </template>
+  </main>
+</template>
