@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { businessTimeZone } from '../../../shared/time/colombo'
+import { extendReservationSchema } from '../../../shared/validation/reservation'
 
 definePageMeta({ layout: 'account' })
 useSeoMeta({ title: 'Reservation details', robots: 'noindex, nofollow' })
@@ -16,10 +17,62 @@ const reason = ref('')
 const saving = ref(false)
 const feedback = ref('')
 const cancellationError = ref('')
+const extension = ref<{ expectedExpiry: number, expiryDate: string, expiryTime: string, reason: string } | null>(null)
+const extensionError = ref('')
 const canCancel = computed(() => status.value === 'success'
   && (session.value?.role === 'ceo' || session.value?.role === 'manager')
   && reservation.value?.status === 'active'
   && reservation.value.expiresAt > Date.now())
+
+const staleExtension = computed(() => extension.value !== null
+  && extension.value.expectedExpiry !== reservation.value?.expiresAt)
+
+function closeExtension() {
+  extension.value = null
+  extensionError.value = ''
+}
+
+function startExtension() {
+  if (!reservation.value || !canCancel.value || saving.value) return
+
+  feedback.value = ''
+  cancellationError.value = ''
+  extension.value = { expectedExpiry: reservation.value.expiresAt, expiryDate: '', expiryTime: '', reason: '' }
+}
+
+async function saveExtension() {
+  if (!extension.value || !canCancel.value || staleExtension.value || saving.value) return
+
+  const input = { ...extension.value }
+  const parsed = extendReservationSchema.safeParse(input)
+  if (!parsed.success || parsed.data.expiresAt <= input.expectedExpiry) {
+    extensionError.value = 'Enter a later expiry in Sri Lanka time and provide a reason.'
+    return
+  }
+
+  const currentEndpoint = endpoint.value
+  saving.value = true
+  extensionError.value = ''
+  try {
+    await $fetch(`${currentEndpoint}/extend`, {
+      method: 'POST',
+      body: input,
+      retry: 0,
+    })
+    if (currentEndpoint !== endpoint.value) return
+
+    closeExtension()
+    feedback.value = 'Reservation expiry extended.'
+    await refresh()
+  } catch {
+    if (currentEndpoint !== endpoint.value) return
+
+    extensionError.value = 'Could not confirm the extension. Review the current expiry before retrying.'
+    await refresh()
+  } finally {
+    saving.value = false
+  }
+}
 
 function closeCancellation() {
   confirming.value = false
@@ -29,6 +82,7 @@ function closeCancellation() {
 
 watch(endpoint, () => {
   closeCancellation()
+  closeExtension()
   feedback.value = ''
 })
 
@@ -103,7 +157,10 @@ const formatter = new Intl.DateTimeFormat('en-GB', {
         <dd class="whitespace-pre-wrap">{{ reservation.notes ?? 'No notes' }}</dd>
       </dl>
     </UCard>
-    <UButton v-if="canCancel && !confirming" color="error" variant="outline" :disabled="saving" @click="confirming = true">
+    <UButton v-if="canCancel && !confirming && !extension" variant="outline" :disabled="saving" @click="startExtension">
+      Extend reservation
+    </UButton>
+    <UButton v-if="canCancel && !confirming && !extension" color="error" variant="outline" :disabled="saving" @click="confirming = true">
       Cancel reservation
     </UButton>
     <UCard v-if="canCancel && confirming">
@@ -118,6 +175,33 @@ const formatter = new Intl.DateTimeFormat('en-GB', {
         <div class="flex flex-wrap gap-2">
           <UButton type="submit" color="error" :loading="saving" :disabled="saving || !reason.trim()">Confirm cancellation</UButton>
           <UButton type="button" variant="outline" :disabled="saving" @click="closeCancellation">Keep reservation</UButton>
+        </div>
+      </form>
+    </UCard>
+    <UCard v-if="extension">
+      <template #header>
+        <h2 class="text-lg font-semibold">Extend reservation</h2>
+      </template>
+      <form class="space-y-4" @submit.prevent="saveExtension">
+        <fieldset class="space-y-4" :disabled="saving">
+          <UFormField label="New expiry date" required>
+            <UInput v-model="extension.expiryDate" type="date" required />
+          </UFormField>
+          <UFormField label="New expiry time" hint="Sri Lanka time" required>
+            <UInput v-model="extension.expiryTime" type="time" required />
+          </UFormField>
+          <UFormField label="Reason for extending" required>
+            <UTextarea v-model="extension.reason" class="w-full" :maxlength="500" required />
+          </UFormField>
+        </fieldset>
+        <p v-if="staleExtension" role="status">The expiry changed. Review it and open a new extension before saving.</p>
+        <p v-else-if="status === 'success' && !canCancel" role="status">This reservation is no longer eligible for extension.</p>
+        <p v-if="extensionError" role="alert" class="text-error">{{ extensionError }}</p>
+        <div class="flex flex-wrap gap-2">
+          <UButton type="submit" :loading="saving" :disabled="saving || staleExtension || !canCancel || !extension.reason.trim()">
+            Confirm extension
+          </UButton>
+          <UButton type="button" variant="outline" :disabled="saving" @click="closeExtension">Cancel</UButton>
         </div>
       </form>
     </UCard>
