@@ -14,6 +14,7 @@ import { customers } from '../../database/schema/customers'
 import { reservations } from '../../database/schema/reservations'
 import { createReservation } from '../../server/services/reservations/create-reservation'
 import { cancelReservation } from '../../server/services/reservations/cancel-reservation'
+import { extendReservation } from '../../server/services/reservations/extend-reservation'
 import { registerCustomer } from '../../server/services/customers/register-customer'
 import { customerIdentitySchema } from '../../shared/validation/customer-identity'
 import { vehicles } from '../../database/schema/vehicles'
@@ -211,6 +212,21 @@ it('creates only one reservation and audit entry for competing requests', async 
   const reason = 'Synthetic cancellation'
   expect(await cancelReservation(db, sessionId, winner.id, reason)).toBe(false)
   await db.update(users).set({ role: 'manager' }).where(eq(users.id, userId))
+  const laterExpiry = input.expiresAt + 60_000
+  expect(await extendReservation(db, sessionId, winner.id, input.expiresAt, input.expiresAt, 'Synthetic extension'))
+    .toBe(false)
+  const extensions = await Promise.all([
+    extendReservation(db, sessionId, winner.id, input.expiresAt, laterExpiry, 'Synthetic extension'),
+    extendReservation(db, sessionId, winner.id, input.expiresAt, laterExpiry + 60_000, 'Synthetic extension'),
+  ])
+  expect(extensions.filter(Boolean)).toHaveLength(1)
+  expect(await db.select().from(reservations).where(eq(reservations.id, winner.id)).get())
+    .toMatchObject({ status: 'active', expiresAt: extensions[0] ? laterExpiry : laterExpiry + 60_000 })
+  expect(await db.select().from(vehicleAllocations).where(eq(vehicleAllocations.vehicleId, vehicle.id)))
+    .toMatchObject([{ ownerType: 'reservation', ownerId: winner.id }])
+  expect(await db.select().from(businessAuditEvents)
+    .where(and(eq(businessAuditEvents.entityId, winner.id), eq(businessAuditEvents.action, 'extend'))))
+    .toHaveLength(1)
   const cancellations = await Promise.all([
     cancelReservation(db, sessionId, winner.id, reason),
     cancelReservation(db, sessionId, winner.id, reason),
