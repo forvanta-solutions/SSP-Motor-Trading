@@ -393,6 +393,12 @@ async function cancelEdit() {
     </UCard>
     <p v-if="editError" role="alert" class="text-error">{{ editError }}</p>
     <p v-if="message" role="status">{{ message }}</p>
+    <VehicleReservationForm
+      v-if="status === 'success' && vehicle && session && ['ceo', 'manager', 'staff'].includes(session.role)
+        && vehicle.approvedPriceMinor !== null && vehicle.availabilityRestriction === null"
+      :key="`vehicle-reservation-${vehicleId}`"
+      :vehicle-id="String(route.params.vehicleId)"
+    />
     <VehiclePublication
       v-if="vehicle && session"
       :key="`publication-${vehicleId}`"
