@@ -13,6 +13,7 @@ import { businessAuditEvents } from '../../database/schema/business-audit-events
 import { customers } from '../../database/schema/customers'
 import { reservations } from '../../database/schema/reservations'
 import { createReservation } from '../../server/services/reservations/create-reservation'
+import { cancelReservation } from '../../server/services/reservations/cancel-reservation'
 import { registerCustomer } from '../../server/services/customers/register-customer'
 import { customerIdentitySchema } from '../../shared/validation/customer-identity'
 import { vehicles } from '../../database/schema/vehicles'
@@ -206,6 +207,22 @@ it('creates only one reservation and audit entry for competing requests', async 
     .toMatchObject([{ ownerType: 'reservation', ownerId: winner.id }])
   expect(await db.select().from(businessAuditEvents).where(eq(businessAuditEvents.entityId, winner.id)))
     .toMatchObject([{ entityType: 'reservation', action: 'create', actorId: userId }])
+
+  const reason = 'Synthetic cancellation'
+  expect(await cancelReservation(db, sessionId, winner.id, reason)).toBe(false)
+  await db.update(users).set({ role: 'manager' }).where(eq(users.id, userId))
+  const cancellations = await Promise.all([
+    cancelReservation(db, sessionId, winner.id, reason),
+    cancelReservation(db, sessionId, winner.id, reason),
+  ])
+  expect(cancellations.filter(Boolean)).toHaveLength(1)
+  expect(await db.select().from(reservations).where(eq(reservations.id, winner.id)).get())
+    .toMatchObject({ status: 'cancelled' })
+  expect(await db.select().from(vehicleAllocations).where(eq(vehicleAllocations.vehicleId, vehicle.id)))
+    .toHaveLength(0)
+  expect(await db.select().from(businessAuditEvents)
+    .where(and(eq(businessAuditEvents.entityId, winner.id), eq(businessAuditEvents.action, 'cancel'))))
+    .toMatchObject([{ actorId: userId, reason }])
 })
 
 it('allows only one vehicle allocation across competing workflow types', async () => {
