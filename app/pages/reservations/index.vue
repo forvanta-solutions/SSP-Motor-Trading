@@ -31,7 +31,10 @@ const expiryFormatter = new Intl.DateTimeFormat('en-GB', {
       <ul v-else class="divide-y divide-default">
         <li v-for="reservation in data.reservations" :key="reservation.id" class="flex flex-wrap justify-between gap-3 py-3">
           <div class="min-w-0 break-words">
-            <p class="font-medium">{{ reservation.reference }} · <span class="capitalize">{{ reservation.status }}</span></p>
+            <p class="font-medium">
+              <NuxtLink :to="`/reservations/${reservation.id}`" class="text-primary underline">{{ reservation.reference }}</NuxtLink>
+              · <span class="capitalize">{{ reservation.status }}</span>
+            </p>
             <p class="text-sm">{{ reservation.customerName }} · {{ reservation.customerReference }}</p>
             <NuxtLink :to="`/inventory/vehicles/${reservation.vehicleId}`" class="text-sm text-primary underline">
               {{ reservation.vehicleReference }}
