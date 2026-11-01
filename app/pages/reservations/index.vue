@@ -40,7 +40,10 @@ const expiryFormatter = new Intl.DateTimeFormat('en-GB', {
               {{ reservation.vehicleReference }}
             </NuxtLink>
           </div>
-          <p class="text-sm">Expiry {{ expiryFormatter.format(reservation.expiresAt) }} (Sri Lanka time)</p>
+          <div class="space-y-1 text-sm">
+            <p>Expiry {{ expiryFormatter.format(reservation.expiresAt) }} (Sri Lanka time)</p>
+            <UBadge v-if="reservation.expiryReminder" color="warning" variant="subtle">Expires within 24 hours</UBadge>
+          </div>
         </li>
       </ul>
       <nav v-if="page > 1 || data.hasNextPage" class="flex items-center gap-3" aria-label="Reservation pages">
