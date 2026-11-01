@@ -16,6 +16,8 @@ import { createReservation } from '../../server/services/reservations/create-res
 import { cancelReservation } from '../../server/services/reservations/cancel-reservation'
 import { extendReservation } from '../../server/services/reservations/extend-reservation'
 import { expireReservations } from '../../server/services/reservations/expire-reservations'
+import { queueExpiryReminders } from '../../server/services/reservations/queue-expiry-reminders'
+import { reservationExpiryReminders } from '../../database/schema/reservation-expiry-reminders'
 import { registerCustomer } from '../../server/services/customers/register-customer'
 import { customerIdentitySchema } from '../../shared/validation/customer-identity'
 import { vehicles } from '../../database/schema/vehicles'
@@ -270,6 +272,13 @@ it('expires reservations at the cutoff and only releases their own claims', asyn
     })
     fixtures.push({ id, vehicleId: vehicle.id, ownerType })
   }
+
+  expect(await queueExpiryReminders(db, cutoff - 24 * 60 * 60 * 1000 - 1)).toBe(0)
+  expect(await queueExpiryReminders(db, cutoff)).toBe(1)
+  expect(await queueExpiryReminders(db, cutoff)).toBe(0)
+  expect(await db.select().from(reservationExpiryReminders)).toMatchObject([
+    { reservationId: fixtures[1]?.id, expiresAt: cutoff + 1, queuedAt: cutoff },
+  ])
 
   expect(await expireReservations(db, cutoff)).toEqual({ expired: 1, released: 1 })
   for (const [index, fixture] of fixtures.entries()) {

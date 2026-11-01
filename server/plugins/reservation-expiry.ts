@@ -1,5 +1,6 @@
 import { drizzle } from 'drizzle-orm/d1'
 import { expireReservations } from '../services/reservations/expire-reservations'
+import { queueExpiryReminders } from '../services/reservations/queue-expiry-reminders'
 
 export default defineNitroPlugin((nitroApp) => {
   nitroApp.hooks.hook('cloudflare:scheduled', async ({ controller, env }) => {
@@ -10,7 +11,9 @@ export default defineNitroPlugin((nitroApp) => {
       throw new Error('Reservation expiry requires the DB binding')
     }
 
-    const result = await expireReservations(drizzle(binding), controller.scheduledTime)
-    console.info('Reservation expiry check completed', result)
+    const db = drizzle(binding)
+    const result = await expireReservations(db, controller.scheduledTime)
+    const remindersQueued = await queueExpiryReminders(db)
+    console.info('Reservation expiry check completed', { ...result, remindersQueued })
   })
 })
