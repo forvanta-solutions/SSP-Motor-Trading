@@ -47,7 +47,10 @@ Status: Phases 1–5 complete. The implemented Phase 6 inventory flows passed lo
   - [ ] Enable customer archiving once the system can check active transactions and outstanding balances in the same operation.
 - [ ] Phase 8: Reservations
   - [ ] Acceptance: atomic allocation, expiry/reminders, conversion at latest price
-  - [ ] Relevant checks pass; commit and record evidence.
+  - Reservation creation, exclusive allocation, extension, cancellation, local scheduled expiry, and reminder queuing and list display are in Git through `915dee1`.
+  - [ ] Record results from the [Phase 8 verification checklist](README.md#phase-8-reservation-verification).
+  - [ ] Complete atomic reservation conversion when the sale draft model exists. Read the latest approved selling price at conversion.
+  - [ ] Deliver queued reservation reminders through the internal notifications workflow.
 - [ ] Phase 9: Imports
   - [ ] Acceptance: stock/customer branches, agreement/advance guard, BL/shipping/clearance, flexible down timing, cancellation/tracking model
   - [ ] Relevant checks pass; commit and record evidence.

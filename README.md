@@ -124,3 +124,32 @@ Use synthetic accounts, records, and PDFs:
 - With a disposable synthetic customer marked archived in local D1, check that lookup labels it Archived and the enquiry picker omits it. As CEO, restore it with a reason. Confirm it becomes Active, can be selected again, and has one restore audit entry. Check that Manager cannot restore an archived record.
 - Record a walk-in enquiry and add a follow-up note before linking an existing customer. Close and reopen the enquiry and confirm the author and time appear in status history. Check that the inbox filters use the latest status and that the customer link and notes persist after reload.
 - As Admin, verify direct access to customer and enquiry details is denied. Record the tested commit and results in [PROGRESS.md](PROGRESS.md).
+
+### Phase 8 reservation verification
+
+From the repository root in PowerShell, apply the local migrations and verify the build:
+
+```powershell
+git rev-parse --short HEAD
+npm.cmd exec -- wrangler d1 migrations apply DB --config wrangler.local.jsonc --local
+npm.cmd run lint
+npm.cmd run typecheck
+npm.cmd test
+npm.cmd run build
+npm.cmd exec -- wrangler dev --config wrangler.local.jsonc --local --local-protocol https --ip 127.0.0.1 --port 8787
+```
+
+Use synthetic customers, vehicles, and employee accounts.
+
+- As Staff, reserve an eligible vehicle with an approved price. Confirm the reference and Sri Lanka expiry on the details page. Try reserving the same vehicle again and confirm the allocation blocks it. Check that searching by customer or vehicle reference and filtering by status work together.
+- As Manager, open the extension form in two tabs. Save a later expiry with a reason in one tab, then confirm the other tab's submission is rejected. Cancel the reservation with a reason, confirm the record remains in history, and reserve the same vehicle again. Verify Staff cannot extend or cancel.
+- Create an active reservation due within 24 hours. Trigger the local job twice and check that the reminder badge appears and the second run queues no additional reminder for that expiry. Extend beyond the reminder window and confirm the old badge disappears.
+- Trigger the job after a synthetic reservation expires. Confirm its status changes to Expired and its vehicle can be reserved again. As Admin, confirm the reservation list and details APIs return `403`.
+
+Run the scheduled event from a second PowerShell terminal while the local HTTPS Worker is running:
+
+```powershell
+Invoke-RestMethod -SkipCertificateCheck 'https://127.0.0.1:8787/cdn-cgi/local/scheduled?cron=%2A%2F15%20%2A%20%2A%20%2A%20%2A&format=json'
+```
+
+Record the tested commit, automated results, and browser results in [PROGRESS.md](PROGRESS.md).
