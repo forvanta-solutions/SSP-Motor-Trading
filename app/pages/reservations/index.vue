@@ -5,11 +5,23 @@ definePageMeta({ layout: 'account' })
 useSeoMeta({ title: 'Reservations', robots: 'noindex, nofollow' })
 
 const page = ref(1)
+const searchInput = ref('')
+const search = ref('')
 const { data, status, error, refresh } = await useFetch('/api/reservations', {
   method: 'GET',
-  query: { page },
+  query: { page, search },
   server: false,
 })
+
+function applySearch() {
+  page.value = 1
+  search.value = searchInput.value.trim()
+}
+
+function clearSearch() {
+  searchInput.value = ''
+  applySearch()
+}
 const expiryFormatter = new Intl.DateTimeFormat('en-GB', {
   dateStyle: 'medium',
   timeStyle: 'short',
@@ -20,6 +32,13 @@ const expiryFormatter = new Intl.DateTimeFormat('en-GB', {
 <template>
   <main class="mx-auto max-w-4xl space-y-5 px-4 py-10">
     <h1 class="text-2xl font-semibold">Reservations</h1>
+    <form v-if="data && !error" class="flex flex-wrap items-end gap-3" @submit.prevent="applySearch">
+      <UFormField label="Reservation, customer, or vehicle reference">
+        <UInput v-model="searchInput" type="search" :maxlength="32" />
+      </UFormField>
+      <UButton type="submit" :disabled="status === 'pending'">Search</UButton>
+      <UButton v-if="search" type="button" variant="ghost" :disabled="status === 'pending'" @click="clearSearch">Clear</UButton>
+    </form>
     <p v-if="status === 'idle' || status === 'pending'" role="status">Loading reservations…</p>
     <div v-else-if="error" class="space-y-3">
       <p role="alert">Reservations could not be loaded. Check your session and permissions.</p>
@@ -27,7 +46,9 @@ const expiryFormatter = new Intl.DateTimeFormat('en-GB', {
       <UButton v-else-if="error.statusCode !== 403" variant="outline" @click="refresh()">Try again</UButton>
     </div>
     <template v-else-if="data">
-      <p v-if="!data.reservations.length" role="status">No reservations on this page.</p>
+      <p v-if="!data.reservations.length" role="status">
+        {{ search ? 'No reservations match that reference.' : 'No reservations on this page.' }}
+      </p>
       <ul v-else class="divide-y divide-default">
         <li v-for="reservation in data.reservations" :key="reservation.id" class="flex flex-wrap justify-between gap-3 py-3">
           <div class="min-w-0 break-words">
