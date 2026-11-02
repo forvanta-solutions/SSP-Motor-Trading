@@ -9,14 +9,16 @@ import { requireLocalRole } from '../../utils/local-role-guard'
 const pageSize = 25
 const pageSchema = z.string().regex(/^[1-9]\d{0,5}$/).transform(Number).pipe(z.number().max(100_000))
 const searchSchema = z.string().trim().max(32)
+const statusSchema = z.enum(['all', ...reservations.status.enumValues])
 
 export default defineEventHandler(async (event) => {
   const { db } = await requireLocalRole(event, ['ceo', 'manager', 'staff'])
   const query = getQuery(event)
   const page = pageSchema.safeParse(query.page ?? '1')
   const search = searchSchema.safeParse(query.search ?? '')
-  if (!page.success || !search.success) {
-    throw createError({ statusCode: 400, statusMessage: 'Invalid page number or reference search' })
+  const filter = statusSchema.safeParse(query.status ?? 'all')
+  if (!page.success || !search.success || !filter.success) {
+    throw createError({ statusCode: 400, statusMessage: 'Invalid reservation list parameters' })
   }
 
   const term = search.data.toUpperCase()
@@ -41,11 +43,11 @@ export default defineEventHandler(async (event) => {
       eq(reservationExpiryReminders.reservationId, reservations.id),
       eq(reservationExpiryReminders.expiresAt, reservations.expiresAt),
     ))
-    .where(term ? or(
+    .where(and(filter.data === 'all' ? undefined : eq(reservations.status, filter.data), term ? or(
       sql`instr(${reservations.reference}, ${term}) > 0`,
       sql`instr(${customers.reference}, ${term}) > 0`,
       sql`instr(${vehicles.reference}, ${term}) > 0`,
-    ) : undefined)
+    ) : undefined))
     .orderBy(desc(reservations.createdAt), desc(reservations.id))
     .limit(pageSize + 1)
     .offset((page.data - 1) * pageSize)

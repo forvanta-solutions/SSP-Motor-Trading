@@ -7,9 +7,20 @@ useSeoMeta({ title: 'Reservations', robots: 'noindex, nofollow' })
 const page = ref(1)
 const searchInput = ref('')
 const search = ref('')
+const statusFilter = ref('all')
+const statusOptions = [
+  { label: 'All statuses', value: 'all' },
+  { label: 'Active', value: 'active' },
+  { label: 'Expired', value: 'expired' },
+  { label: 'Cancelled', value: 'cancelled' },
+  { label: 'Converted', value: 'converted' },
+]
+watch(statusFilter, () => {
+  page.value = 1
+}, { flush: 'sync' })
 const { data, status, error, refresh } = await useFetch('/api/reservations', {
   method: 'GET',
-  query: { page, search },
+  query: { page, search, status: statusFilter },
   server: false,
 })
 
@@ -39,6 +50,9 @@ const expiryFormatter = new Intl.DateTimeFormat('en-GB', {
       <UButton type="submit" :disabled="status === 'pending'">Search</UButton>
       <UButton v-if="search" type="button" variant="ghost" :disabled="status === 'pending'" @click="clearSearch">Clear</UButton>
     </form>
+    <UFormField v-if="data && !error" label="Filter by status">
+      <USelect v-model="statusFilter" :items="statusOptions" :disabled="status === 'pending'" />
+    </UFormField>
     <p v-if="status === 'idle' || status === 'pending'" role="status">Loading reservations…</p>
     <div v-else-if="error" class="space-y-3">
       <p role="alert">Reservations could not be loaded. Check your session and permissions.</p>
@@ -47,7 +61,7 @@ const expiryFormatter = new Intl.DateTimeFormat('en-GB', {
     </div>
     <template v-else-if="data">
       <p v-if="!data.reservations.length" role="status">
-        {{ search ? 'No reservations match that reference.' : 'No reservations on this page.' }}
+        {{ search || statusFilter !== 'all' ? 'No reservations match your filters.' : 'No reservations on this page.' }}
       </p>
       <ul v-else class="divide-y divide-default">
         <li v-for="reservation in data.reservations" :key="reservation.id" class="flex flex-wrap justify-between gap-3 py-3">
