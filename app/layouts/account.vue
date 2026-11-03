@@ -35,8 +35,8 @@ async function signOut() {
           <UButton v-if="['ceo', 'manager', 'staff'].includes(session.role)" to="/reservations" color="neutral" variant="ghost">
             Reservations
           </UButton>
-          <UButton v-if="['ceo', 'staff'].includes(session.role)" to="/imports/new" color="neutral" variant="ghost">
-            New import
+          <UButton v-if="['ceo', 'staff'].includes(session.role)" to="/imports" color="neutral" variant="ghost">
+            Imports
           </UButton>
           <UButton v-if="['ceo', 'manager', 'staff'].includes(session.role)" to="/enquiries" color="neutral" variant="ghost">
             Enquiry inbox

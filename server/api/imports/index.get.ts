@@ -1,0 +1,32 @@
+import { and, desc, eq, sql } from 'drizzle-orm'
+import { vehicleImports } from '../../../database/schema/vehicle-imports'
+import { companyStockImportListSchema } from '../../../shared/validation/vehicle-import'
+import { requireLocalRole } from '../../utils/local-role-guard'
+
+const pageSize = 25
+
+export default defineEventHandler(async (event) => {
+  const { db } = await requireLocalRole(event, ['ceo', 'staff'])
+  const query = companyStockImportListSchema.safeParse(getQuery(event))
+  if (!query.success) {
+    throw createError({ statusCode: 400, statusMessage: 'Invalid import list parameters' })
+  }
+
+  const { page, search } = query.data
+  const rows = await db.select({
+    id: vehicleImports.id,
+    reference: vehicleImports.reference,
+    vehicleRequirements: vehicleImports.vehicleRequirements,
+    createdAt: vehicleImports.createdAt,
+  }).from(vehicleImports)
+    .where(and(
+      eq(vehicleImports.type, 'company_stock'),
+      eq(vehicleImports.status, 'draft'),
+      search ? sql`instr(${vehicleImports.reference}, ${search}) > 0` : undefined,
+    ))
+    .orderBy(desc(vehicleImports.createdAt), desc(vehicleImports.id))
+    .limit(pageSize + 1)
+    .offset((page - 1) * pageSize)
+
+  return { drafts: rows.slice(0, pageSize), hasNextPage: rows.length > pageSize }
+})
