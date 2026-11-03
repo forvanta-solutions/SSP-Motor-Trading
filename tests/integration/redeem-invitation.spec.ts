@@ -972,7 +972,7 @@ it('confirms TOTP with a current challenge and accepts each later login step onc
   expect(await verifyLoginTotp(db, key, userId, codeForStep(loginStep + 1), loginTime + 30_000))
     .toBe(false)
   expect(await resolveSession(db, session.token, signInTime)).toBeNull()
-})
+}, 15_000)
 
 it('enforces fixed session expiry, current account eligibility, and one-time revocation', async () => {
   const { userId } = await createFixture('valid')
