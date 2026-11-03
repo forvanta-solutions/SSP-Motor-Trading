@@ -1,0 +1,9 @@
+-- Migration number: 0001 	 2026-12-01T16:52:31.702Z
+CREATE TABLE students (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+INSERT INTO students (name)
+VALUES ('Test Student');
