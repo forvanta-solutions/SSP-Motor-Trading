@@ -288,6 +288,13 @@
       "when": 1796838826858,
       "tag": "0040_reservation_expiry_reminders",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "6",
+      "when": 1796843579517,
+      "tag": "0041_vehicle_imports",
+      "breakpoints": true
     }
   ]
 }
