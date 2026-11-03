@@ -48,7 +48,8 @@ Status: Phases 1–5 complete. The implemented Phase 6 inventory flows passed lo
 - [ ] Phase 8: Reservations
   - [ ] Acceptance: atomic allocation, expiry/reminders, conversion at latest price
   - Reservation creation, exclusive allocation, extension, cancellation, local scheduled expiry, and reminder queuing and list display are in Git through `915dee1`.
-  - [ ] Record results from the [Phase 8 verification checklist](README.md#phase-8-reservation-verification).
+  - At `992e8d3`, the project owner's PowerShell output showed no pending local D1 migrations, successful lint and type checking, 164 passing tests across 27 files, and a successful Workers build. The local HTTPS Worker served the reservation list API with HTTP 200, and the scheduled expiry handler completed with zero expiries, releases, and reminders queued.
+  - [x] The project owner reported that the remaining [Phase 8 verification checklist](README.md#phase-8-reservation-verification) passed with synthetic reservations. This covers Staff creation and duplicate allocation blocking, search and filters, role restrictions, Manager extension and cancellation with stale-edit rejection, reminder queuing and deduplication, expiry and vehicle release, and Admin API restrictions.
   - [ ] Complete atomic reservation conversion when the sale draft model exists. Read the latest approved selling price at conversion.
   - [ ] Deliver queued reservation reminders through the internal notifications workflow.
 - [ ] Phase 9: Imports
