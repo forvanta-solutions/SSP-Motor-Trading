@@ -12,22 +12,23 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, statusMessage: 'Invalid import list parameters' })
   }
 
-  const { page, search } = query.data
+  const { page, search, status } = query.data
   const rows = await db.select({
     id: vehicleImports.id,
     reference: vehicleImports.reference,
+    status: vehicleImports.status,
     version: vehicleImports.version,
     vehicleRequirements: vehicleImports.vehicleRequirements,
     createdAt: vehicleImports.createdAt,
   }).from(vehicleImports)
     .where(and(
       eq(vehicleImports.type, 'company_stock'),
-      eq(vehicleImports.status, 'draft'),
+      eq(vehicleImports.status, status),
       search ? sql`instr(${vehicleImports.reference}, ${search}) > 0` : undefined,
     ))
     .orderBy(desc(vehicleImports.createdAt), desc(vehicleImports.id))
     .limit(pageSize + 1)
     .offset((page - 1) * pageSize)
 
-  return { drafts: rows.slice(0, pageSize), hasNextPage: rows.length > pageSize }
+  return { imports: rows.slice(0, pageSize), hasNextPage: rows.length > pageSize }
 })

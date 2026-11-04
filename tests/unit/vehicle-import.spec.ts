@@ -21,13 +21,17 @@ describe('company-stock import draft validation', () => {
 
 describe('company-stock import list validation', () => {
   it('defaults to the first page and normalizes reference searches', () => {
-    expect(companyStockImportListSchema.parse({})).toEqual({ page: 1, search: '' })
-    expect(companyStockImportListSchema.parse({ page: '2', search: ' imp-2026 ' }))
-      .toEqual({ page: 2, search: 'IMP-2026' })
+    expect(companyStockImportListSchema.parse({})).toEqual({ page: 1, search: '', status: 'draft' })
+    expect(companyStockImportListSchema.parse({ page: '2', search: ' imp-2026 ', status: 'confirmed' }))
+      .toEqual({ page: 2, search: 'IMP-2026', status: 'confirmed' })
   })
 
   it.each([{ page: '0' }, { page: '1.5' }, { page: '100001' }, { page: ['1', '2'] }])('rejects invalid page input %j', (query) => {
     expect(companyStockImportListSchema.safeParse(query).success).toBe(false)
+  })
+
+  it('rejects an unsupported status', () => {
+    expect(companyStockImportListSchema.safeParse({ status: 'purchased' }).success).toBe(false)
   })
 })
 

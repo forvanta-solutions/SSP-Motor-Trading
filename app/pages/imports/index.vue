@@ -1,16 +1,24 @@
 <script setup lang="ts">
 import { businessTimeZone } from '../../../shared/time/colombo'
-import { decideImportOrderSchema } from '../../../shared/validation/vehicle-import'
+import { companyStockImportListStatuses, decideImportOrderSchema } from '../../../shared/validation/vehicle-import'
 
 definePageMeta({ layout: 'account' })
-useSeoMeta({ title: 'Company-stock import drafts', robots: 'noindex, nofollow' })
+useSeoMeta({ title: 'Company-stock imports', robots: 'noindex, nofollow' })
 
 const page = ref(1)
 const searchInput = ref('')
 const search = ref('')
+const statusFilter = ref<typeof companyStockImportListStatuses[number]>('draft')
+const statusOptions = companyStockImportListStatuses.map(value => ({
+  value,
+  label: value === 'draft' ? 'Draft' : 'Confirmed',
+}))
+watch(statusFilter, () => {
+  page.value = 1
+}, { flush: 'sync' })
 const { data, status, error, refresh } = await useFetch('/api/imports', {
   method: 'GET',
-  query: { page, search },
+  query: { page, search, status: statusFilter },
   server: false,
 })
 const { data: session } = await useFetch('/api/auth/session', {
@@ -18,7 +26,7 @@ const { data: session } = await useFetch('/api/auth/session', {
   server: false,
 })
 
-type Draft = NonNullable<typeof data.value>['drafts'][number]
+type Draft = NonNullable<typeof data.value>['imports'][number]
 const draftUnderReview = ref<Draft | null>(null)
 const decision = ref<'approve' | 'reject'>('approve')
 const reason = ref('')
@@ -122,7 +130,7 @@ const createdFormatter = new Intl.DateTimeFormat('en-GB', {
 <template>
   <main class="mx-auto max-w-4xl space-y-5 px-4 py-10">
     <div class="flex flex-wrap items-center justify-between gap-3">
-      <h1 class="text-2xl font-semibold">Company-stock import drafts</h1>
+      <h1 class="text-2xl font-semibold">Company-stock imports</h1>
       <UButton v-if="data && !error" to="/imports/new">New import</UButton>
     </div>
     <p v-if="decisionNotice" role="status">{{ decisionNotice }}</p>
@@ -161,23 +169,26 @@ const createdFormatter = new Intl.DateTimeFormat('en-GB', {
         Clear
       </UButton>
     </form>
-    <p v-if="status === 'idle' || status === 'pending'" role="status">Loading import drafts…</p>
+    <UFormField v-if="data && !error" label="Filter by status">
+      <USelect v-model="statusFilter" :items="statusOptions" :disabled="status === 'pending'" />
+    </UFormField>
+    <p v-if="status === 'idle' || status === 'pending'" role="status">Loading imports…</p>
     <div v-else-if="error" class="space-y-3">
-      <p role="alert">Import drafts could not be loaded. Check your session and permissions.</p>
+      <p role="alert">Imports could not be loaded. Check your session and permissions.</p>
       <UButton v-if="error.statusCode === 401" to="/sign-in">Sign in</UButton>
       <UButton v-else-if="error.statusCode !== 403" variant="outline" @click="refresh()">Try again</UButton>
     </div>
     <template v-else-if="data">
-      <p v-if="!data.drafts.length" role="status">
-        {{ search ? 'No drafts match that reference.' : 'No import drafts on this page.' }}
+      <p v-if="!data.imports.length" role="status">
+        {{ search ? 'No imports match that reference and status.' : 'No imports with this status on this page.' }}
       </p>
       <ul v-else class="divide-y divide-default">
-        <li v-for="draft in data.drafts" :key="draft.id" class="space-y-1 py-3">
-          <p class="font-medium">{{ draft.reference }}</p>
+        <li v-for="draft in data.imports" :key="draft.id" class="space-y-1 py-3">
+          <p class="font-medium">{{ draft.reference }} · <span class="capitalize">{{ draft.status }}</span></p>
           <p class="whitespace-pre-wrap break-words">{{ draft.vehicleRequirements }}</p>
           <p class="text-sm text-muted">Created {{ createdFormatter.format(draft.createdAt) }} (Sri Lanka time)</p>
           <UButton
-            v-if="session?.role === 'ceo'"
+            v-if="session?.role === 'ceo' && draft.status === 'draft'"
             variant="outline"
             :disabled="draftUnderReview !== null"
             @click="reviewDraft(draft)"
@@ -186,7 +197,7 @@ const createdFormatter = new Intl.DateTimeFormat('en-GB', {
           </UButton>
         </li>
       </ul>
-      <nav v-if="page > 1 || data.hasNextPage" class="flex items-center gap-3" aria-label="Import draft pages">
+      <nav v-if="page > 1 || data.hasNextPage" class="flex items-center gap-3" aria-label="Import pages">
         <UButton variant="outline" :disabled="page === 1" @click="page--">Previous</UButton>
         <span>Page {{ page }}</span>
         <UButton variant="outline" :disabled="!data.hasNextPage || page >= 100_000" @click="page++">Next</UButton>
