@@ -22,6 +22,7 @@ export default defineEventHandler(async (event) => {
     billOfLadingApprovedAt: vehicleImports.billOfLadingApprovedAt,
     shipmentMethod: importShipments.method,
     shippedAt: importShipments.shippedAt,
+    arrivedInSriLankaAt: importShipments.arrivedInSriLankaAt,
     version: vehicleImports.version,
     vehicleRequirements: vehicleImports.vehicleRequirements,
     createdAt: vehicleImports.createdAt,

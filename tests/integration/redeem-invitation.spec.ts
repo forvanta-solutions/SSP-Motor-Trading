@@ -17,6 +17,7 @@ import { importBillOfLadingDecisions } from '../../database/schema/import-bill-o
 import { importShipments } from '../../database/schema/import-shipments'
 import { decideImportBillOfLading } from '../../server/services/imports/decide-import-bill-of-lading'
 import { recordImportShipment } from '../../server/services/imports/record-import-shipment'
+import { recordSriLankaArrival } from '../../server/services/imports/record-sri-lanka-arrival'
 import { recordCompanyStockPurchase } from '../../server/services/imports/record-company-stock-purchase'
 import { createReservation } from '../../server/services/reservations/create-reservation'
 import { cancelReservation } from '../../server/services/reservations/cancel-reservation'
@@ -259,7 +260,7 @@ it('records Bill of Lading decisions only for an eligible CEO and current import
     ])
 }, 15_000)
 
-it('records only one shipment at or after Bill of Lading approval', async () => {
+it('records only one shipment and Sri Lanka arrival in milestone order', async () => {
   const { userId } = await createFixture('valid')
   const now = Date.now()
   const sessionId = crypto.randomUUID()
@@ -279,6 +280,8 @@ it('records only one shipment at or after Bill of Lading approval', async () => 
   })
 
   const input = { version: 4, method: 'roro', shipmentDate: '2025-01-03', notes: 'Synthetic shipment' } as const
+  const arrival = { version: 5, arrivalDate: '2025-01-04', notes: 'Synthetic port arrival' }
+  expect(await recordSriLankaArrival(db, sessionId, importId, { ...arrival, version: 3 })).toBeNull()
   expect(await recordImportShipment(db, sessionId, importId, { ...input, version: 3 })).toBeNull()
   await db.update(vehicleImports).set({
     version: 4, billOfLadingApprovedAt: Date.parse('2025-01-02T00:00:00+05:30'),
@@ -295,6 +298,20 @@ it('records only one shipment at or after Bill of Lading approval', async () => 
     .toMatchObject([{ method: 'roro', notes: 'Synthetic shipment', recordedBy: userId }])
   expect(await db.select().from(businessAuditEvents).where(eq(businessAuditEvents.entityId, importId)))
     .toMatchObject([{ action: 'record_shipment', previousVersion: 4, resultingVersion: 5 }])
+
+  expect(await recordSriLankaArrival(db, sessionId, importId, { ...arrival, arrivalDate: '2025-01-02' })).toBeNull()
+  const arrivals = await Promise.all([
+    recordSriLankaArrival(db, sessionId, importId, arrival),
+    recordSriLankaArrival(db, sessionId, importId, arrival),
+  ])
+  expect(arrivals.filter(Boolean)).toHaveLength(1)
+  expect(await recordSriLankaArrival(db, sessionId, importId, { ...arrival, version: 6 })).toBeNull()
+  expect(await db.select().from(importShipments).where(eq(importShipments.importId, importId)).get())
+    .toMatchObject({ arrivedInSriLankaAt: Date.parse('2025-01-04T00:00:00+05:30') })
+  expect(await db.select().from(businessAuditEvents).where(and(
+    eq(businessAuditEvents.entityId, importId),
+    eq(businessAuditEvents.action, 'record_sri_lanka_arrival'),
+  ))).toMatchObject([{ reason: arrival.notes, previousVersion: 5, resultingVersion: 6 }])
 }, 15_000)
 
 it('creates only one reservation and audit entry for competing requests', async () => {

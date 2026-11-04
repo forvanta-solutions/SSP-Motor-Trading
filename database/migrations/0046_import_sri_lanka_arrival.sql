@@ -1,0 +1,1 @@
+ALTER TABLE `import_shipments` ADD `arrived_in_sri_lanka_at` integer;

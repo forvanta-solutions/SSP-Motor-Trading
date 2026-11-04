@@ -10,6 +10,7 @@ export const importShipments = sqliteTable('import_shipments', {
   notes: text('notes'),
   recordedBy: text('recorded_by').notNull().references(() => users.id),
   recordedAt: integer('recorded_at').notNull(),
+  arrivedInSriLankaAt: integer('arrived_in_sri_lanka_at'),
 }, table => [
   check('import_shipments_method_valid', sql`${table.method} IN ('roro', 'container')`),
   check('import_shipments_dates_valid', sql`typeof(${table.shippedAt}) = 'integer' AND ${table.shippedAt} <= ${table.recordedAt}`),
