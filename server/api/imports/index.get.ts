@@ -16,6 +16,7 @@ export default defineEventHandler(async (event) => {
   const rows = await db.select({
     id: vehicleImports.id,
     reference: vehicleImports.reference,
+    version: vehicleImports.version,
     vehicleRequirements: vehicleImports.vehicleRequirements,
     createdAt: vehicleImports.createdAt,
   }).from(vehicleImports)
