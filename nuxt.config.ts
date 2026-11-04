@@ -12,5 +12,5 @@ export default defineNuxtConfig({
     }
   },
 
-  modules: ["nitro-cloudflare-dev", "@nuxt/ui", "@pinia/nuxt"]
+  modules: ["nitro-cloudflare-dev", "@nuxt/ui", "@pinia/nuxt", "nuxt-auth-utils"]
 })
