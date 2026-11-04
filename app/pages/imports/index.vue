@@ -29,6 +29,8 @@ const { data: session } = await useFetch('/api/auth/session', {
 type Draft = NonNullable<typeof data.value>['imports'][number]
 const draftUnderReview = ref<Draft | null>(null)
 const orderForPurchase = ref<Draft | null>(null)
+const importForBillOfLading = ref<Draft | null>(null)
+const hasOpenForm = computed(() => Boolean(draftUnderReview.value || orderForPurchase.value || importForBillOfLading.value))
 const recordedVehicle = ref<{ id: string, reference: string } | null>(null)
 const decision = ref<'approve' | 'reject'>('approve')
 const reason = ref('')
@@ -67,6 +69,19 @@ async function reloadAfterPurchase() {
 async function purchaseRecorded(id: string, reference: string) {
   recordedVehicle.value = { id, reference }
   await reloadAfterPurchase()
+}
+
+async function reloadAfterBillOfLading() {
+  importForBillOfLading.value = null
+  await reloadDrafts()
+}
+
+async function billOfLadingRecorded(decision: 'approve' | 'reject') {
+  const reference = importForBillOfLading.value?.reference
+  decisionNotice.value = decision === 'approve'
+    ? `Bill of Lading approved for ${reference}.`
+    : `Bill of Lading rejected for ${reference}. The import remains awaiting approval.`
+  await reloadAfterBillOfLading()
 }
 
 async function submitDecision() {
@@ -137,6 +152,10 @@ const createdFormatter = new Intl.DateTimeFormat('en-GB', {
   timeStyle: 'short',
   timeZone: businessTimeZone,
 })
+const decisionDateFormatter = new Intl.DateTimeFormat('en-GB', {
+  dateStyle: 'medium',
+  timeZone: businessTimeZone,
+})
 </script>
 
 <template>
@@ -162,6 +181,15 @@ const createdFormatter = new Intl.DateTimeFormat('en-GB', {
       @recorded="purchaseRecorded"
       @reload="reloadAfterPurchase"
       @close="orderForPurchase = null"
+    />
+    <ImportBillOfLadingForm
+      v-if="importForBillOfLading && session?.role === 'ceo'"
+      :import-id="importForBillOfLading.id"
+      :reference="importForBillOfLading.reference"
+      :version="importForBillOfLading.version"
+      @recorded="billOfLadingRecorded"
+      @reload="reloadAfterBillOfLading"
+      @close="importForBillOfLading = null"
     />
     <UCard v-if="draftUnderReview && session?.role === 'ceo'">
       <template #header>
@@ -219,10 +247,16 @@ const createdFormatter = new Intl.DateTimeFormat('en-GB', {
           <NuxtLink v-if="draft.vehicleId" :to="`/inventory/vehicles/${draft.vehicleId}`" class="text-sm text-primary underline">
             View incoming vehicle
           </NuxtLink>
+          <p v-if="draft.status === 'purchased'" class="text-sm">
+            <template v-if="draft.billOfLadingApprovedAt !== null">
+              Bill of Lading approved {{ decisionDateFormatter.format(draft.billOfLadingApprovedAt) }}
+            </template>
+            <template v-else>Bill of Lading awaiting approval</template>
+          </p>
           <UButton
             v-if="session?.role === 'ceo' && draft.status === 'draft'"
             variant="outline"
-            :disabled="draftUnderReview !== null || orderForPurchase !== null"
+            :disabled="hasOpenForm"
             @click="reviewDraft(draft)"
           >
             Review order
@@ -230,10 +264,18 @@ const createdFormatter = new Intl.DateTimeFormat('en-GB', {
           <UButton
             v-if="(session?.role === 'ceo' || session?.role === 'staff') && draft.status === 'confirmed'"
             variant="outline"
-            :disabled="draftUnderReview !== null || orderForPurchase !== null"
+            :disabled="hasOpenForm"
             @click="orderForPurchase = draft"
           >
             Record purchase
+          </UButton>
+          <UButton
+            v-if="session?.role === 'ceo' && draft.status === 'purchased' && draft.billOfLadingApprovedAt === null"
+            variant="outline"
+            :disabled="hasOpenForm"
+            @click="importForBillOfLading = draft"
+          >
+            Review Bill of Lading
           </UButton>
         </li>
       </ul>
