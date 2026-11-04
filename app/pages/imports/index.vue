@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { businessTimeZone } from '../../../shared/time/colombo'
+import { decideImportOrderSchema } from '../../../shared/validation/vehicle-import'
 
 definePageMeta({ layout: 'account' })
 useSeoMeta({ title: 'Company-stock import drafts', robots: 'noindex, nofollow' })
@@ -11,6 +12,94 @@ const { data, status, error, refresh } = await useFetch('/api/imports', {
   method: 'GET',
   query: { page, search },
   server: false,
+})
+const { data: session } = await useFetch('/api/auth/session', {
+  key: 'account-layout-session',
+  server: false,
+})
+
+type Draft = NonNullable<typeof data.value>['drafts'][number]
+const draftUnderReview = ref<Draft | null>(null)
+const decision = ref<'approve' | 'reject'>('approve')
+const reason = ref('')
+const savingDecision = ref(false)
+const staleReview = ref(false)
+const decisionError = ref('')
+const decisionNotice = ref('')
+const decisionOptions: { label: string, value: 'approve' | 'reject' }[] = [
+  { label: 'Approve and confirm order', value: 'approve' },
+  { label: 'Reject and return to draft', value: 'reject' },
+]
+
+function reviewDraft(draft: Draft) {
+  draftUnderReview.value = draft
+  decision.value = 'approve'
+  reason.value = ''
+  staleReview.value = false
+  decisionError.value = ''
+  decisionNotice.value = ''
+}
+
+async function reloadDrafts() {
+  draftUnderReview.value = null
+  if (page.value === 1) {
+    await refresh()
+  } else {
+    page.value = 1
+  }
+}
+
+async function submitDecision() {
+  const draft = draftUnderReview.value
+  if (!draft || session.value?.role !== 'ceo' || savingDecision.value || staleReview.value) return
+
+  const input = decideImportOrderSchema.safeParse({
+    version: draft.version,
+    decision: decision.value,
+    reason: reason.value,
+  })
+  if (!input.success) {
+    decisionError.value = 'Enter a reason of up to 500 characters.'
+    return
+  }
+
+  const approving = input.data.decision === 'approve'
+  const prompt = approving ? 'Confirm the order' : 'Reject the order'
+  if (!window.confirm(`${prompt} for ${draft.reference}?`)) return
+
+  savingDecision.value = true
+  decisionError.value = ''
+  try {
+    await $fetch(`/api/imports/${draft.id}/order-decision`, {
+      method: 'POST',
+      body: input.data,
+      retry: 0,
+    })
+    decisionNotice.value = approving
+      ? `Order confirmed for ${draft.reference}.`
+      : `Order rejected for ${draft.reference}. The import remains a draft.`
+    await reloadDrafts()
+  } catch (error: unknown) {
+    const code = error instanceof Error && 'statusCode' in error ? error.statusCode : undefined
+    if (code === 409) {
+      staleReview.value = true
+      decisionError.value = 'This draft or your session has changed. Reload the draft list before reviewing again.'
+    } else if (code === 401 || code === 403) {
+      decisionError.value = 'Sign in as CEO to record an order decision.'
+    } else {
+      staleReview.value = true
+      decisionError.value = 'Could not confirm that the decision was saved. Reload the draft list before reviewing again.'
+    }
+  } finally {
+    savingDecision.value = false
+  }
+}
+
+onBeforeRouteLeave(() => {
+  if (savingDecision.value) return false
+  if (draftUnderReview.value && reason.value.trim()) {
+    return window.confirm('Leave this page and discard your unsaved order decision?')
+  }
 })
 
 function applySearch() {
@@ -36,6 +125,33 @@ const createdFormatter = new Intl.DateTimeFormat('en-GB', {
       <h1 class="text-2xl font-semibold">Company-stock import drafts</h1>
       <UButton v-if="data && !error" to="/imports/new">New import</UButton>
     </div>
+    <p v-if="decisionNotice" role="status">{{ decisionNotice }}</p>
+    <UCard v-if="draftUnderReview && session?.role === 'ceo'">
+      <template #header>
+        <h2 class="text-lg font-semibold">Review {{ draftUnderReview.reference }}</h2>
+      </template>
+      <p class="mb-4 whitespace-pre-wrap break-words">{{ draftUnderReview.vehicleRequirements }}</p>
+      <form @submit.prevent="submitDecision">
+        <fieldset class="space-y-4" :disabled="savingDecision || staleReview">
+          <UFormField label="Decision" required>
+            <USelect v-model="decision" :items="decisionOptions" />
+          </UFormField>
+          <UFormField label="Reason" required>
+            <UTextarea v-model="reason" class="w-full" :maxlength="500" required />
+          </UFormField>
+          <UButton type="submit" :loading="savingDecision" :disabled="savingDecision || staleReview">
+            Record decision
+          </UButton>
+        </fieldset>
+        <p v-if="decisionError" role="alert" class="mt-3 text-error">{{ decisionError }}</p>
+        <UButton v-if="staleReview" class="mt-3" type="button" variant="outline" @click="reloadDrafts">
+          Reload drafts
+        </UButton>
+        <UButton v-else class="mt-3" type="button" variant="ghost" :disabled="savingDecision" @click="draftUnderReview = null">
+          Close review
+        </UButton>
+      </form>
+    </UCard>
     <form v-if="data && !error" class="flex flex-wrap items-end gap-3" @submit.prevent="applySearch">
       <UFormField label="Import reference">
         <UInput v-model="searchInput" type="search" :maxlength="32" />
@@ -60,6 +176,14 @@ const createdFormatter = new Intl.DateTimeFormat('en-GB', {
           <p class="font-medium">{{ draft.reference }}</p>
           <p class="whitespace-pre-wrap break-words">{{ draft.vehicleRequirements }}</p>
           <p class="text-sm text-muted">Created {{ createdFormatter.format(draft.createdAt) }} (Sri Lanka time)</p>
+          <UButton
+            v-if="session?.role === 'ceo'"
+            variant="outline"
+            :disabled="draftUnderReview !== null"
+            @click="reviewDraft(draft)"
+          >
+            Review order
+          </UButton>
         </li>
       </ul>
       <nav v-if="page > 1 || data.hasNextPage" class="flex items-center gap-3" aria-label="Import draft pages">
