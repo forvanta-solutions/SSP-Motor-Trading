@@ -28,6 +28,8 @@ const { data: session } = await useFetch('/api/auth/session', {
 
 type Draft = NonNullable<typeof data.value>['imports'][number]
 const draftUnderReview = ref<Draft | null>(null)
+const orderForPurchase = ref<Draft | null>(null)
+const recordedVehicle = ref<{ id: string, reference: string } | null>(null)
 const decision = ref<'approve' | 'reject'>('approve')
 const reason = ref('')
 const savingDecision = ref(false)
@@ -55,6 +57,16 @@ async function reloadDrafts() {
   } else {
     page.value = 1
   }
+}
+
+async function reloadAfterPurchase() {
+  orderForPurchase.value = null
+  await reloadDrafts()
+}
+
+async function purchaseRecorded(id: string, reference: string) {
+  recordedVehicle.value = { id, reference }
+  await reloadAfterPurchase()
 }
 
 async function submitDecision() {
@@ -134,6 +146,23 @@ const createdFormatter = new Intl.DateTimeFormat('en-GB', {
       <UButton v-if="data && !error" to="/imports/new">New import</UButton>
     </div>
     <p v-if="decisionNotice" role="status">{{ decisionNotice }}</p>
+    <p v-if="recordedVehicle" role="status">
+      Purchase recorded. Incoming vehicle
+      <NuxtLink :to="`/inventory/vehicles/${recordedVehicle.id}`" class="text-primary underline">
+        {{ recordedVehicle.reference }}
+      </NuxtLink>
+      created.
+    </p>
+    <CompanyStockPurchaseForm
+      v-if="orderForPurchase && (session?.role === 'ceo' || session?.role === 'staff')"
+      :import-id="orderForPurchase.id"
+      :reference="orderForPurchase.reference"
+      :version="orderForPurchase.version"
+      :vehicle-requirements="orderForPurchase.vehicleRequirements"
+      @recorded="purchaseRecorded"
+      @reload="reloadAfterPurchase"
+      @close="orderForPurchase = null"
+    />
     <UCard v-if="draftUnderReview && session?.role === 'ceo'">
       <template #header>
         <h2 class="text-lg font-semibold">Review {{ draftUnderReview.reference }}</h2>
@@ -193,10 +222,18 @@ const createdFormatter = new Intl.DateTimeFormat('en-GB', {
           <UButton
             v-if="session?.role === 'ceo' && draft.status === 'draft'"
             variant="outline"
-            :disabled="draftUnderReview !== null"
+            :disabled="draftUnderReview !== null || orderForPurchase !== null"
             @click="reviewDraft(draft)"
           >
             Review order
+          </UButton>
+          <UButton
+            v-if="(session?.role === 'ceo' || session?.role === 'staff') && draft.status === 'confirmed'"
+            variant="outline"
+            :disabled="draftUnderReview !== null || orderForPurchase !== null"
+            @click="orderForPurchase = draft"
+          >
+            Record purchase
           </UButton>
         </li>
       </ul>
