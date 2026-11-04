@@ -11,6 +11,7 @@ export const vehicleImports = sqliteTable('vehicle_imports', {
   version: integer('version').notNull().default(1),
   vehicleId: text('vehicle_id').references(() => vehicles.id),
   purchasedAt: integer('purchased_at'),
+  billOfLadingApprovedAt: integer('bill_of_lading_approved_at'),
   vehicleRequirements: text('vehicle_requirements').notNull(),
   createdBy: text('created_by').notNull().references(() => users.id),
   createdAt: integer('created_at').notNull(),

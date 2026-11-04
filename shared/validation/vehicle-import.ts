@@ -32,3 +32,10 @@ export const recordCompanyStockPurchaseSchema = z.strictObject({
     manufactureYear: true,
   }),
 })
+
+export const decideImportBillOfLadingSchema = z.strictObject({
+  version: z.number().int().positive().max(Number.MAX_SAFE_INTEGER - 1),
+  decision: z.enum(['approve', 'reject']),
+  decisionDate: z.iso.date(),
+  notes: z.string().trim().max(500).transform(value => value || null).nullish(),
+})

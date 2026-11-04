@@ -13,6 +13,8 @@ import { businessAuditEvents } from '../../database/schema/business-audit-events
 import { customers } from '../../database/schema/customers'
 import { reservations } from '../../database/schema/reservations'
 import { vehicleImports } from '../../database/schema/vehicle-imports'
+import { importBillOfLadingDecisions } from '../../database/schema/import-bill-of-lading-decisions'
+import { decideImportBillOfLading } from '../../server/services/imports/decide-import-bill-of-lading'
 import { recordCompanyStockPurchase } from '../../server/services/imports/record-company-stock-purchase'
 import { createReservation } from '../../server/services/reservations/create-reservation'
 import { cancelReservation } from '../../server/services/reservations/cancel-reservation'
@@ -205,6 +207,54 @@ it('records one incoming vehicle for competing company-stock purchases', async (
     .toMatchObject([{ id: winner?.vehicleId, availabilityRestriction: 'unavailable', publishedAt: null, branchArrivedAt: null }])
   expect(await db.select().from(businessAuditEvents).where(eq(businessAuditEvents.entityId, importId)))
     .toMatchObject([{ action: 'record_purchase', actorId: userId, previousVersion: 2, resultingVersion: 3 }])
+}, 15_000)
+
+it('records Bill of Lading decisions only for an eligible CEO and current import version', async ({ onTestFinished }) => {
+  const { userId } = await createFixture('valid')
+  const now = Date.now()
+  const sessionId = crypto.randomUUID()
+  const branchId = crypto.randomUUID()
+  const importId = crypto.randomUUID()
+  await db.update(users).set({ role: 'staff', activatedAt: now, passwordHash: 'synthetic fixture' }).where(eq(users.id, userId))
+  await db.insert(userSessions).values({
+    id: sessionId, userId, tokenDigest: await digestOpaqueToken(generateOpaqueToken()),
+    createdAt: now, expiresAt: now + sessionLifetimeMs,
+  })
+  await db.insert(branches).values({ id: branchId, name: 'Synthetic shipping branch' })
+  const vehicle = await registerVehicle(db, userId, { branchId, make: 'Synthetic', model: 'Shipping fixture' })
+  await db.insert(vehicleImports).values({
+    id: importId, reference: 'IMP-2025-999998', type: 'company_stock',
+    status: 'purchased', version: 3, vehicleId: vehicle.id,
+    purchasedAt: Date.parse('2025-01-02T00:00:00+05:30'),
+    vehicleRequirements: 'Synthetic shipping vehicle', createdBy: userId, createdAt: now,
+  })
+  const rejection = { version: 3, decision: 'reject', decisionDate: '2025-01-03', notes: 'Document needs correction' } as const
+  expect(await decideImportBillOfLading(db, sessionId, importId, rejection)).toBeNull()
+  onTestFinished(async () => {
+    await db.update(users).set({ role: 'staff' }).where(eq(users.id, userId))
+  })
+  await db.update(users).set({ role: 'ceo' }).where(eq(users.id, userId))
+  expect(await decideImportBillOfLading(db, sessionId, importId, rejection)).toBeNull()
+  await db.update(userSessions).set({ mfaVerifiedAt: now }).where(eq(userSessions.id, sessionId))
+  expect(await decideImportBillOfLading(db, sessionId, importId, { ...rejection, decisionDate: '2025-01-01' })).toBeNull()
+  expect(await decideImportBillOfLading(db, sessionId, importId, rejection)).toMatchObject({ decision: 'reject', version: 4 })
+  expect(await decideImportBillOfLading(db, sessionId, importId, rejection)).toBeNull()
+
+  const approval = { version: 4, decision: 'approve', decisionDate: '2025-01-04' } as const
+  const results = await Promise.all([
+    decideImportBillOfLading(db, sessionId, importId, approval),
+    decideImportBillOfLading(db, sessionId, importId, approval),
+  ])
+  expect(results.filter(Boolean)).toHaveLength(1)
+  expect(await db.select().from(vehicleImports).where(eq(vehicleImports.id, importId)).get())
+    .toMatchObject({ version: 5, billOfLadingApprovedAt: Date.parse('2025-01-04T00:00:00+05:30') })
+  expect(await db.select().from(importBillOfLadingDecisions)
+    .where(eq(importBillOfLadingDecisions.importId, importId))
+    .orderBy(importBillOfLadingDecisions.importVersion))
+    .toMatchObject([
+      { decision: 'reject', importVersion: 3, decidedBy: userId },
+      { decision: 'approve', importVersion: 4, decidedBy: userId },
+    ])
 }, 15_000)
 
 it('creates only one reservation and audit entry for competing requests', async () => {

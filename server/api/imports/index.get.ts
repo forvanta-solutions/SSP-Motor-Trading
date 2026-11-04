@@ -18,6 +18,7 @@ export default defineEventHandler(async (event) => {
     reference: vehicleImports.reference,
     status: vehicleImports.status,
     vehicleId: vehicleImports.vehicleId,
+    billOfLadingApprovedAt: vehicleImports.billOfLadingApprovedAt,
     version: vehicleImports.version,
     vehicleRequirements: vehicleImports.vehicleRequirements,
     createdAt: vehicleImports.createdAt,
