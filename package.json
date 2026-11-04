@@ -9,7 +9,8 @@
     "preview": "npm run build && wrangler dev",
     "postinstall": "nuxt prepare",
     "deploy": "npm run build && wrangler deploy",
-    "cf-typegen": "wrangler types"
+    "cf-typegen": "wrangler types",
+    "admin:create": "node scripts/create-admin.mjs"
   },
   "dependencies": {
     "@nuxt/ui": "^4.13.1",
@@ -41,7 +42,9 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@adonisjs/hash": "^10.1.1",
     "@cloudflare/workers-types": "^5.20261129.1",
+    "@inquirer/prompts": "^8.8.1",
     "nitro-cloudflare-dev": "^0.2.2",
     "wrangler": "^4.170.0"
   }

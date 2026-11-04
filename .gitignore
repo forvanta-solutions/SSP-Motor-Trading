@@ -19,6 +19,7 @@ logs
 .idea
 
 # Local env files
+.accounts
 .env
 .env.*
 !.env.example
