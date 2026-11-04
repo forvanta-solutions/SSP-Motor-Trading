@@ -1,4 +1,5 @@
 import { and, desc, eq, sql } from 'drizzle-orm'
+import { importShipments } from '../../../database/schema/import-shipments'
 import { vehicleImports } from '../../../database/schema/vehicle-imports'
 import { companyStockImportListSchema } from '../../../shared/validation/vehicle-import'
 import { requireLocalRole } from '../../utils/local-role-guard'
@@ -19,10 +20,13 @@ export default defineEventHandler(async (event) => {
     status: vehicleImports.status,
     vehicleId: vehicleImports.vehicleId,
     billOfLadingApprovedAt: vehicleImports.billOfLadingApprovedAt,
+    shipmentMethod: importShipments.method,
+    shippedAt: importShipments.shippedAt,
     version: vehicleImports.version,
     vehicleRequirements: vehicleImports.vehicleRequirements,
     createdAt: vehicleImports.createdAt,
   }).from(vehicleImports)
+    .leftJoin(importShipments, eq(importShipments.importId, vehicleImports.id))
     .where(and(
       eq(vehicleImports.type, 'company_stock'),
       eq(vehicleImports.status, status),

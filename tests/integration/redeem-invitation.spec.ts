@@ -14,7 +14,9 @@ import { customers } from '../../database/schema/customers'
 import { reservations } from '../../database/schema/reservations'
 import { vehicleImports } from '../../database/schema/vehicle-imports'
 import { importBillOfLadingDecisions } from '../../database/schema/import-bill-of-lading-decisions'
+import { importShipments } from '../../database/schema/import-shipments'
 import { decideImportBillOfLading } from '../../server/services/imports/decide-import-bill-of-lading'
+import { recordImportShipment } from '../../server/services/imports/record-import-shipment'
 import { recordCompanyStockPurchase } from '../../server/services/imports/record-company-stock-purchase'
 import { createReservation } from '../../server/services/reservations/create-reservation'
 import { cancelReservation } from '../../server/services/reservations/cancel-reservation'
@@ -255,6 +257,44 @@ it('records Bill of Lading decisions only for an eligible CEO and current import
       { decision: 'reject', importVersion: 3, decidedBy: userId },
       { decision: 'approve', importVersion: 4, decidedBy: userId },
     ])
+}, 15_000)
+
+it('records only one shipment at or after Bill of Lading approval', async () => {
+  const { userId } = await createFixture('valid')
+  const now = Date.now()
+  const sessionId = crypto.randomUUID()
+  const branchId = crypto.randomUUID()
+  const importId = crypto.randomUUID()
+  await db.update(users).set({ activatedAt: now, passwordHash: 'synthetic fixture' }).where(eq(users.id, userId))
+  await db.insert(userSessions).values({
+    id: sessionId, userId, tokenDigest: await digestOpaqueToken(generateOpaqueToken()),
+    createdAt: now, expiresAt: now + sessionLifetimeMs,
+  })
+  await db.insert(branches).values({ id: branchId, name: 'Synthetic shipment branch' })
+  const vehicle = await registerVehicle(db, userId, { branchId, make: 'Synthetic', model: 'Shipment fixture' })
+  await db.insert(vehicleImports).values({
+    id: importId, reference: 'IMP-2025-999997', type: 'company_stock', status: 'purchased', version: 3,
+    vehicleId: vehicle.id, purchasedAt: Date.parse('2025-01-01T00:00:00+05:30'),
+    vehicleRequirements: 'Synthetic shipment vehicle', createdBy: userId, createdAt: now,
+  })
+
+  const input = { version: 4, method: 'roro', shipmentDate: '2025-01-03', notes: 'Synthetic shipment' } as const
+  expect(await recordImportShipment(db, sessionId, importId, { ...input, version: 3 })).toBeNull()
+  await db.update(vehicleImports).set({
+    version: 4, billOfLadingApprovedAt: Date.parse('2025-01-02T00:00:00+05:30'),
+  }).where(eq(vehicleImports.id, importId))
+  expect(await recordImportShipment(db, sessionId, importId, { ...input, shipmentDate: '2025-01-01' })).toBeNull()
+
+  const attempts = await Promise.all([
+    recordImportShipment(db, sessionId, importId, input),
+    recordImportShipment(db, sessionId, importId, input),
+  ])
+  expect(attempts.filter(Boolean)).toHaveLength(1)
+  expect(await recordImportShipment(db, sessionId, importId, { ...input, version: 5 })).toBeNull()
+  expect(await db.select().from(importShipments).where(eq(importShipments.importId, importId)))
+    .toMatchObject([{ method: 'roro', notes: 'Synthetic shipment', recordedBy: userId }])
+  expect(await db.select().from(businessAuditEvents).where(eq(businessAuditEvents.entityId, importId)))
+    .toMatchObject([{ action: 'record_shipment', previousVersion: 4, resultingVersion: 5 }])
 }, 15_000)
 
 it('creates only one reservation and audit entry for competing requests', async () => {
