@@ -1,11 +1,12 @@
 import { z } from 'zod'
+import { vehicleIdentitySchema } from './vehicle-identity'
 
 export const createCompanyStockImportSchema = z.strictObject({
   type: z.literal('company_stock'),
   vehicleRequirements: z.string().trim().min(1).max(2000),
 })
 
-export const companyStockImportListStatuses = ['draft', 'confirmed'] as const
+export const companyStockImportListStatuses = ['draft', 'confirmed', 'purchased'] as const
 
 export const companyStockImportListSchema = z.object({
   page: z.string().regex(/^[1-9]\d{0,5}$/).transform(Number).pipe(z.number().max(100_000)).prefault('1'),
@@ -17,4 +18,17 @@ export const decideImportOrderSchema = z.strictObject({
   version: z.number().int().positive().max(Number.MAX_SAFE_INTEGER - 1),
   decision: z.enum(['approve', 'reject']),
   reason: z.string().trim().min(1).max(500),
+})
+
+export const recordCompanyStockPurchaseSchema = z.strictObject({
+  version: z.number().int().positive().max(Number.MAX_SAFE_INTEGER - 1),
+  purchaseDate: z.iso.date(),
+  vehicle: vehicleIdentitySchema.pick({
+    branchId: true,
+    make: true,
+    model: true,
+    grade: true,
+    chassis: true,
+    manufactureYear: true,
+  }),
 })

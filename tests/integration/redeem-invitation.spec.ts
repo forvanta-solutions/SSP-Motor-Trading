@@ -12,6 +12,8 @@ import { branches } from '../../database/schema/branches'
 import { businessAuditEvents } from '../../database/schema/business-audit-events'
 import { customers } from '../../database/schema/customers'
 import { reservations } from '../../database/schema/reservations'
+import { vehicleImports } from '../../database/schema/vehicle-imports'
+import { recordCompanyStockPurchase } from '../../server/services/imports/record-company-stock-purchase'
 import { createReservation } from '../../server/services/reservations/create-reservation'
 import { cancelReservation } from '../../server/services/reservations/cancel-reservation'
 import { extendReservation } from '../../server/services/reservations/extend-reservation'
@@ -172,6 +174,38 @@ it('registers one customer and one audit event for competing normalized phone nu
   expect(await db.select().from(businessAuditEvents).where(eq(businessAuditEvents.actorId, actorId)))
     .toMatchObject([{ entityType: 'customer', entityId: winner?.id, action: 'register' }])
 })
+
+it('records one incoming vehicle for competing company-stock purchases', async () => {
+  const { userId } = await createFixture('valid')
+  const now = Date.now()
+  const sessionId = crypto.randomUUID()
+  const branchId = crypto.randomUUID()
+  const importId = crypto.randomUUID()
+  await db.update(users).set({ role: 'staff', activatedAt: now, passwordHash: 'synthetic fixture' }).where(eq(users.id, userId))
+  await db.insert(userSessions).values({
+    id: sessionId, userId, tokenDigest: await digestOpaqueToken(generateOpaqueToken()),
+    createdAt: now, expiresAt: now + sessionLifetimeMs,
+  })
+  await db.insert(branches).values({ id: branchId, name: 'Synthetic import branch' })
+  await db.insert(vehicleImports).values({
+    id: importId, reference: 'IMP-2025-999999', status: 'confirmed', version: 2,
+    type: 'company_stock', vehicleRequirements: 'Synthetic vehicle requirements', createdBy: userId, createdAt: now,
+  })
+  const vehicle = { branchId, make: 'Synthetic Import', model: importId }
+  const input = { version: 2, purchaseDate: '2025-01-01', vehicle }
+  const results = await Promise.all([
+    recordCompanyStockPurchase(db, sessionId, importId, input),
+    recordCompanyStockPurchase(db, sessionId, importId, input),
+  ])
+  expect(results.filter(Boolean)).toHaveLength(1)
+  const winner = results.find(result => result !== null)
+  expect(await db.select().from(vehicleImports).where(eq(vehicleImports.id, importId)).get())
+    .toMatchObject({ status: 'purchased', version: 3, vehicleId: winner?.vehicleId })
+  expect(await db.select().from(vehicles).where(eq(vehicles.model, vehicle.model)))
+    .toMatchObject([{ id: winner?.vehicleId, availabilityRestriction: 'unavailable', publishedAt: null, branchArrivedAt: null }])
+  expect(await db.select().from(businessAuditEvents).where(eq(businessAuditEvents.entityId, importId)))
+    .toMatchObject([{ action: 'record_purchase', actorId: userId, previousVersion: 2, resultingVersion: 3 }])
+}, 15_000)
 
 it('creates only one reservation and audit entry for competing requests', async () => {
   const { userId } = await createFixture('valid')

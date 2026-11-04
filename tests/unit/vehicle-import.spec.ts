@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { companyStockImportListSchema, createCompanyStockImportSchema, decideImportOrderSchema } from '../../shared/validation/vehicle-import'
+import { companyStockImportListSchema, createCompanyStockImportSchema, decideImportOrderSchema, recordCompanyStockPurchaseSchema } from '../../shared/validation/vehicle-import'
 
 describe('company-stock import draft validation', () => {
   it('trims vehicle requirements', () => {
@@ -31,7 +31,29 @@ describe('company-stock import list validation', () => {
   })
 
   it('rejects an unsupported status', () => {
-    expect(companyStockImportListSchema.safeParse({ status: 'purchased' }).success).toBe(false)
+    expect(companyStockImportListSchema.safeParse({ status: 'shipped' }).success).toBe(false)
+  })
+})
+
+describe('company-stock purchase validation', () => {
+  const purchase = {
+    version: 2,
+    purchaseDate: '2026-12-10',
+    vehicle: {
+      branchId: '00000000-0000-4000-8000-000000000001',
+      make: ' Toyota ',
+      model: ' Corolla ',
+    },
+  }
+
+  it('accepts a purchase date and normalizes vehicle identity', () => {
+    expect(recordCompanyStockPurchaseSchema.parse(purchase).vehicle)
+      .toMatchObject({ make: 'Toyota', model: 'Corolla' })
+  })
+
+  it('rejects impossible dates and acquisition-cost fields', () => {
+    expect(recordCompanyStockPurchaseSchema.safeParse({ ...purchase, purchaseDate: '2026-02-30' }).success).toBe(false)
+    expect(recordCompanyStockPurchaseSchema.safeParse({ ...purchase, acquisitionCost: 100 }).success).toBe(false)
   })
 })
 

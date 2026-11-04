@@ -11,7 +11,7 @@ const search = ref('')
 const statusFilter = ref<typeof companyStockImportListStatuses[number]>('draft')
 const statusOptions = companyStockImportListStatuses.map(value => ({
   value,
-  label: value === 'draft' ? 'Draft' : 'Confirmed',
+  label: value.charAt(0).toUpperCase() + value.slice(1),
 }))
 watch(statusFilter, () => {
   page.value = 1
@@ -187,6 +187,9 @@ const createdFormatter = new Intl.DateTimeFormat('en-GB', {
           <p class="font-medium">{{ draft.reference }} · <span class="capitalize">{{ draft.status }}</span></p>
           <p class="whitespace-pre-wrap break-words">{{ draft.vehicleRequirements }}</p>
           <p class="text-sm text-muted">Created {{ createdFormatter.format(draft.createdAt) }} (Sri Lanka time)</p>
+          <NuxtLink v-if="draft.vehicleId" :to="`/inventory/vehicles/${draft.vehicleId}`" class="text-sm text-primary underline">
+            View incoming vehicle
+          </NuxtLink>
           <UButton
             v-if="session?.role === 'ceo' && draft.status === 'draft'"
             variant="outline"
