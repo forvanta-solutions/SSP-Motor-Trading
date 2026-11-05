@@ -25,6 +25,7 @@ export default defineEventHandler(async (event) => {
     shippedAt: importShipments.shippedAt,
     arrivedInSriLankaAt: importShipments.arrivedInSriLankaAt,
     customsClearedAt: vehicles.customsClearedAt,
+    branchArrivedAt: vehicles.branchArrivedAt,
     version: vehicleImports.version,
     vehicleRequirements: vehicleImports.vehicleRequirements,
     createdAt: vehicleImports.createdAt,

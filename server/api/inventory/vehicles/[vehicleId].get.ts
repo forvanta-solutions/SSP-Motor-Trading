@@ -2,6 +2,7 @@ import { eq, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { branches } from '../../../../database/schema/branches'
 import { vehicleApprovedPrices } from '../../../../database/schema/vehicle-approved-prices'
+import { vehicleImports } from '../../../../database/schema/vehicle-imports'
 import { vehicles } from '../../../../database/schema/vehicles'
 import { requireLocalRole } from '../../../utils/local-role-guard'
 
@@ -44,6 +45,9 @@ export default defineEventHandler(async (event) => {
     internalVideoUrl: vehicles.internalVideoUrl,
     branchArrivedAt: vehicles.branchArrivedAt,
     customsClearedAt: vehicles.customsClearedAt,
+    requiresCustomsClearance: sql<boolean>`EXISTS (
+      SELECT 1 FROM ${vehicleImports} WHERE ${vehicleImports.vehicleId} = ${vehicles.id}
+    )`.mapWith(Boolean),
     version: vehicles.version,
     publishedAt: vehicles.publishedAt,
     availabilityRestriction: vehicles.availabilityRestriction,

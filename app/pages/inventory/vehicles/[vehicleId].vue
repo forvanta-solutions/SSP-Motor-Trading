@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { formatLkrMinorUnits } from '../../../../shared/money/lkr'
-import { businessTimeZone } from '../../../../shared/time/colombo'
+import { businessTimeZone, formatColomboDateInput } from '../../../../shared/time/colombo'
 import { vehicleIdentitySchema } from '../../../../shared/validation/vehicle-identity'
 import { vehiclePriceSchema } from '../../../../shared/validation/vehicle-price'
 import { listingDraft, listingPayload } from '../../../utils/vehicle-listing-fields'
@@ -45,6 +45,17 @@ const busy = ref(false)
 const message = ref('')
 const editError = ref('')
 const arrivalDate = ref('')
+const canRecordBranchArrival = computed(() => {
+  const current = vehicle.value
+  return current?.branchArrivedAt === null
+    && (!current.requiresCustomsClearance || current.customsClearedAt !== null)
+})
+const earliestBranchArrival = computed(() => {
+  const current = vehicle.value
+  return current?.requiresCustomsClearance && current.customsClearedAt !== null
+    ? formatColomboDateInput(current.customsClearedAt)
+    : undefined
+})
 const arrivalVersion = ref<number | null>(null)
 const arrivalError = ref('')
 const priceDraft = ref<{ version: number, amount: string, reason: string } | null>(null)
@@ -125,7 +136,7 @@ async function cancelArrival() {
 }
 
 function startArrival() {
-  if (busy.value || !vehicle.value || vehicle.value.branchArrivedAt !== null) return
+  if (busy.value || !vehicle.value || !canRecordBranchArrival.value) return
 
   message.value = ''
   editError.value = ''
@@ -135,6 +146,10 @@ function startArrival() {
 async function saveArrival() {
   const version = arrivalVersion.value
   if (busy.value || version === null || !arrivalDate.value) return
+  if (earliestBranchArrival.value && arrivalDate.value < earliestBranchArrival.value) {
+    arrivalError.value = 'Enter an arrival date on or after customs clearance.'
+    return
+  }
 
   const id = vehicleId.value
   busy.value = true
@@ -154,7 +169,7 @@ async function saveArrival() {
 
     const code = error instanceof Error && 'statusCode' in error ? error.statusCode : undefined
     if (code === 409) {
-      arrivalError.value = 'The vehicle changed or arrival was already recorded. Cancel and reload before trying again.'
+      arrivalError.value = 'Reload the vehicle and check its arrival status and customs clearance date.'
     } else if (code === 400) {
       arrivalError.value = 'Enter a valid arrival date that is today or earlier in Sri Lanka.'
     } else {
@@ -304,7 +319,7 @@ async function cancelEdit() {
       Edit identity
     </UButton>
     <UButton
-      v-if="canEdit && status === 'success' && vehicle?.branchArrivedAt === null && !draft && arrivalVersion === null && !priceDraft"
+      v-if="canEdit && status === 'success' && canRecordBranchArrival && !draft && arrivalVersion === null && !priceDraft"
       variant="outline"
       :disabled="busy"
       @click="startArrival"
@@ -343,7 +358,7 @@ async function cancelEdit() {
       </template>
       <form class="space-y-4" @submit.prevent="saveArrival">
         <UFormField label="Arrival date" hint="Sri Lanka time" required>
-          <UInput v-model="arrivalDate" type="date" :disabled="busy" required />
+          <UInput v-model="arrivalDate" type="date" :min="earliestBranchArrival" :disabled="busy" required />
         </UFormField>
         <p v-if="arrivalError" role="alert" class="text-error">{{ arrivalError }}</p>
         <div class="flex flex-wrap gap-2">

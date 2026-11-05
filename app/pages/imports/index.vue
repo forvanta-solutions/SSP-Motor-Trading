@@ -300,7 +300,7 @@ const decisionDateFormatter = new Intl.DateTimeFormat('en-GB', {
           <p class="whitespace-pre-wrap break-words">{{ draft.vehicleRequirements }}</p>
           <p class="text-sm text-muted">Created {{ createdFormatter.format(draft.createdAt) }} (Sri Lanka time)</p>
           <NuxtLink v-if="draft.vehicleId" :to="`/inventory/vehicles/${draft.vehicleId}`" class="text-sm text-primary underline">
-            View incoming vehicle
+            {{ draft.customsClearedAt !== null && draft.branchArrivedAt === null ? 'Open vehicle to record branch arrival' : 'View vehicle' }}
           </NuxtLink>
           <p v-if="draft.status === 'purchased'" class="text-sm">
             <template v-if="draft.billOfLadingApprovedAt !== null">
@@ -317,6 +317,9 @@ const decisionDateFormatter = new Intl.DateTimeFormat('en-GB', {
           </p>
           <p v-if="draft.customsClearedAt !== null" class="text-sm">
             Customs cleared on {{ decisionDateFormatter.format(draft.customsClearedAt) }}
+          </p>
+          <p v-if="draft.branchArrivedAt !== null" class="text-sm">
+            Arrived at branch on {{ decisionDateFormatter.format(draft.branchArrivedAt) }}
           </p>
           <UButton
             v-if="session?.role === 'ceo' && draft.status === 'draft'"
