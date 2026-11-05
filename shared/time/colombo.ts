@@ -16,3 +16,8 @@ export function getColomboBusinessDate(timestampMs: number) {
 
   return { year: value('year'), month: value('month'), day: value('day') }
 }
+
+export function formatColomboDateInput(timestampMs: number) {
+  const { year, month, day } = getColomboBusinessDate(timestampMs)
+  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+}

@@ -1,17 +1,12 @@
 <script setup lang="ts">
-import { getColomboBusinessDate } from '../../shared/time/colombo'
+import { formatColomboDateInput } from '../../shared/time/colombo'
 import { recordImportShipmentSchema } from '../../shared/validation/vehicle-import'
 
 const props = defineProps<{ importId: string, reference: string, version: number, approvedAt: number }>()
 const emit = defineEmits<{ close: [], reload: [], recorded: [] }>()
 
-function dateInputValue(timestamp: number) {
-  const { year, month, day } = getColomboBusinessDate(timestamp)
-  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
-}
-
-const today = dateInputValue(Date.now())
-const earliestDate = computed(() => dateInputValue(props.approvedAt))
+const today = formatColomboDateInput(Date.now())
+const earliestDate = computed(() => formatColomboDateInput(props.approvedAt))
 const methodOptions = [
   { label: 'RoRo', value: 'roro' },
   { label: 'Container', value: 'container' },

@@ -31,8 +31,9 @@ const draftUnderReview = ref<Draft | null>(null)
 const orderForPurchase = ref<Draft | null>(null)
 const importForBillOfLading = ref<Draft | null>(null)
 const importForShipment = ref<Draft | null>(null)
+const importForArrival = ref<Draft | null>(null)
 const hasOpenForm = computed(() => Boolean(
-  draftUnderReview.value || orderForPurchase.value || importForBillOfLading.value || importForShipment.value,
+  draftUnderReview.value || orderForPurchase.value || importForBillOfLading.value || importForShipment.value || importForArrival.value,
 ))
 const recordedVehicle = ref<{ id: string, reference: string } | null>(null)
 const decision = ref<'approve' | 'reject'>('approve')
@@ -97,6 +98,18 @@ async function shipmentRecorded() {
     decisionNotice.value = `Shipment recorded for ${importForShipment.value.reference}.`
   }
   await reloadAfterShipment()
+}
+
+async function reloadAfterArrival() {
+  importForArrival.value = null
+  await reloadDrafts()
+}
+
+async function arrivalRecorded() {
+  if (importForArrival.value) {
+    decisionNotice.value = `Sri Lanka arrival recorded for ${importForArrival.value.reference}.`
+  }
+  await reloadAfterArrival()
 }
 
 async function submitDecision() {
@@ -216,6 +229,16 @@ const decisionDateFormatter = new Intl.DateTimeFormat('en-GB', {
       @reload="reloadAfterShipment"
       @close="importForShipment = null"
     />
+    <ImportSriLankaArrivalForm
+      v-if="importForArrival && importForArrival.shippedAt !== null && (session?.role === 'ceo' || session?.role === 'staff')"
+      :import-id="importForArrival.id"
+      :reference="importForArrival.reference"
+      :version="importForArrival.version"
+      :shipped-at="importForArrival.shippedAt"
+      @recorded="arrivalRecorded"
+      @reload="reloadAfterArrival"
+      @close="importForArrival = null"
+    />
     <UCard v-if="draftUnderReview && session?.role === 'ceo'">
       <template #header>
         <h2 class="text-lg font-semibold">Review {{ draftUnderReview.reference }}</h2>
@@ -282,6 +305,9 @@ const decisionDateFormatter = new Intl.DateTimeFormat('en-GB', {
             Shipped by {{ draft.shipmentMethod === 'roro' ? 'RoRo' : 'container' }}
             on {{ decisionDateFormatter.format(draft.shippedAt) }}
           </p>
+          <p v-if="draft.arrivedInSriLankaAt !== null" class="text-sm">
+            Arrived in Sri Lanka on {{ decisionDateFormatter.format(draft.arrivedInSriLankaAt) }}
+          </p>
           <UButton
             v-if="session?.role === 'ceo' && draft.status === 'draft'"
             variant="outline"
@@ -313,6 +339,14 @@ const decisionDateFormatter = new Intl.DateTimeFormat('en-GB', {
             @click="importForShipment = draft"
           >
             Record shipment
+          </UButton>
+          <UButton
+            v-if="(session?.role === 'ceo' || session?.role === 'staff') && draft.status === 'purchased' && draft.shippedAt !== null && draft.arrivedInSriLankaAt === null"
+            variant="outline"
+            :disabled="hasOpenForm"
+            @click="importForArrival = draft"
+          >
+            Record Sri Lanka arrival
           </UButton>
         </li>
       </ul>
