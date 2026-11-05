@@ -31,9 +31,13 @@ const draftUnderReview = ref<Draft | null>(null)
 const orderForPurchase = ref<Draft | null>(null)
 const importForBillOfLading = ref<Draft | null>(null)
 const importForShipment = ref<Draft | null>(null)
-const importForArrival = ref<Draft | null>(null)
+const dateMilestoneForm = ref<{
+  draft: Draft
+  milestone: 'sri-lanka-arrival' | 'customs-clearance'
+  earliestAt: number
+} | null>(null)
 const hasOpenForm = computed(() => Boolean(
-  draftUnderReview.value || orderForPurchase.value || importForBillOfLading.value || importForShipment.value || importForArrival.value,
+  draftUnderReview.value || orderForPurchase.value || importForBillOfLading.value || importForShipment.value || dateMilestoneForm.value,
 ))
 const recordedVehicle = ref<{ id: string, reference: string } | null>(null)
 const decision = ref<'approve' | 'reject'>('approve')
@@ -100,16 +104,18 @@ async function shipmentRecorded() {
   await reloadAfterShipment()
 }
 
-async function reloadAfterArrival() {
-  importForArrival.value = null
+async function reloadAfterDateMilestone() {
+  dateMilestoneForm.value = null
   await reloadDrafts()
 }
 
-async function arrivalRecorded() {
-  if (importForArrival.value) {
-    decisionNotice.value = `Sri Lanka arrival recorded for ${importForArrival.value.reference}.`
+async function dateMilestoneRecorded() {
+  if (dateMilestoneForm.value) {
+    const { draft, milestone } = dateMilestoneForm.value
+    const label = milestone === 'sri-lanka-arrival' ? 'Sri Lanka arrival' : 'Customs clearance'
+    decisionNotice.value = `${label} recorded for ${draft.reference}.`
   }
-  await reloadAfterArrival()
+  await reloadAfterDateMilestone()
 }
 
 async function submitDecision() {
@@ -229,15 +235,16 @@ const decisionDateFormatter = new Intl.DateTimeFormat('en-GB', {
       @reload="reloadAfterShipment"
       @close="importForShipment = null"
     />
-    <ImportSriLankaArrivalForm
-      v-if="importForArrival && importForArrival.shippedAt !== null && (session?.role === 'ceo' || session?.role === 'staff')"
-      :import-id="importForArrival.id"
-      :reference="importForArrival.reference"
-      :version="importForArrival.version"
-      :shipped-at="importForArrival.shippedAt"
-      @recorded="arrivalRecorded"
-      @reload="reloadAfterArrival"
-      @close="importForArrival = null"
+    <ImportMilestoneDateForm
+      v-if="dateMilestoneForm && (session?.role === 'ceo' || session?.role === 'staff')"
+      :import-id="dateMilestoneForm.draft.id"
+      :reference="dateMilestoneForm.draft.reference"
+      :version="dateMilestoneForm.draft.version"
+      :milestone="dateMilestoneForm.milestone"
+      :earliest-at="dateMilestoneForm.earliestAt"
+      @recorded="dateMilestoneRecorded"
+      @reload="reloadAfterDateMilestone"
+      @close="dateMilestoneForm = null"
     />
     <UCard v-if="draftUnderReview && session?.role === 'ceo'">
       <template #header>
@@ -308,6 +315,9 @@ const decisionDateFormatter = new Intl.DateTimeFormat('en-GB', {
           <p v-if="draft.arrivedInSriLankaAt !== null" class="text-sm">
             Arrived in Sri Lanka on {{ decisionDateFormatter.format(draft.arrivedInSriLankaAt) }}
           </p>
+          <p v-if="draft.customsClearedAt !== null" class="text-sm">
+            Customs cleared on {{ decisionDateFormatter.format(draft.customsClearedAt) }}
+          </p>
           <UButton
             v-if="session?.role === 'ceo' && draft.status === 'draft'"
             variant="outline"
@@ -344,9 +354,17 @@ const decisionDateFormatter = new Intl.DateTimeFormat('en-GB', {
             v-if="(session?.role === 'ceo' || session?.role === 'staff') && draft.status === 'purchased' && draft.shippedAt !== null && draft.arrivedInSriLankaAt === null"
             variant="outline"
             :disabled="hasOpenForm"
-            @click="importForArrival = draft"
+            @click="dateMilestoneForm = { draft, milestone: 'sri-lanka-arrival', earliestAt: draft.shippedAt }"
           >
             Record Sri Lanka arrival
+          </UButton>
+          <UButton
+            v-if="(session?.role === 'ceo' || session?.role === 'staff') && draft.status === 'purchased' && draft.arrivedInSriLankaAt !== null && draft.customsClearedAt === null"
+            variant="outline"
+            :disabled="hasOpenForm"
+            @click="dateMilestoneForm = { draft, milestone: 'customs-clearance', earliestAt: draft.arrivedInSriLankaAt }"
+          >
+            Record customs clearance
           </UButton>
         </li>
       </ul>
