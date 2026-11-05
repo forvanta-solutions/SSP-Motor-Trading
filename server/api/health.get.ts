@@ -1,7 +1,10 @@
-export default defineEventHandler(() => {
+export default defineEventHandler(async (event) => {
+  const db = getDB(event)
+
+  await db.prepare('SELECT 1').first()
+
   return {
     status: 'ok',
-    application: 'SSP-Motor-Trading',
-    message: 'Backend is working'
+    database: 'connected'
   }
 })

@@ -18,7 +18,7 @@
 
   "d1_databases": [
     {
-      "binding": "ssp_db",
+      "binding": "DB",
       "database_name": "ssp-db",
       "database_id": "22e15f85-1d97-40bf-b114-562eefa12158"
     }

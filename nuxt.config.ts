@@ -5,6 +5,7 @@ export default defineNuxtConfig({
 
   nitro: {
     preset: "cloudflare_module",
+    modules: ['nitro-cloudflare-dev'],
 
     cloudflare: {
       deployConfig: true,
@@ -14,3 +15,4 @@ export default defineNuxtConfig({
 
   modules: ["nitro-cloudflare-dev", "@nuxt/ui", "@pinia/nuxt", "nuxt-auth-utils"]
 })
+
