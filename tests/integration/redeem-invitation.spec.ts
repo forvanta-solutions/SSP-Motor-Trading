@@ -19,6 +19,7 @@ import { decideImportBillOfLading } from '../../server/services/imports/decide-i
 import { recordImportShipment } from '../../server/services/imports/record-import-shipment'
 import { recordSriLankaArrival } from '../../server/services/imports/record-sri-lanka-arrival'
 import { recordCustomsClearance } from '../../server/services/imports/record-customs-clearance'
+import { releaseCompanyStockImport } from '../../server/services/imports/release-company-stock-import'
 import { recordCompanyStockPurchase } from '../../server/services/imports/record-company-stock-purchase'
 import { createReservation } from '../../server/services/reservations/create-reservation'
 import { cancelReservation } from '../../server/services/reservations/cancel-reservation'
@@ -261,7 +262,7 @@ it('records Bill of Lading decisions only for an eligible CEO and current import
     ])
 }, 15_000)
 
-it('records company-stock shipping, arrival, and clearance in milestone order', async () => {
+it('records company-stock milestones in order and releases stock only once', async ({ onTestFinished }) => {
   const { userId } = await createFixture('valid')
   const now = Date.now()
   const sessionId = crypto.randomUUID()
@@ -274,6 +275,7 @@ it('records company-stock shipping, arrival, and clearance in milestone order', 
   })
   await db.insert(branches).values({ id: branchId, name: 'Synthetic shipment branch' })
   const vehicle = await registerVehicle(db, userId, { branchId, make: 'Synthetic', model: 'Shipment fixture' })
+  await db.update(vehicles).set({ availabilityRestriction: 'unavailable' }).where(eq(vehicles.id, vehicle.id))
   await db.insert(vehicleImports).values({
     id: importId, reference: 'IMP-2025-999997', type: 'company_stock', status: 'purchased', version: 3,
     vehicleId: vehicle.id, purchasedAt: Date.parse('2025-01-01T00:00:00+05:30'),
@@ -332,7 +334,32 @@ it('records company-stock shipping, arrival, and clearance in milestone order', 
     eq(businessAuditEvents.action, 'record_customs_clearance'),
   ))).toMatchObject([{ reason: clearance.notes, previousVersion: 6, resultingVersion: 7 }])
   expect(await recordBranchArrival(db, userId, vehicle.id, 2, Date.parse('2025-01-04T00:00:00+05:30'))).toBe(false)
+  const release = { version: 7, reason: 'Ready for company stock' }
+  onTestFinished(async () => {
+    await db.update(users).set({ role: 'staff' }).where(eq(users.id, userId))
+  })
+  await db.update(users).set({ role: 'ceo' }).where(eq(users.id, userId))
+  await db.update(userSessions).set({ mfaVerifiedAt: now }).where(eq(userSessions.id, sessionId))
+  expect(await releaseCompanyStockImport(db, sessionId, importId, release)).toBeNull()
   expect(await recordBranchArrival(db, userId, vehicle.id, 2, Date.parse('2025-01-06T00:00:00+05:30'))).toBe(true)
+  await db.insert(vehicleAllocations).values({
+    vehicleId: vehicle.id, ownerType: 'sale', ownerId: crypto.randomUUID(), acquiredAt: now,
+  })
+  expect(await releaseCompanyStockImport(db, sessionId, importId, release)).toBeNull()
+  await db.delete(vehicleAllocations).where(eq(vehicleAllocations.vehicleId, vehicle.id))
+  const releases = await Promise.all([
+    releaseCompanyStockImport(db, sessionId, importId, release),
+    releaseCompanyStockImport(db, sessionId, importId, release),
+  ])
+  expect(releases.filter(Boolean)).toHaveLength(1)
+  expect(await db.select().from(vehicleImports).where(eq(vehicleImports.id, importId)).get())
+    .toMatchObject({ version: 8, releasedAt: expect.any(Number) })
+  expect(await db.select().from(vehicles).where(eq(vehicles.id, vehicle.id)).get())
+    .toMatchObject({ version: 4, availabilityRestriction: null, publishedAt: null })
+  expect(await db.select().from(businessAuditEvents).where(and(
+    eq(businessAuditEvents.entityId, importId),
+    eq(businessAuditEvents.action, 'release_company_stock'),
+  ))).toMatchObject([{ reason: release.reason, previousVersion: 7, resultingVersion: 8 }])
 }, 15_000)
 
 it('creates only one reservation and audit entry for competing requests', async () => {

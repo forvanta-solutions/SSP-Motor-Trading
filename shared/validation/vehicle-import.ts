@@ -58,3 +58,8 @@ export const recordCustomsClearanceSchema = z.strictObject({
   clearanceDate: z.iso.date(),
   notes: z.string().trim().max(500).transform(value => value || null).nullish(),
 })
+
+export const releaseCompanyStockImportSchema = z.strictObject({
+  version: z.number().int().positive().max(Number.MAX_SAFE_INTEGER - 1),
+  reason: z.string().trim().min(1).max(500),
+})

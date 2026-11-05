@@ -330,6 +330,13 @@
       "when": 1796850573270,
       "tag": "0046_import_sri_lanka_arrival",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "6",
+      "when": 1796851903700,
+      "tag": "0047_company_stock_release",
+      "breakpoints": true
     }
   ]
 }

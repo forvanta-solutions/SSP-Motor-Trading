@@ -1,0 +1,1 @@
+ALTER TABLE `vehicle_imports` ADD `released_at` integer;
