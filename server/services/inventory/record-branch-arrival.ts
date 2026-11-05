@@ -18,7 +18,11 @@ export async function recordBranchArrival(
       SELECT ?, 'vehicle', id, 'record_branch_arrival', ?, ?, version, version + 1
       FROM vehicles
       WHERE id = ? AND version = ? AND branch_arrived_at IS NULL
-    `).bind(auditId, actorId, Date.now(), vehicleId, version),
+        AND (
+          NOT EXISTS (SELECT 1 FROM vehicle_imports WHERE vehicle_id = vehicles.id)
+          OR customs_cleared_at <= ?
+        )
+    `).bind(auditId, actorId, Date.now(), vehicleId, version, arrivedAt),
     binding.prepare(`
       UPDATE vehicles SET branch_arrived_at = ?, version = version + 1
       WHERE id = (SELECT entity_id FROM business_audit_events WHERE id = ?)

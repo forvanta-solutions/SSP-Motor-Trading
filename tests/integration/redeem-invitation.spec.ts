@@ -18,6 +18,7 @@ import { importShipments } from '../../database/schema/import-shipments'
 import { decideImportBillOfLading } from '../../server/services/imports/decide-import-bill-of-lading'
 import { recordImportShipment } from '../../server/services/imports/record-import-shipment'
 import { recordSriLankaArrival } from '../../server/services/imports/record-sri-lanka-arrival'
+import { recordCustomsClearance } from '../../server/services/imports/record-customs-clearance'
 import { recordCompanyStockPurchase } from '../../server/services/imports/record-company-stock-purchase'
 import { createReservation } from '../../server/services/reservations/create-reservation'
 import { cancelReservation } from '../../server/services/reservations/cancel-reservation'
@@ -260,7 +261,7 @@ it('records Bill of Lading decisions only for an eligible CEO and current import
     ])
 }, 15_000)
 
-it('records only one shipment and Sri Lanka arrival in milestone order', async () => {
+it('records company-stock shipping, arrival, and clearance in milestone order', async () => {
   const { userId } = await createFixture('valid')
   const now = Date.now()
   const sessionId = crypto.randomUUID()
@@ -281,7 +282,9 @@ it('records only one shipment and Sri Lanka arrival in milestone order', async (
 
   const input = { version: 4, method: 'roro', shipmentDate: '2025-01-03', notes: 'Synthetic shipment' } as const
   const arrival = { version: 5, arrivalDate: '2025-01-04', notes: 'Synthetic port arrival' }
+  const clearance = { version: 6, clearanceDate: '2025-01-05', notes: 'Synthetic clearance' }
   expect(await recordSriLankaArrival(db, sessionId, importId, { ...arrival, version: 3 })).toBeNull()
+  expect(await recordBranchArrival(db, userId, vehicle.id, 1, Date.parse('2025-01-06T00:00:00+05:30'))).toBe(false)
   expect(await recordImportShipment(db, sessionId, importId, { ...input, version: 3 })).toBeNull()
   await db.update(vehicleImports).set({
     version: 4, billOfLadingApprovedAt: Date.parse('2025-01-02T00:00:00+05:30'),
@@ -300,6 +303,7 @@ it('records only one shipment and Sri Lanka arrival in milestone order', async (
     .toMatchObject([{ action: 'record_shipment', previousVersion: 4, resultingVersion: 5 }])
 
   expect(await recordSriLankaArrival(db, sessionId, importId, { ...arrival, arrivalDate: '2025-01-02' })).toBeNull()
+  expect(await recordCustomsClearance(db, sessionId, importId, { ...clearance, version: 5 })).toBeNull()
   const arrivals = await Promise.all([
     recordSriLankaArrival(db, sessionId, importId, arrival),
     recordSriLankaArrival(db, sessionId, importId, arrival),
@@ -312,6 +316,23 @@ it('records only one shipment and Sri Lanka arrival in milestone order', async (
     eq(businessAuditEvents.entityId, importId),
     eq(businessAuditEvents.action, 'record_sri_lanka_arrival'),
   ))).toMatchObject([{ reason: arrival.notes, previousVersion: 5, resultingVersion: 6 }])
+
+  expect(await recordCustomsClearance(db, sessionId, importId, { ...clearance, clearanceDate: '2025-01-03' })).toBeNull()
+  const clearances = await Promise.all([
+    recordCustomsClearance(db, sessionId, importId, clearance),
+    recordCustomsClearance(db, sessionId, importId, clearance),
+  ])
+  expect(clearances.filter(Boolean)).toHaveLength(1)
+  expect(await recordCustomsClearance(db, sessionId, importId, { ...clearance, version: 7 })).toBeNull()
+  expect(await db.select().from(vehicles).where(eq(vehicles.id, vehicle.id)).get()).toMatchObject({
+    customsClearedAt: Date.parse('2025-01-05T00:00:00+05:30'), version: 2, branchArrivedAt: null,
+  })
+  expect(await db.select().from(businessAuditEvents).where(and(
+    eq(businessAuditEvents.entityId, importId),
+    eq(businessAuditEvents.action, 'record_customs_clearance'),
+  ))).toMatchObject([{ reason: clearance.notes, previousVersion: 6, resultingVersion: 7 }])
+  expect(await recordBranchArrival(db, userId, vehicle.id, 2, Date.parse('2025-01-04T00:00:00+05:30'))).toBe(false)
+  expect(await recordBranchArrival(db, userId, vehicle.id, 2, Date.parse('2025-01-06T00:00:00+05:30'))).toBe(true)
 }, 15_000)
 
 it('creates only one reservation and audit entry for competing requests', async () => {
