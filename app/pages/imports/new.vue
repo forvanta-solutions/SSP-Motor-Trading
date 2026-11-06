@@ -71,8 +71,9 @@ async function submit() {
         <p v-if="saveError" role="alert" class="text-error">{{ saveError }}</p>
         <UButton type="submit" :loading="saving" :disabled="saving">Create draft</UButton>
       </form>
-      <template v-if="reference" #footer>
-        <UButton to="/imports" variant="outline">View import drafts</UButton>
+      <template v-if="canCreate" #footer>
+        <UButton v-if="reference" to="/imports" variant="outline">View import drafts</UButton>
+        <UButton v-else to="/imports/customer-specific/new" variant="outline">Create a customer-specific import</UButton>
       </template>
     </UCard>
   </UContainer>
