@@ -31,13 +31,15 @@ const draftUnderReview = ref<Draft | null>(null)
 const orderForPurchase = ref<Draft | null>(null)
 const importForBillOfLading = ref<Draft | null>(null)
 const importForShipment = ref<Draft | null>(null)
+const importForRelease = ref<Draft | null>(null)
 const dateMilestoneForm = ref<{
   draft: Draft
   milestone: 'sri-lanka-arrival' | 'customs-clearance'
   earliestAt: number
 } | null>(null)
 const hasOpenForm = computed(() => Boolean(
-  draftUnderReview.value || orderForPurchase.value || importForBillOfLading.value || importForShipment.value || dateMilestoneForm.value,
+  draftUnderReview.value || orderForPurchase.value || importForBillOfLading.value
+  || importForShipment.value || dateMilestoneForm.value || importForRelease.value,
 ))
 const recordedVehicle = ref<{ id: string, reference: string } | null>(null)
 const decision = ref<'approve' | 'reject'>('approve')
@@ -67,6 +69,19 @@ async function reloadDrafts() {
   } else {
     page.value = 1
   }
+}
+
+async function reloadAfterRelease() {
+  importForRelease.value = null
+  await reloadDrafts()
+}
+
+function stockReleased() {
+  if (importForRelease.value) {
+    decisionNotice.value = `Import ${importForRelease.value.reference} completed and released to company stock.`
+  }
+  importForRelease.value = null
+  statusFilter.value = 'completed'
 }
 
 async function reloadAfterPurchase() {
@@ -199,6 +214,15 @@ const decisionDateFormatter = new Intl.DateTimeFormat('en-GB', {
       <UButton v-if="data && !error" to="/imports/new">New import</UButton>
     </div>
     <p v-if="decisionNotice" role="status">{{ decisionNotice }}</p>
+    <CompanyStockReleaseForm
+      v-if="importForRelease && session?.role === 'ceo'"
+      :import-id="importForRelease.id"
+      :reference="importForRelease.reference"
+      :version="importForRelease.version"
+      @released="stockReleased"
+      @reload="reloadAfterRelease"
+      @close="importForRelease = null"
+    />
     <p v-if="recordedVehicle" role="status">
       Purchase recorded. Incoming vehicle
       <NuxtLink :to="`/inventory/vehicles/${recordedVehicle.id}`" class="text-primary underline">
@@ -302,7 +326,7 @@ const decisionDateFormatter = new Intl.DateTimeFormat('en-GB', {
           <NuxtLink v-if="draft.vehicleId" :to="`/inventory/vehicles/${draft.vehicleId}`" class="text-sm text-primary underline">
             {{ draft.customsClearedAt !== null && draft.branchArrivedAt === null ? 'Open vehicle to record branch arrival' : 'View vehicle' }}
           </NuxtLink>
-          <p v-if="draft.status === 'purchased'" class="text-sm">
+          <p v-if="draft.status === 'purchased' || draft.status === 'completed'" class="text-sm">
             <template v-if="draft.billOfLadingApprovedAt !== null">
               Bill of Lading approved {{ decisionDateFormatter.format(draft.billOfLadingApprovedAt) }}
             </template>
@@ -320,6 +344,9 @@ const decisionDateFormatter = new Intl.DateTimeFormat('en-GB', {
           </p>
           <p v-if="draft.branchArrivedAt !== null" class="text-sm">
             Arrived at branch on {{ decisionDateFormatter.format(draft.branchArrivedAt) }}
+          </p>
+          <p v-if="draft.releasedAt !== null" class="text-sm">
+            Released on {{ decisionDateFormatter.format(draft.releasedAt) }}
           </p>
           <UButton
             v-if="session?.role === 'ceo' && draft.status === 'draft'"
@@ -368,6 +395,14 @@ const decisionDateFormatter = new Intl.DateTimeFormat('en-GB', {
             @click="dateMilestoneForm = { draft, milestone: 'customs-clearance', earliestAt: draft.arrivedInSriLankaAt }"
           >
             Record customs clearance
+          </UButton>
+          <UButton
+            v-if="session?.role === 'ceo' && draft.status === 'purchased' && draft.customsClearedAt !== null && draft.branchArrivedAt !== null"
+            variant="outline"
+            :disabled="hasOpenForm"
+            @click="importForRelease = draft"
+          >
+            Release to company stock
           </UButton>
         </li>
       </ul>

@@ -33,6 +33,10 @@ describe('company-stock import list validation', () => {
   it('rejects an unsupported status', () => {
     expect(companyStockImportListSchema.safeParse({ status: 'shipped' }).success).toBe(false)
   })
+
+  it('accepts the completed status for released imports', () => {
+    expect(companyStockImportListSchema.parse({ status: 'completed' }).status).toBe('completed')
+  })
 })
 
 describe('company-stock purchase validation', () => {

@@ -1,4 +1,4 @@
-import { and, desc, eq, sql } from 'drizzle-orm'
+import { and, desc, eq, isNotNull, isNull, sql } from 'drizzle-orm'
 import { importShipments } from '../../../database/schema/import-shipments'
 import { vehicleImports } from '../../../database/schema/vehicle-imports'
 import { vehicles } from '../../../database/schema/vehicles'
@@ -35,12 +35,17 @@ export default defineEventHandler(async (event) => {
     .leftJoin(vehicles, eq(vehicles.id, vehicleImports.vehicleId))
     .where(and(
       eq(vehicleImports.type, 'company_stock'),
-      eq(vehicleImports.status, status),
+      eq(vehicleImports.status, status === 'completed' ? 'purchased' : status),
+      status === 'completed' ? isNotNull(vehicleImports.releasedAt) : isNull(vehicleImports.releasedAt),
       search ? sql`instr(${vehicleImports.reference}, ${search}) > 0` : undefined,
     ))
     .orderBy(desc(vehicleImports.createdAt), desc(vehicleImports.id))
     .limit(pageSize + 1)
     .offset((page - 1) * pageSize)
 
-  return { imports: rows.slice(0, pageSize), hasNextPage: rows.length > pageSize }
+  const imports = rows.slice(0, pageSize).map(row => ({
+    ...row,
+    status: row.releasedAt === null ? row.status : 'completed' as const,
+  }))
+  return { imports, hasNextPage: rows.length > pageSize }
 })

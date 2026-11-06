@@ -6,7 +6,7 @@ export const createCompanyStockImportSchema = z.strictObject({
   vehicleRequirements: z.string().trim().min(1).max(2000),
 })
 
-export const companyStockImportListStatuses = ['draft', 'confirmed', 'purchased'] as const
+export const companyStockImportListStatuses = ['draft', 'confirmed', 'purchased', 'completed'] as const
 
 export const companyStockImportListSchema = z.object({
   page: z.string().regex(/^[1-9]\d{0,5}$/).transform(Number).pipe(z.number().max(100_000)).prefault('1'),
