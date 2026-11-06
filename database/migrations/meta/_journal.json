@@ -337,6 +337,13 @@
       "when": 1796851903700,
       "tag": "0047_company_stock_release",
       "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "6",
+      "when": 1796852921377,
+      "tag": "0048_customer_import_drafts",
+      "breakpoints": true
     }
   ]
 }

@@ -13,6 +13,8 @@ import { businessAuditEvents } from '../../database/schema/business-audit-events
 import { customers } from '../../database/schema/customers'
 import { reservations } from '../../database/schema/reservations'
 import { vehicleImports } from '../../database/schema/vehicle-imports'
+import { customerImportTerms } from '../../database/schema/customer-import-terms'
+import { createCustomerImport } from '../../server/services/imports/create-customer-import'
 import { importBillOfLadingDecisions } from '../../database/schema/import-bill-of-lading-decisions'
 import { importShipments } from '../../database/schema/import-shipments'
 import { decideImportBillOfLading } from '../../server/services/imports/decide-import-bill-of-lading'
@@ -181,6 +183,42 @@ it('registers one customer and one audit event for competing normalized phone nu
   expect(await db.select().from(businessAuditEvents).where(eq(businessAuditEvents.actorId, actorId)))
     .toMatchObject([{ entityType: 'customer', entityId: winner?.id, action: 'register' }])
 })
+
+it('creates customer-specific drafts only for active customers and saves the terms and audit', async () => {
+  const { userId } = await createFixture('valid')
+  const now = Date.now()
+  const sessionId = crypto.randomUUID()
+  await db.update(users).set({ activatedAt: now, passwordHash: 'synthetic fixture' }).where(eq(users.id, userId))
+  await db.insert(userSessions).values({
+    id: sessionId, userId, tokenDigest: await digestOpaqueToken(generateOpaqueToken()),
+    createdAt: now, expiresAt: now + sessionLifetimeMs,
+  })
+  const customer = await registerCustomer(db, userId, {
+    name: 'Synthetic import customer', phone: '+94771234059',
+    email: 'draft-import@example.test', identityType: 'passport', identityNumber: 'TEST-DRAFT-IMPORT',
+  })
+  const input = {
+    customerId: customer.id, type: 'customer_specific', vehicleRequirements: 'Synthetic SUV',
+    priceBasis: 'estimated', sellingPriceMinor: 4_500_000_000, advanceMinor: 500_000_000,
+    downPaymentMinor: 3_500_000_000, finalBalanceMinor: 500_000_000,
+    finalSettlementSource: 'both', downPaymentTiming: 'At branch arrival',
+  } as const
+
+  expect(await createCustomerImport(db, sessionId, { ...input, customerId: crypto.randomUUID() })).toBeNull()
+  await expect(createCustomerImport(db, sessionId, { ...input, advanceMinor: input.sellingPriceMinor })).rejects.toThrow()
+  expect(await db.select().from(vehicleImports).where(eq(vehicleImports.createdBy, userId))).toHaveLength(0)
+  const draft = await createCustomerImport(db, sessionId, input)
+  if (!draft) throw new Error('Expected a customer-specific import draft')
+  expect(draft.reference).toMatch(/^IMP-\d{4}-\d{6}$/)
+  expect(await db.select().from(customerImportTerms).where(eq(customerImportTerms.importId, draft.id)).get())
+    .toMatchObject({ customerId: customer.id, advanceMinor: input.advanceMinor, downPaymentMinor: input.downPaymentMinor })
+  expect(await db.select().from(businessAuditEvents).where(eq(businessAuditEvents.entityId, draft.id)))
+    .toMatchObject([{ entityType: 'import', action: 'create', actorId: userId }])
+  await db.update(customers).set({ archivedAt: now }).where(eq(customers.id, customer.id))
+  expect(await createCustomerImport(db, sessionId, input)).toBeNull()
+  expect(await db.select().from(vehicleImports).where(eq(vehicleImports.createdBy, userId)))
+    .toMatchObject([{ id: draft.id, status: 'draft', type: 'customer_specific' }])
+}, 15_000)
 
 it('records one incoming vehicle for competing company-stock purchases', async () => {
   const { userId } = await createFixture('valid')
