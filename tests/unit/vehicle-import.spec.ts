@@ -21,9 +21,9 @@ describe('company-stock import draft validation', () => {
 
 describe('company-stock import list validation', () => {
   it('defaults to the first page and normalizes reference searches', () => {
-    expect(companyStockImportListSchema.parse({})).toEqual({ page: 1, search: '', status: 'draft' })
+    expect(companyStockImportListSchema.parse({})).toEqual({ page: 1, search: '', status: 'draft', type: 'company_stock' })
     expect(companyStockImportListSchema.parse({ page: '2', search: ' imp-2026 ', status: 'confirmed' }))
-      .toEqual({ page: 2, search: 'IMP-2026', status: 'confirmed' })
+      .toEqual({ page: 2, search: 'IMP-2026', status: 'confirmed', type: 'company_stock' })
   })
 
   it.each([{ page: '0' }, { page: '1.5' }, { page: '100001' }, { page: ['1', '2'] }])('rejects invalid page input %j', (query) => {
@@ -36,6 +36,11 @@ describe('company-stock import list validation', () => {
 
   it('accepts the completed status for released imports', () => {
     expect(companyStockImportListSchema.parse({ status: 'completed' }).status).toBe('completed')
+  })
+
+  it('limits the customer-specific list to drafts', () => {
+    expect(companyStockImportListSchema.parse({ type: 'customer_specific' }).status).toBe('draft')
+    expect(companyStockImportListSchema.safeParse({ type: 'customer_specific', status: 'confirmed' }).success).toBe(false)
   })
 })
 

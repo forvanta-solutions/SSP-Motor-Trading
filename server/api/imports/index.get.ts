@@ -1,4 +1,6 @@
 import { and, desc, eq, isNotNull, isNull, sql } from 'drizzle-orm'
+import { customerImportTerms } from '../../../database/schema/customer-import-terms'
+import { customers } from '../../../database/schema/customers'
 import { importShipments } from '../../../database/schema/import-shipments'
 import { vehicleImports } from '../../../database/schema/vehicle-imports'
 import { vehicles } from '../../../database/schema/vehicles'
@@ -14,10 +16,12 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, statusMessage: 'Invalid import list parameters' })
   }
 
-  const { page, search, status } = query.data
+  const { page, search, status, type } = query.data
   const rows = await db.select({
     id: vehicleImports.id,
     reference: vehicleImports.reference,
+    type: vehicleImports.type,
+    customerReference: customers.reference,
     status: vehicleImports.status,
     vehicleId: vehicleImports.vehicleId,
     billOfLadingApprovedAt: vehicleImports.billOfLadingApprovedAt,
@@ -31,10 +35,12 @@ export default defineEventHandler(async (event) => {
     vehicleRequirements: vehicleImports.vehicleRequirements,
     createdAt: vehicleImports.createdAt,
   }).from(vehicleImports)
+    .leftJoin(customerImportTerms, eq(customerImportTerms.importId, vehicleImports.id))
+    .leftJoin(customers, eq(customers.id, customerImportTerms.customerId))
     .leftJoin(importShipments, eq(importShipments.importId, vehicleImports.id))
     .leftJoin(vehicles, eq(vehicles.id, vehicleImports.vehicleId))
     .where(and(
-      eq(vehicleImports.type, 'company_stock'),
+      eq(vehicleImports.type, type),
       eq(vehicleImports.status, status === 'completed' ? 'purchased' : status),
       status === 'completed' ? isNotNull(vehicleImports.releasedAt) : isNull(vehicleImports.releasedAt),
       search ? sql`instr(${vehicleImports.reference}, ${search}) > 0` : undefined,

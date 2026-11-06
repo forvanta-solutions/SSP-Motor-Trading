@@ -32,9 +32,13 @@ export const createCustomerImportSchema = createCompanyStockImportSchema.extend(
 export const companyStockImportListStatuses = ['draft', 'confirmed', 'purchased', 'completed'] as const
 
 export const companyStockImportListSchema = z.object({
+  type: z.enum(['company_stock', 'customer_specific']).default('company_stock'),
   page: z.string().regex(/^[1-9]\d{0,5}$/).transform(Number).pipe(z.number().max(100_000)).prefault('1'),
   search: z.string().trim().max(32).transform(value => value.toUpperCase()).default(''),
   status: z.enum(companyStockImportListStatuses).default('draft'),
+}).refine(input => input.type === 'company_stock' || input.status === 'draft', {
+  path: ['status'],
+  message: 'Only customer-specific drafts are available in this list.',
 })
 
 export const decideImportOrderSchema = z.strictObject({

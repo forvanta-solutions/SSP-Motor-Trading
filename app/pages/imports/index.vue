@@ -3,11 +3,19 @@ import { businessTimeZone } from '../../../shared/time/colombo'
 import { companyStockImportListStatuses, decideImportOrderSchema } from '../../../shared/validation/vehicle-import'
 
 definePageMeta({ layout: 'account' })
-useSeoMeta({ title: 'Company-stock imports', robots: 'noindex, nofollow' })
+useSeoMeta({ title: 'Vehicle imports', robots: 'noindex, nofollow' })
 
 const page = ref(1)
 const searchInput = ref('')
 const search = ref('')
+const route = useRoute()
+const importType = ref<'company_stock' | 'customer_specific'>(
+  route.query.type === 'customer_specific' ? 'customer_specific' : 'company_stock',
+)
+const typeOptions: { label: string, value: typeof importType.value }[] = [
+  { label: 'Company stock', value: 'company_stock' },
+  { label: 'Customer-specific', value: 'customer_specific' },
+]
 const statusFilter = ref<typeof companyStockImportListStatuses[number]>('draft')
 const statusOptions = companyStockImportListStatuses.map(value => ({
   value,
@@ -16,9 +24,13 @@ const statusOptions = companyStockImportListStatuses.map(value => ({
 watch(statusFilter, () => {
   page.value = 1
 }, { flush: 'sync' })
+watch(importType, () => {
+  page.value = 1
+  statusFilter.value = 'draft'
+}, { flush: 'sync' })
 const { data, status, error, refresh } = await useFetch('/api/imports', {
   method: 'GET',
-  query: { page, search, status: statusFilter },
+  query: { page, search, status: statusFilter, type: importType },
   server: false,
 })
 const { data: session } = await useFetch('/api/auth/session', {
@@ -210,8 +222,10 @@ const decisionDateFormatter = new Intl.DateTimeFormat('en-GB', {
 <template>
   <main class="mx-auto max-w-4xl space-y-5 px-4 py-10">
     <div class="flex flex-wrap items-center justify-between gap-3">
-      <h1 class="text-2xl font-semibold">Company-stock imports</h1>
-      <UButton v-if="data && !error" to="/imports/new">New import</UButton>
+      <h1 class="text-2xl font-semibold">Vehicle imports</h1>
+      <UButton v-if="data && !error" :to="importType === 'customer_specific' ? '/imports/customer-specific/new' : '/imports/new'">
+        New import
+      </UButton>
     </div>
     <p v-if="decisionNotice" role="status">{{ decisionNotice }}</p>
     <CompanyStockReleaseForm
@@ -305,7 +319,10 @@ const decisionDateFormatter = new Intl.DateTimeFormat('en-GB', {
         Clear
       </UButton>
     </form>
-    <UFormField v-if="data && !error" label="Filter by status">
+    <UFormField v-if="data && !error" label="Import type">
+      <USelect v-model="importType" :items="typeOptions" :disabled="status === 'pending' || hasOpenForm" />
+    </UFormField>
+    <UFormField v-if="data && !error && importType === 'company_stock'" label="Filter by status">
       <USelect v-model="statusFilter" :items="statusOptions" :disabled="status === 'pending'" />
     </UFormField>
     <p v-if="status === 'idle' || status === 'pending'" role="status">Loading imports…</p>
@@ -321,6 +338,7 @@ const decisionDateFormatter = new Intl.DateTimeFormat('en-GB', {
       <ul v-else class="divide-y divide-default">
         <li v-for="draft in data.imports" :key="draft.id" class="space-y-1 py-3">
           <p class="font-medium">{{ draft.reference }} · <span class="capitalize">{{ draft.status }}</span></p>
+          <p v-if="draft.customerReference" class="text-sm">Customer {{ draft.customerReference }}</p>
           <p class="whitespace-pre-wrap break-words">{{ draft.vehicleRequirements }}</p>
           <p class="text-sm text-muted">Created {{ createdFormatter.format(draft.createdAt) }} (Sri Lanka time)</p>
           <NuxtLink v-if="draft.vehicleId" :to="`/inventory/vehicles/${draft.vehicleId}`" class="text-sm text-primary underline">
@@ -349,7 +367,7 @@ const decisionDateFormatter = new Intl.DateTimeFormat('en-GB', {
             Released on {{ decisionDateFormatter.format(draft.releasedAt) }}
           </p>
           <UButton
-            v-if="session?.role === 'ceo' && draft.status === 'draft'"
+            v-if="session?.role === 'ceo' && draft.type === 'company_stock' && draft.status === 'draft'"
             variant="outline"
             :disabled="hasOpenForm"
             @click="reviewDraft(draft)"
