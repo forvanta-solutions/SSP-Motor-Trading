@@ -1,10 +1,33 @@
 import { z } from 'zod'
+import { positiveLkrAmountSchema } from './lkr-amount'
 import { vehicleIdentitySchema } from './vehicle-identity'
 
 export const createCompanyStockImportSchema = z.strictObject({
   type: z.literal('company_stock'),
   vehicleRequirements: z.string().trim().min(1).max(2000),
 })
+
+export const defaultImportDownPaymentLkr = '35000000.00'
+
+export const createCustomerImportSchema = createCompanyStockImportSchema.extend({
+  type: z.literal('customer_specific'),
+  customerId: z.uuid(),
+  priceBasis: z.enum(['fixed', 'estimated']),
+  sellingPrice: positiveLkrAmountSchema,
+  advance: positiveLkrAmountSchema,
+  downPayment: positiveLkrAmountSchema.prefault(defaultImportDownPaymentLkr),
+  downPaymentTiming: z.string().trim().min(1).max(500),
+  finalSettlementSource: z.enum(['customer', 'finance_company', 'both']),
+}).refine(input => input.downPayment <= input.sellingPrice - input.advance, {
+  path: ['downPayment'],
+  message: 'The advance and down payment must fit within the selling price. Enter a lower down payment if needed.',
+}).transform(({ sellingPrice, advance, downPayment, ...details }) => ({
+  ...details,
+  sellingPriceMinor: sellingPrice,
+  advanceMinor: advance,
+  downPaymentMinor: downPayment,
+  finalBalanceMinor: sellingPrice - advance - downPayment,
+}))
 
 export const companyStockImportListStatuses = ['draft', 'confirmed', 'purchased', 'completed'] as const
 
