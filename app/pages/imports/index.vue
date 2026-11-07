@@ -17,10 +17,12 @@ const typeOptions: { label: string, value: typeof importType.value }[] = [
   { label: 'Customer-specific', value: 'customer_specific' },
 ]
 const statusFilter = ref<typeof companyStockImportListStatuses[number]>('draft')
-const statusOptions = companyStockImportListStatuses.map(value => ({
+const statusOptions = computed(() => companyStockImportListStatuses.filter(value =>
+  importType.value === 'company_stock' || value === 'draft' || value === 'confirmed',
+).map(value => ({
   value,
   label: value.charAt(0).toUpperCase() + value.slice(1),
-}))
+})))
 watch(statusFilter, () => {
   page.value = 1
 }, { flush: 'sync' })
@@ -192,7 +194,9 @@ async function submitDecision() {
     const code = error instanceof Error && 'statusCode' in error ? error.statusCode : undefined
     if (code === 409) {
       staleReview.value = true
-      decisionError.value = 'This draft or your session has changed. Reload the draft list before reviewing again.'
+      decisionError.value = approving && draft.type === 'customer_specific'
+        ? 'Reload the draft and check that the customer is active and has an address, ID document, and signed agreement.'
+        : 'This draft or your session has changed. Reload the draft list before reviewing again.'
     } else if (code === 401 || code === 403) {
       decisionError.value = 'Sign in as CEO to record an order decision.'
     } else {
@@ -345,7 +349,7 @@ const decisionDateFormatter = new Intl.DateTimeFormat('en-GB', {
     <UFormField v-if="data && !error" label="Import type">
       <USelect v-model="importType" :items="typeOptions" :disabled="status === 'pending' || hasOpenForm" />
     </UFormField>
-    <UFormField v-if="data && !error && importType === 'company_stock'" label="Filter by status">
+    <UFormField v-if="data && !error" label="Filter by status">
       <USelect v-model="statusFilter" :items="statusOptions" :disabled="status === 'pending'" />
     </UFormField>
     <p v-if="status === 'idle' || status === 'pending'" role="status">Loading imports…</p>
@@ -362,8 +366,8 @@ const decisionDateFormatter = new Intl.DateTimeFormat('en-GB', {
         <li v-for="draft in data.imports" :key="draft.id" class="space-y-1 py-3">
           <p class="font-medium">{{ draft.reference }} · <span class="capitalize">{{ draft.status }}</span></p>
           <p v-if="draft.customerReference" class="text-sm">Customer {{ draft.customerReference }}</p>
-          <div v-if="session?.role === 'ceo' && draft.type === 'customer_specific' && draft.status === 'draft'" class="flex flex-wrap items-center gap-2">
-            <UButton variant="outline" :disabled="hasOpenForm" @click="importForAgreement = draft">
+          <div v-if="session?.role === 'ceo' && draft.type === 'customer_specific'" class="flex flex-wrap items-center gap-2">
+            <UButton v-if="draft.status === 'draft'" variant="outline" :disabled="hasOpenForm" @click="importForAgreement = draft">
               {{ draft.hasSignedAgreement ? 'Upload new agreement version' : 'Upload signed agreement' }}
             </UButton>
             <a v-if="draft.hasSignedAgreement" :href="`/api/imports/${draft.id}/agreement`" download class="text-sm text-primary underline">
@@ -398,7 +402,7 @@ const decisionDateFormatter = new Intl.DateTimeFormat('en-GB', {
             Released on {{ decisionDateFormatter.format(draft.releasedAt) }}
           </p>
           <UButton
-            v-if="session?.role === 'ceo' && draft.type === 'company_stock' && draft.status === 'draft'"
+            v-if="session?.role === 'ceo' && draft.status === 'draft'"
             variant="outline"
             :disabled="hasOpenForm"
             @click="reviewDraft(draft)"
@@ -406,7 +410,7 @@ const decisionDateFormatter = new Intl.DateTimeFormat('en-GB', {
             Review order
           </UButton>
           <UButton
-            v-if="(session?.role === 'ceo' || session?.role === 'staff') && draft.status === 'confirmed'"
+            v-if="(session?.role === 'ceo' || session?.role === 'staff') && draft.type === 'company_stock' && draft.status === 'confirmed'"
             variant="outline"
             :disabled="hasOpenForm"
             @click="orderForPurchase = draft"

@@ -11,11 +11,13 @@ import { accountPhoneChanges } from '../../database/schema/account-phone-changes
 import { branches } from '../../database/schema/branches'
 import { businessAuditEvents } from '../../database/schema/business-audit-events'
 import { customers } from '../../database/schema/customers'
+import { customerIdDocuments } from '../../database/schema/customer-id-documents'
 import { reservations } from '../../database/schema/reservations'
 import { vehicleImports } from '../../database/schema/vehicle-imports'
 import { customerImportTerms } from '../../database/schema/customer-import-terms'
 import { customerImportAgreements } from '../../database/schema/customer-import-agreements'
 import { recordCustomerImportAgreement } from '../../server/services/imports/record-customer-import-agreement'
+import { decideImportOrder } from '../../server/services/imports/decide-import-order'
 import { createCustomerImport } from '../../server/services/imports/create-customer-import'
 import { importBillOfLadingDecisions } from '../../database/schema/import-bill-of-lading-decisions'
 import { importShipments } from '../../database/schema/import-shipments'
@@ -186,7 +188,7 @@ it('registers one customer and one audit event for competing normalized phone nu
     .toMatchObject([{ entityType: 'customer', entityId: winner?.id, action: 'register' }])
 })
 
-it('creates customer-specific drafts and records agreements only for an eligible CEO and current version', async ({ onTestFinished }) => {
+it('confirms customer-specific imports only with an eligible CEO and complete customer documents', async ({ onTestFinished }) => {
   const { userId } = await createFixture('valid')
   const now = Date.now()
   const sessionId = crypto.randomUUID()
@@ -232,6 +234,14 @@ it('creates customer-specific drafts and records agreements only for an eligible
   })
   await db.update(users).set({ role: 'ceo' }).where(eq(users.id, userId))
   await db.update(userSessions).set({ mfaVerifiedAt: now }).where(eq(userSessions.id, sessionId))
+  const approve = { version: 1, decision: 'approve', reason: 'Synthetic order review' } as const
+  const idDocument = {
+    id: crypto.randomUUID(), customerId: customer.id, version: 1,
+    objectKey: `customer-id-documents/${crypto.randomUUID()}.pdf`, sizeBytes: 100, submittedBy: userId, submittedAt: now,
+  }
+  await db.update(customers).set({ address: 'Synthetic address' }).where(eq(customers.id, customer.id))
+  await db.insert(customerIdDocuments).values(idDocument)
+  expect(await decideImportOrder(db, sessionId, draft.id, approve)).toBeNull()
   expect(await recordCustomerImportAgreement(db, sessionId, agreement)).toEqual({ submitted: true, version: 2 })
   expect(await recordCustomerImportAgreement(db, sessionId, agreement)).toBeNull()
   expect(await db.select().from(vehicleImports).where(eq(vehicleImports.id, draft.id)).get())
@@ -240,6 +250,22 @@ it('creates customer-specific drafts and records agreements only for an eligible
     .toMatchObject([{ id: agreement.id, importVersion: 2, submittedBy: userId }])
   expect(await db.select().from(businessAuditEvents).where(eq(businessAuditEvents.id, agreement.id)))
     .toMatchObject([{ action: 'submit_signed_import_agreement', previousVersion: 1, resultingVersion: 2 }])
+
+  const currentApproval = { ...approve, version: 2 }
+  await db.update(customers).set({ address: ' ' }).where(eq(customers.id, customer.id))
+  expect(await decideImportOrder(db, sessionId, draft.id, currentApproval)).toBeNull()
+  await db.update(customers).set({ address: 'Synthetic address' }).where(eq(customers.id, customer.id))
+  await db.delete(customerIdDocuments).where(eq(customerIdDocuments.id, idDocument.id))
+  expect(await decideImportOrder(db, sessionId, draft.id, currentApproval)).toBeNull()
+  await db.insert(customerIdDocuments).values(idDocument)
+  expect(await decideImportOrder(db, sessionId, draft.id, approve)).toBeNull()
+  const decisions = await Promise.all([
+    decideImportOrder(db, sessionId, draft.id, currentApproval),
+    decideImportOrder(db, sessionId, draft.id, currentApproval),
+  ])
+  expect(decisions.filter(Boolean)).toEqual([{ id: draft.id, status: 'confirmed', version: 3 }])
+  expect(await db.select().from(vehicleImports).where(eq(vehicleImports.id, draft.id)).get())
+    .toMatchObject({ status: 'confirmed', version: 3 })
 }, 15_000)
 
 it('records one incoming vehicle for competing company-stock purchases', async () => {

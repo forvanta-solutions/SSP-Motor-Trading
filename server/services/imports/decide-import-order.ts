@@ -22,12 +22,26 @@ export async function decideImportOrder(db: Database, sessionId: string, importI
       FROM vehicle_imports
       JOIN user_sessions ON user_sessions.id = ?
       JOIN users ON users.id = user_sessions.user_id
-      WHERE vehicle_imports.id = ? AND vehicle_imports.type = 'company_stock'
+      WHERE vehicle_imports.id = ?
         AND vehicle_imports.status = 'draft' AND vehicle_imports.version = ?
+        AND (
+          vehicle_imports.type = 'company_stock'
+          OR (vehicle_imports.type = 'customer_specific' AND (
+            ? = 'reject'
+            OR EXISTS (
+              SELECT 1 FROM customer_import_terms
+              JOIN customers ON customers.id = customer_import_terms.customer_id
+              WHERE customer_import_terms.import_id = vehicle_imports.id
+                AND customers.archived_at IS NULL AND length(trim(customers.address)) > 0
+                AND EXISTS (SELECT 1 FROM customer_id_documents WHERE customer_id = customers.id)
+                AND EXISTS (SELECT 1 FROM customer_import_agreements WHERE import_id = vehicle_imports.id)
+            )
+          ))
+        )
         AND users.role = 'ceo' AND users.activated_at IS NOT NULL AND users.disabled_at IS NULL
         AND user_sessions.mfa_verified_at IS NOT NULL AND user_sessions.revoked_at IS NULL
         AND user_sessions.created_at <= ? AND user_sessions.expires_at > ?
-    `).bind(eventId, action, now, input.reason, sessionId, importId, input.version, now, now),
+    `).bind(eventId, action, now, input.reason, sessionId, importId, input.version, input.decision, now, now),
     binding.prepare(`
       UPDATE vehicle_imports SET status = ?, version = version + 1
       WHERE id = ? AND EXISTS (SELECT 1 FROM business_audit_events WHERE id = ?)
