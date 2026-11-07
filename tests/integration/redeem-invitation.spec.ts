@@ -17,6 +17,8 @@ import { vehicleImports } from '../../database/schema/vehicle-imports'
 import { customerImportTerms } from '../../database/schema/customer-import-terms'
 import { customerImportAgreements } from '../../database/schema/customer-import-agreements'
 import { importPayments } from '../../database/schema/import-payments'
+import { importPaymentDecisions } from '../../database/schema/import-payment-decisions'
+import { decideCashImportAdvance } from '../../server/services/imports/decide-cash-import-advance'
 import { recordCashImportAdvance } from '../../server/services/imports/record-cash-import-advance'
 import { recordCustomerImportAgreement } from '../../server/services/imports/record-customer-import-agreement'
 import { decideImportOrder } from '../../server/services/imports/decide-import-order'
@@ -190,7 +192,7 @@ it('registers one customer and one audit event for competing normalized phone nu
     .toMatchObject([{ entityType: 'customer', entityId: winner?.id, action: 'register' }])
 })
 
-it('confirms eligible customer-specific imports and guards pending advance recording', async ({ onTestFinished }) => {
+it('confirms eligible customer-specific imports and guards cash advance recording and verification', async ({ onTestFinished }) => {
   const { userId } = await createFixture('valid')
   const now = Date.now()
   const sessionId = crypto.randomUUID()
@@ -295,6 +297,29 @@ it('confirms eligible customer-specific imports and guards pending advance recor
   expect(savedPayments.reduce((total, row) => total + row.amountMinor, 0)).toBe(input.advanceMinor)
   expect(await db.select().from(businessAuditEvents).where(eq(businessAuditEvents.entityId, winner.id)))
     .toMatchObject([{ action: 'record_import_advance', actorId: userId }])
+
+  const verify = { decision: 'verify', reason: 'Cash confirmed' } as const
+  await db.update(users).set({ role: 'manager' }).where(eq(users.id, userId))
+  expect(await decideCashImportAdvance(db, sessionId, draft.id, winner.id, verify)).toBeNull()
+  await db.update(users).set({ role: 'ceo' }).where(eq(users.id, userId))
+  const verifications = await Promise.all([
+    decideCashImportAdvance(db, sessionId, draft.id, winner.id, verify),
+    decideCashImportAdvance(db, sessionId, draft.id, winner.id, verify),
+  ])
+  const receiptReference = winner.reference.replace(/^PAY-/, 'REC-')
+  expect(verifications.filter(Boolean)).toEqual([{ id: winner.id, status: 'verified', receiptReference }])
+  expect(await db.select().from(importPaymentDecisions).where(eq(importPaymentDecisions.paymentId, winner.id)))
+    .toMatchObject([{ decision: 'verify', receiptReference, decidedBy: userId }])
+
+  const remainingPayment = savedPayments.find(row => row.id !== winner.id)
+  if (!remainingPayment) throw new Error('Expected a second payment')
+  expect(await decideCashImportAdvance(db, sessionId, draft.id, remainingPayment.id, {
+    decision: 'reject', reason: 'Cash could not be confirmed',
+  })).toEqual({ id: remainingPayment.id, status: 'rejected', receiptReference: null })
+  expect(await db.select().from(importPayments).where(eq(importPayments.id, winner.id)).get())
+    .toMatchObject({ amountMinor: payment.amountMinor, status: 'verified', reference: winner.reference })
+  expect(await db.select().from(importPayments).where(eq(importPayments.id, remainingPayment.id)).get())
+    .toMatchObject({ status: 'rejected' })
 }, 15_000)
 
 it('records one incoming vehicle for competing company-stock purchases', async () => {

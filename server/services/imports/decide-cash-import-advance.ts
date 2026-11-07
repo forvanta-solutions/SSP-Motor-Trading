@@ -1,0 +1,64 @@
+import { and, eq } from 'drizzle-orm'
+import type { drizzle } from 'drizzle-orm/d1'
+import type { z } from 'zod'
+import { importPayments } from '../../../database/schema/import-payments'
+import type { decideCashImportAdvanceSchema } from '../../../shared/validation/import-advance-payment'
+import { deriveReceiptReference } from '../references/derive-reference'
+
+type Database = ReturnType<typeof drizzle>
+type CashAdvanceDecision = z.output<typeof decideCashImportAdvanceSchema>
+
+export async function decideCashImportAdvance(
+  db: Database,
+  sessionId: string,
+  importId: string,
+  paymentId: string,
+  input: CashAdvanceDecision,
+) {
+  const payment = await db.select({ reference: importPayments.reference }).from(importPayments)
+    .where(and(eq(importPayments.id, paymentId), eq(importPayments.importId, importId))).get()
+  if (!payment) return null
+
+  const status = input.decision === 'verify' ? 'verified' : 'rejected'
+  const receiptReference = input.decision === 'verify' ? deriveReceiptReference(payment.reference) : null
+  const decisionId = crypto.randomUUID()
+  const now = Date.now()
+  const binding = db.$client
+  const [recorded] = await binding.batch([
+    binding.prepare(`
+      INSERT INTO import_payment_decisions (id, payment_id, decision, reason, receipt_reference, decided_by, decided_at)
+      SELECT ?, payment.id, ?, ?, ?, users.id, ?
+      FROM import_payments AS payment
+      JOIN customer_import_terms ON customer_import_terms.import_id = payment.import_id
+      JOIN vehicle_imports ON vehicle_imports.id = payment.import_id
+      JOIN user_sessions ON user_sessions.id = ?
+      JOIN users ON users.id = user_sessions.user_id
+      WHERE payment.id = ? AND payment.import_id = ? AND payment.reference = ?
+        AND payment.stage = 'advance' AND payment.payer = 'customer' AND payment.method = 'cash'
+        AND payment.status = 'pending'
+        AND vehicle_imports.type = 'customer_specific' AND vehicle_imports.status = 'confirmed'
+        AND (
+          (users.role = 'ceo' AND user_sessions.mfa_verified_at IS NOT NULL)
+          OR (users.role = 'manager' AND users.id <> payment.recorded_by)
+        )
+        AND users.activated_at IS NOT NULL AND users.disabled_at IS NULL
+        AND user_sessions.revoked_at IS NULL AND user_sessions.created_at <= ? AND user_sessions.expires_at > ?
+        AND (? = 'reject' OR payment.amount_minor <= customer_import_terms.advance_minor - COALESCE((
+          SELECT SUM(amount_minor) FROM import_payments
+          WHERE import_id = payment.import_id AND stage = 'advance' AND status = 'verified'
+        ), 0))
+    `).bind(decisionId, input.decision, input.reason, receiptReference, now, sessionId,
+      paymentId, importId, payment.reference, now, now, input.decision),
+    binding.prepare(`
+      UPDATE import_payments SET status = ?
+      WHERE id = (SELECT payment_id FROM import_payment_decisions WHERE id = ?)
+    `).bind(status, decisionId),
+    binding.prepare(`
+      INSERT INTO business_audit_events (id, entity_type, entity_id, action, actor_id, occurred_at, reason)
+      SELECT ?, 'payment', payment_id, ?, decided_by, decided_at, reason
+      FROM import_payment_decisions WHERE id = ?
+    `).bind(crypto.randomUUID(), input.decision === 'verify' ? 'verify_import_advance' : 'reject_import_advance', decisionId),
+  ])
+
+  return recorded.meta.changes === 1 ? { id: paymentId, status, receiptReference } : null
+}

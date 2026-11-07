@@ -4,6 +4,11 @@ import { positiveLkrAmountSchema } from './lkr-amount'
 
 const optionalNote = z.string().trim().max(500).transform(value => value || null).nullish()
 
+export const decideCashImportAdvanceSchema = z.strictObject({
+  decision: z.enum(['verify', 'reject']),
+  reason: z.string().trim().min(1).max(500),
+})
+
 export function createCashImportAdvanceSchema(now = Date.now()) {
   const today = formatColomboDateInput(now)
 
