@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { formatLkrMinorUnits } from '../../../shared/money/lkr'
-import { businessTimeZone } from '../../../shared/time/colombo'
-import { importAdvanceLookupSchema } from '../../../shared/validation/import-advance-payment'
+import { businessTimeZone, formatColomboDateInput } from '../../../shared/time/colombo'
+import { createCashImportAdvanceSchema, decideCashImportAdvanceSchema, importAdvanceLookupSchema } from '../../../shared/validation/import-advance-payment'
 
 definePageMeta({ layout: 'account' })
 useSeoMeta({ title: 'Import advances', robots: 'noindex, nofollow' })
@@ -22,14 +22,138 @@ const { data, status, error, execute } = await useFetch('/api/imports/advances',
   immediate: false,
   watch: false,
 })
+type Payment = NonNullable<typeof data.value>['payments'][number]
+const cashDraft = ref<{ submissionId: string, amount: string, paymentDate: string, backdateReason: string, transactionReference: string, notes: string } | null>(null)
+const decisionDraft = ref<{ payment: Payment, decision: 'verify' | 'reject', reason: string } | null>(null)
+const decisionOptions: { label: string, value: 'verify' | 'reject' }[] = [
+  { label: 'Verify payment', value: 'verify' },
+  { label: 'Reject payment', value: 'reject' },
+]
+const activeForm = computed(() => Boolean(cashDraft.value || decisionDraft.value))
+const saving = ref(false)
+const needsReload = ref(false)
+const formError = ref('')
+const notice = ref('')
+const today = ref('')
+const availableMinor = computed(() => data.value
+  ? data.value.import.remainingMinor - data.value.import.pendingMinor
+  : 0,
+)
+
+function openCashForm() {
+  today.value = formatColomboDateInput(Date.now())
+  cashDraft.value = {
+    submissionId: crypto.randomUUID(), amount: '', paymentDate: today.value,
+    backdateReason: '', transactionReference: '', notes: '',
+  }
+  notice.value = ''
+}
+
+function openDecisionForm(payment: Payment) {
+  decisionDraft.value = { payment, decision: 'verify', reason: '' }
+  notice.value = ''
+}
+
+function closeForm() {
+  cashDraft.value = null
+  decisionDraft.value = null
+  formError.value = ''
+  needsReload.value = false
+}
+
+function canDiscard() {
+  return !saving.value && (!activeForm.value || window.confirm('Discard the open payment form?'))
+}
+
+onBeforeRouteLeave(canDiscard)
+
+async function reloadAdvances() {
+  closeForm()
+  page.value = 1
+  await execute()
+}
+
+function handleSaveError(error: unknown) {
+  const code = error instanceof Error && 'statusCode' in error ? error.statusCode : undefined
+  if (code === 400) {
+    formError.value = 'Check the payment details and try again.'
+    return
+  }
+  needsReload.value = true
+  formError.value = code === 401 || code === 403
+    ? 'Your session no longer permits this action. Sign in again.'
+    : 'Could not confirm the save. Reload advances and check the payment history before trying again.'
+}
+
+async function recordCashAdvance() {
+  const draft = cashDraft.value
+  const importOrder = data.value?.import
+  if (!draft || importOrder?.status !== 'confirmed' || !canView.value || saving.value || needsReload.value) return
+
+  const body = { ...draft, stage: 'advance' as const, payer: 'customer' as const, method: 'cash' as const }
+  const input = createCashImportAdvanceSchema().safeParse(body)
+  if (!input.success) {
+    formError.value = input.error.issues[0]?.message ?? 'Check the cash advance details.'
+    return
+  }
+  if (input.data.amountMinor > availableMinor.value) {
+    formError.value = 'Enter an amount within the advance still available to record.'
+    return
+  }
+  if (!window.confirm(`Record this cash advance for ${importOrder.reference}?`)) return
+
+  saving.value = true
+  formError.value = ''
+  try {
+    const payment = await $fetch(`/api/imports/${importOrder.id}/cash-advance`, { method: 'POST', body, retry: 0 })
+    notice.value = `Payment ${payment.reference} recorded and awaiting verification.`
+    await reloadAdvances()
+  } catch (error: unknown) {
+    handleSaveError(error)
+  } finally {
+    saving.value = false
+  }
+}
+
+async function decidePayment() {
+  const draft = decisionDraft.value
+  const importOrder = data.value?.import
+  if (!draft || importOrder?.status !== 'confirmed' || !canView.value || saving.value || needsReload.value) return
+
+  const input = decideCashImportAdvanceSchema.safeParse({ decision: draft.decision, reason: draft.reason })
+  if (!input.success) {
+    formError.value = 'Enter a decision reason of up to 500 characters.'
+    return
+  }
+  const action = input.data.decision === 'verify' ? 'Verify' : 'Reject'
+  if (!window.confirm(`${action} payment ${draft.payment.reference}?`)) return
+
+  saving.value = true
+  formError.value = ''
+  try {
+    const result = await $fetch(`/api/imports/${importOrder.id}/payments/${draft.payment.id}/decision`, {
+      method: 'POST', body: input.data, retry: 0,
+    })
+    notice.value = result.receiptReference
+      ? `Payment verified. Receipt reference ${result.receiptReference}.`
+      : `Payment ${draft.payment.reference} rejected.`
+    await reloadAdvances()
+  } catch (error: unknown) {
+    handleSaveError(error)
+  } finally {
+    saving.value = false
+  }
+}
 
 async function findImport() {
+  if (activeForm.value || saving.value) return
   const input = importAdvanceLookupSchema.safeParse({ reference: referenceInput.value })
   if (!input.success) {
     validationError.value = 'Enter a full import reference such as IMP-2026-000001.'
     return
   }
   validationError.value = ''
+  notice.value = ''
   reference.value = input.data.reference
   page.value = 1
   await execute()
@@ -51,10 +175,11 @@ const dateFormatter = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', ti
     <template v-else>
       <form class="flex flex-wrap items-end gap-2" @submit.prevent="findImport">
         <UFormField label="Import reference" :error="validationError || undefined" required>
-          <UInput v-model="referenceInput" type="search" :maxlength="24" :disabled="status === 'pending'" required />
+          <UInput v-model="referenceInput" type="search" :maxlength="24" :disabled="status === 'pending' || activeForm" required />
         </UFormField>
-        <UButton type="submit" :loading="status === 'pending'" :disabled="status === 'pending'">Find import</UButton>
+        <UButton type="submit" :loading="status === 'pending'" :disabled="status === 'pending' || activeForm">Find import</UButton>
       </form>
+      <p v-if="notice" role="status">{{ notice }}</p>
       <p v-if="status === 'pending'" role="status">Loading advance payments…</p>
       <p v-else-if="reference && error" role="alert" class="text-error">
         {{ error.statusCode === 404 ? 'No confirmed or purchased customer import matches that reference.' : 'Could not load advances. Check your session and try again.' }}
@@ -71,6 +196,53 @@ const dateFormatter = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', ti
             <div><dt>Remaining to verify</dt><dd>LKR {{ formatLkrMinorUnits(data.import.remainingMinor) }}</dd></div>
           </dl>
         </UCard>
+        <UButton v-if="data.import.status === 'confirmed' && availableMinor > 0" :disabled="activeForm || saving" @click="openCashForm">
+          Record cash advance
+        </UButton>
+        <UCard v-if="cashDraft || decisionDraft">
+          <template #header>
+            <h2 class="font-semibold">
+              {{ cashDraft ? 'Record cash advance' : `Review ${decisionDraft?.payment.reference}` }}
+            </h2>
+          </template>
+          <form v-if="cashDraft" class="space-y-4" @submit.prevent="recordCashAdvance">
+            <fieldset class="grid gap-4 sm:grid-cols-2" :disabled="saving || needsReload">
+              <UFormField label="Amount (LKR)" :hint="`Up to LKR ${formatLkrMinorUnits(availableMinor)}`" required>
+                <UInput v-model="cashDraft.amount" inputmode="decimal" :maxlength="17" required />
+              </UFormField>
+              <UFormField label="Payment date" hint="Sri Lanka date" required>
+                <UInput v-model="cashDraft.paymentDate" type="date" :max="today" required />
+              </UFormField>
+              <UFormField v-if="cashDraft.paymentDate && cashDraft.paymentDate < today" label="Backdate reason" required>
+                <UInput v-model="cashDraft.backdateReason" :maxlength="500" required />
+              </UFormField>
+              <UFormField label="Transaction reference">
+                <UInput v-model="cashDraft.transactionReference" :maxlength="150" />
+              </UFormField>
+              <UFormField label="Notes" class="sm:col-span-2">
+                <UTextarea v-model="cashDraft.notes" class="w-full" :maxlength="500" />
+              </UFormField>
+            </fieldset>
+            <UButton v-if="!needsReload" type="submit" :loading="saving" :disabled="saving">Save pending payment</UButton>
+          </form>
+          <form v-else-if="decisionDraft" class="space-y-4" @submit.prevent="decidePayment">
+            <p>LKR {{ formatLkrMinorUnits(decisionDraft.payment.amountMinor) }}</p>
+            <fieldset class="space-y-4" :disabled="saving || needsReload">
+              <UFormField label="Decision" required>
+                <USelect v-model="decisionDraft.decision" :items="decisionOptions" />
+              </UFormField>
+              <UFormField label="Decision reason" required>
+                <UTextarea v-model="decisionDraft.reason" class="w-full" :maxlength="500" required />
+              </UFormField>
+            </fieldset>
+            <UButton v-if="!needsReload" type="submit" :loading="saving" :disabled="saving">Save decision</UButton>
+          </form>
+          <p v-if="formError" role="alert" class="mt-4 text-error">{{ formError }}</p>
+          <template #footer>
+            <UButton v-if="needsReload" type="button" variant="outline" @click="reloadAdvances">Reload advances</UButton>
+            <UButton v-else type="button" variant="ghost" :disabled="saving" @click="canDiscard() && closeForm()">Close form</UButton>
+          </template>
+        </UCard>
         <p v-if="!data.payments.length" role="status">No advance payments on this page.</p>
         <ul v-else class="divide-y divide-default" aria-label="Advance payments">
           <li v-for="payment in data.payments" :key="payment.id" class="flex flex-wrap items-start justify-between gap-3 py-3">
@@ -82,12 +254,20 @@ const dateFormatter = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', ti
               <p>LKR {{ formatLkrMinorUnits(payment.amountMinor) }}</p>
               <p>{{ dateFormatter.format(payment.paidAt) }} (Sri Lanka date)</p>
             </div>
+            <UButton
+              v-if="data.import.status === 'confirmed' && payment.status === 'pending' && (session?.role === 'ceo' || !payment.recordedByCurrentUser)"
+              variant="outline"
+              :disabled="activeForm || saving"
+              @click="openDecisionForm(payment)"
+            >
+              Review payment
+            </UButton>
           </li>
         </ul>
         <nav v-if="page > 1 || data.hasNextPage" class="flex items-center gap-3" aria-label="Advance payment pages">
-          <UButton variant="outline" :disabled="page === 1" @click="changePage(page - 1)">Previous</UButton>
+          <UButton variant="outline" :disabled="page === 1 || activeForm || saving" @click="changePage(page - 1)">Previous</UButton>
           <span>Page {{ page }}</span>
-          <UButton variant="outline" :disabled="!data.hasNextPage || page >= 100_000" @click="changePage(page + 1)">Next</UButton>
+          <UButton variant="outline" :disabled="!data.hasNextPage || page >= 100_000 || activeForm || saving" @click="changePage(page + 1)">Next</UButton>
         </nav>
       </template>
     </template>
