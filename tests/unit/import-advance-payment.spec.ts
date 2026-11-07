@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createCashImportAdvanceSchema } from '../../shared/validation/import-advance-payment'
+import { createCashImportAdvanceSchema, importAdvanceLookupSchema } from '../../shared/validation/import-advance-payment'
 
 const schema = createCashImportAdvanceSchema(Date.parse('2026-12-10T19:00:00Z'))
 const payment = {
@@ -34,5 +34,17 @@ describe('cash advance payment validation', () => {
     { method: 'cheque' },
   ])('rejects invalid or unsupported input %j', (override) => {
     expect(schema.safeParse({ ...payment, ...override }).success).toBe(false)
+  })
+})
+
+describe('import advance lookup validation', () => {
+  it('normalizes a complete import reference and defaults to page one', () => {
+    expect(importAdvanceLookupSchema.parse({ reference: ' imp-2026-000001 ' }))
+      .toEqual({ reference: 'IMP-2026-000001', page: 1 })
+  })
+
+  it('rejects partial references and repeated page parameters', () => {
+    expect(importAdvanceLookupSchema.safeParse({ reference: 'IMP-2026' }).success).toBe(false)
+    expect(importAdvanceLookupSchema.safeParse({ reference: 'IMP-2026-000001', page: ['1', '2'] }).success).toBe(false)
   })
 })

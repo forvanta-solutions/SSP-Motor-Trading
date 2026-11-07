@@ -9,6 +9,11 @@ export const decideCashImportAdvanceSchema = z.strictObject({
   reason: z.string().trim().min(1).max(500),
 })
 
+export const importAdvanceLookupSchema = z.object({
+  reference: z.string().trim().toUpperCase().regex(/^IMP-[1-9]\d{3}-\d{6}$/),
+  page: z.string().regex(/^[1-9]\d{0,5}$/).transform(Number).pipe(z.number().max(100_000)).prefault('1'),
+})
+
 export function createCashImportAdvanceSchema(now = Date.now()) {
   const today = formatColomboDateInput(now)
 

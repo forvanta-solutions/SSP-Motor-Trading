@@ -15,7 +15,7 @@ async function signOut() {
   signOutError.value = ''
   try {
     await $fetch('/api/auth/logout', { method: 'POST' })
-    clearNuxtData(['account-layout-session', 'admin-account-list', 'own-account-profile', 'vehicle-registration-branches', 'operational-vehicle-list', 'operational-vehicle-details', 'internal-customer-details', 'internal-enquiry-inbox', 'internal-enquiry-details'])
+    clearNuxtData(['account-layout-session', 'admin-account-list', 'own-account-profile', 'vehicle-registration-branches', 'operational-vehicle-list', 'operational-vehicle-details', 'internal-customer-details', 'internal-enquiry-inbox', 'internal-enquiry-details', 'internal-import-advances'])
     await navigateTo('/sign-in', { replace: true })
   } catch {
     signOutError.value = 'Sign-out failed. Try again.'
@@ -37,6 +37,9 @@ async function signOut() {
           </UButton>
           <UButton v-if="['ceo', 'staff'].includes(session.role)" to="/imports" color="neutral" variant="ghost">
             Imports
+          </UButton>
+          <UButton v-if="['ceo', 'manager'].includes(session.role)" to="/imports/advances" color="neutral" variant="ghost">
+            Import advances
           </UButton>
           <UButton v-if="['ceo', 'manager', 'staff'].includes(session.role)" to="/enquiries" color="neutral" variant="ghost">
             Enquiry inbox
