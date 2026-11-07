@@ -1,4 +1,5 @@
 import { and, desc, eq, isNotNull, isNull, sql } from 'drizzle-orm'
+import { customerImportAgreements } from '../../../database/schema/customer-import-agreements'
 import { customerImportTerms } from '../../../database/schema/customer-import-terms'
 import { customers } from '../../../database/schema/customers'
 import { importShipments } from '../../../database/schema/import-shipments'
@@ -10,7 +11,7 @@ import { requireLocalRole } from '../../utils/local-role-guard'
 const pageSize = 25
 
 export default defineEventHandler(async (event) => {
-  const { db } = await requireLocalRole(event, ['ceo', 'staff'])
+  const { db, session } = await requireLocalRole(event, ['ceo', 'staff'])
   const query = companyStockImportListSchema.safeParse(getQuery(event))
   if (!query.success) {
     throw createError({ statusCode: 400, statusMessage: 'Invalid import list parameters' })
@@ -22,6 +23,11 @@ export default defineEventHandler(async (event) => {
     reference: vehicleImports.reference,
     type: vehicleImports.type,
     customerReference: customers.reference,
+    hasSignedAgreement: session.role === 'ceo' && type === 'customer_specific'
+      ? sql<boolean>`EXISTS (
+        SELECT 1 FROM ${customerImportAgreements} WHERE ${customerImportAgreements.importId} = ${vehicleImports.id}
+      )`.mapWith(Boolean)
+      : sql<null>`NULL`,
     status: vehicleImports.status,
     vehicleId: vehicleImports.vehicleId,
     billOfLadingApprovedAt: vehicleImports.billOfLadingApprovedAt,

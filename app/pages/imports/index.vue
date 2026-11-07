@@ -44,6 +44,7 @@ const orderForPurchase = ref<Draft | null>(null)
 const importForBillOfLading = ref<Draft | null>(null)
 const importForShipment = ref<Draft | null>(null)
 const importForRelease = ref<Draft | null>(null)
+const importForAgreement = ref<Draft | null>(null)
 const dateMilestoneForm = ref<{
   draft: Draft
   milestone: 'sri-lanka-arrival' | 'customs-clearance'
@@ -51,7 +52,7 @@ const dateMilestoneForm = ref<{
 } | null>(null)
 const hasOpenForm = computed(() => Boolean(
   draftUnderReview.value || orderForPurchase.value || importForBillOfLading.value
-  || importForShipment.value || dateMilestoneForm.value || importForRelease.value,
+  || importForShipment.value || dateMilestoneForm.value || importForRelease.value || importForAgreement.value,
 ))
 const recordedVehicle = ref<{ id: string, reference: string } | null>(null)
 const decision = ref<'approve' | 'reject'>('approve')
@@ -86,6 +87,18 @@ async function reloadDrafts() {
 async function reloadAfterRelease() {
   importForRelease.value = null
   await reloadDrafts()
+}
+
+async function reloadAfterAgreement() {
+  importForAgreement.value = null
+  await reloadDrafts()
+}
+
+async function agreementUploaded() {
+  if (importForAgreement.value) {
+    decisionNotice.value = `Signed agreement uploaded for ${importForAgreement.value.reference}.`
+  }
+  await reloadAfterAgreement()
 }
 
 function stockReleased() {
@@ -228,6 +241,16 @@ const decisionDateFormatter = new Intl.DateTimeFormat('en-GB', {
       </UButton>
     </div>
     <p v-if="decisionNotice" role="status">{{ decisionNotice }}</p>
+    <CustomerImportAgreementForm
+      v-if="importForAgreement && session?.role === 'ceo'"
+      :import-id="importForAgreement.id"
+      :reference="importForAgreement.reference"
+      :version="importForAgreement.version"
+      :has-signed-agreement="importForAgreement.hasSignedAgreement === true"
+      @uploaded="agreementUploaded"
+      @reload="reloadAfterAgreement"
+      @close="importForAgreement = null"
+    />
     <CompanyStockReleaseForm
       v-if="importForRelease && session?.role === 'ceo'"
       :import-id="importForRelease.id"
@@ -339,6 +362,14 @@ const decisionDateFormatter = new Intl.DateTimeFormat('en-GB', {
         <li v-for="draft in data.imports" :key="draft.id" class="space-y-1 py-3">
           <p class="font-medium">{{ draft.reference }} · <span class="capitalize">{{ draft.status }}</span></p>
           <p v-if="draft.customerReference" class="text-sm">Customer {{ draft.customerReference }}</p>
+          <div v-if="session?.role === 'ceo' && draft.type === 'customer_specific' && draft.status === 'draft'" class="flex flex-wrap items-center gap-2">
+            <UButton variant="outline" :disabled="hasOpenForm" @click="importForAgreement = draft">
+              {{ draft.hasSignedAgreement ? 'Upload new agreement version' : 'Upload signed agreement' }}
+            </UButton>
+            <a v-if="draft.hasSignedAgreement" :href="`/api/imports/${draft.id}/agreement`" download class="text-sm text-primary underline">
+              Download latest agreement
+            </a>
+          </div>
           <p class="whitespace-pre-wrap break-words">{{ draft.vehicleRequirements }}</p>
           <p class="text-sm text-muted">Created {{ createdFormatter.format(draft.createdAt) }} (Sri Lanka time)</p>
           <NuxtLink v-if="draft.vehicleId" :to="`/inventory/vehicles/${draft.vehicleId}`" class="text-sm text-primary underline">
