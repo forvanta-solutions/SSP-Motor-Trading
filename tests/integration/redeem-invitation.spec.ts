@@ -16,6 +16,8 @@ import { reservations } from '../../database/schema/reservations'
 import { vehicleImports } from '../../database/schema/vehicle-imports'
 import { customerImportTerms } from '../../database/schema/customer-import-terms'
 import { customerImportAgreements } from '../../database/schema/customer-import-agreements'
+import { importPayments } from '../../database/schema/import-payments'
+import { recordCashImportAdvance } from '../../server/services/imports/record-cash-import-advance'
 import { recordCustomerImportAgreement } from '../../server/services/imports/record-customer-import-agreement'
 import { decideImportOrder } from '../../server/services/imports/decide-import-order'
 import { createCustomerImport } from '../../server/services/imports/create-customer-import'
@@ -188,7 +190,7 @@ it('registers one customer and one audit event for competing normalized phone nu
     .toMatchObject([{ entityType: 'customer', entityId: winner?.id, action: 'register' }])
 })
 
-it('confirms customer-specific imports only with an eligible CEO and complete customer documents', async ({ onTestFinished }) => {
+it('confirms eligible customer-specific imports and guards pending advance recording', async ({ onTestFinished }) => {
   const { userId } = await createFixture('valid')
   const now = Date.now()
   const sessionId = crypto.randomUUID()
@@ -266,6 +268,33 @@ it('confirms customer-specific imports only with an eligible CEO and complete cu
   expect(decisions.filter(Boolean)).toEqual([{ id: draft.id, status: 'confirmed', version: 3 }])
   expect(await db.select().from(vehicleImports).where(eq(vehicleImports.id, draft.id)).get())
     .toMatchObject({ status: 'confirmed', version: 3 })
+
+  const payment = {
+    stage: 'advance', payer: 'customer', method: 'cash', amountMinor: 300_000_000,
+    paymentDate: '2025-01-06', backdateReason: 'Synthetic payment entered later',
+  } as const
+  const first = { ...payment, submissionId: crypto.randomUUID() }
+  const second = { ...payment, submissionId: crypto.randomUUID() }
+  const payments = await Promise.all([
+    recordCashImportAdvance(db, sessionId, draft.id, first),
+    recordCashImportAdvance(db, sessionId, draft.id, second),
+  ])
+  const winner = payments.find(result => result !== null)
+  expect(payments.filter(Boolean)).toHaveLength(1)
+  if (!winner) throw new Error('Expected one pending advance')
+  expect(winner.reference).toMatch(/^PAY-\d{4}-\d{6}$/)
+  expect(await recordCashImportAdvance(db, sessionId, draft.id, {
+    ...payment, amountMinor: 200_000_000, submissionId: winner.id,
+  })).toBeNull()
+  expect(await recordCashImportAdvance(db, sessionId, draft.id, {
+    ...payment, amountMinor: 200_000_000, submissionId: crypto.randomUUID(),
+  })).toMatchObject({ status: 'pending' })
+  const savedPayments = await db.select().from(importPayments).where(eq(importPayments.importId, draft.id))
+  expect(savedPayments).toHaveLength(2)
+  expect(savedPayments.every(row => row.status === 'pending')).toBe(true)
+  expect(savedPayments.reduce((total, row) => total + row.amountMinor, 0)).toBe(input.advanceMinor)
+  expect(await db.select().from(businessAuditEvents).where(eq(businessAuditEvents.entityId, winner.id)))
+    .toMatchObject([{ action: 'record_import_advance', actorId: userId }])
 }, 15_000)
 
 it('records one incoming vehicle for competing company-stock purchases', async () => {

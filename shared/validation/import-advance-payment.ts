@@ -8,6 +8,7 @@ export function createCashImportAdvanceSchema(now = Date.now()) {
   const today = formatColomboDateInput(now)
 
   return z.strictObject({
+    submissionId: z.uuid(),
     stage: z.literal('advance'),
     payer: z.literal('customer'),
     method: z.literal('cash'),

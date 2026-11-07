@@ -3,6 +3,7 @@ import { createCashImportAdvanceSchema } from '../../shared/validation/import-ad
 
 const schema = createCashImportAdvanceSchema(Date.parse('2026-12-10T19:00:00Z'))
 const payment = {
+  submissionId: '00000000-0000-4000-8000-000000000001',
   stage: 'advance',
   payer: 'customer',
   method: 'cash',
