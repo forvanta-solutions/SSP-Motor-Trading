@@ -68,7 +68,9 @@ async function submit() {
       errorMessage.value = 'Sign in as CEO or Staff to record a purchase.'
     } else {
       needsReload.value = true
-      errorMessage.value = 'Could not confirm the purchase. Reload the imports and check the Purchased list before retrying.'
+      errorMessage.value = code === 409
+        ? 'Reload imports and check the order, branch, and any advance that must be verified by the purchase date.'
+        : 'Could not confirm the purchase. Reload imports and check the Purchased list before retrying.'
     }
   } finally {
     saving.value = false

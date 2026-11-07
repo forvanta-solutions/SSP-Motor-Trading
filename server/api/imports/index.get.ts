@@ -2,6 +2,8 @@ import { and, desc, eq, isNotNull, isNull, sql } from 'drizzle-orm'
 import { customerImportAgreements } from '../../../database/schema/customer-import-agreements'
 import { customerImportTerms } from '../../../database/schema/customer-import-terms'
 import { customers } from '../../../database/schema/customers'
+import { importPaymentDecisions } from '../../../database/schema/import-payment-decisions'
+import { importPayments } from '../../../database/schema/import-payments'
 import { importShipments } from '../../../database/schema/import-shipments'
 import { vehicleImports } from '../../../database/schema/vehicle-imports'
 import { vehicles } from '../../../database/schema/vehicles'
@@ -29,6 +31,20 @@ export default defineEventHandler(async (event) => {
       )`.mapWith(Boolean)
       : sql<null>`NULL`,
     status: vehicleImports.status,
+    canRecordPurchase: sql<boolean>`
+      ${vehicleImports.status} = 'confirmed' AND (
+        ${vehicleImports.type} = 'company_stock' OR (
+          ${customers.id} IS NOT NULL AND ${customers.archivedAt} IS NULL
+          AND ${customerImportTerms.advanceMinor} = COALESCE((
+            SELECT SUM(${importPayments.amountMinor}) FROM ${importPayments}
+            JOIN ${importPaymentDecisions} ON ${importPaymentDecisions.paymentId} = ${importPayments.id}
+            WHERE ${importPayments.importId} = ${vehicleImports.id}
+              AND ${importPayments.stage} = 'advance' AND ${importPayments.payer} = 'customer'
+              AND ${importPayments.status} = 'verified' AND ${importPaymentDecisions.decision} = 'verify'
+          ), 0)
+        )
+      )
+    `.mapWith(Boolean),
     vehicleId: vehicleImports.vehicleId,
     billOfLadingApprovedAt: vehicleImports.billOfLadingApprovedAt,
     shipmentMethod: importShipments.method,

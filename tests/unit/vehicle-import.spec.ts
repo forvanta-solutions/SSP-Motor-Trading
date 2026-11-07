@@ -38,10 +38,11 @@ describe('company-stock import list validation', () => {
     expect(companyStockImportListSchema.parse({ status: 'completed' }).status).toBe('completed')
   })
 
-  it('limits the customer-specific list to drafts and confirmed orders', () => {
+  it('includes purchased customer orders and reserves the completed filter for company stock', () => {
     expect(companyStockImportListSchema.parse({ type: 'customer_specific' }).status).toBe('draft')
     expect(companyStockImportListSchema.safeParse({ type: 'customer_specific', status: 'confirmed' }).success).toBe(true)
-    expect(companyStockImportListSchema.safeParse({ type: 'customer_specific', status: 'purchased' }).success).toBe(false)
+    expect(companyStockImportListSchema.safeParse({ type: 'customer_specific', status: 'purchased' }).success).toBe(true)
+    expect(companyStockImportListSchema.safeParse({ type: 'customer_specific', status: 'completed' }).success).toBe(false)
   })
 })
 

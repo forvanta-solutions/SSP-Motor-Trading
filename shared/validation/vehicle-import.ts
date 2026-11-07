@@ -36,9 +36,9 @@ export const companyStockImportListSchema = z.object({
   page: z.string().regex(/^[1-9]\d{0,5}$/).transform(Number).pipe(z.number().max(100_000)).prefault('1'),
   search: z.string().trim().max(32).transform(value => value.toUpperCase()).default(''),
   status: z.enum(companyStockImportListStatuses).default('draft'),
-}).refine(input => input.type === 'company_stock' || input.status === 'draft' || input.status === 'confirmed', {
+}).refine(input => input.type === 'company_stock' || input.status !== 'completed', {
   path: ['status'],
-  message: 'Select draft or confirmed for customer-specific imports.',
+  message: 'Select draft, confirmed, or purchased for customer-specific imports.',
 })
 
 export const decideImportOrderSchema = z.strictObject({
