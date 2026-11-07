@@ -47,7 +47,7 @@ export const decideImportOrderSchema = z.strictObject({
   reason: z.string().trim().min(1).max(500),
 })
 
-export const recordCompanyStockPurchaseSchema = z.strictObject({
+export const recordImportPurchaseSchema = z.strictObject({
   version: z.number().int().positive().max(Number.MAX_SAFE_INTEGER - 1),
   purchaseDate: z.iso.date(),
   vehicle: vehicleIdentitySchema.pick({

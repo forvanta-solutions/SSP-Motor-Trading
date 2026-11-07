@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { companyStockImportListSchema, createCompanyStockImportSchema, decideImportOrderSchema, recordCompanyStockPurchaseSchema } from '../../shared/validation/vehicle-import'
+import { companyStockImportListSchema, createCompanyStockImportSchema, decideImportOrderSchema, recordImportPurchaseSchema } from '../../shared/validation/vehicle-import'
 
 describe('company-stock import draft validation', () => {
   it('trims vehicle requirements', () => {
@@ -57,13 +57,13 @@ describe('company-stock purchase validation', () => {
   }
 
   it('accepts a purchase date and normalizes vehicle identity', () => {
-    expect(recordCompanyStockPurchaseSchema.parse(purchase).vehicle)
+    expect(recordImportPurchaseSchema.parse(purchase).vehicle)
       .toMatchObject({ make: 'Toyota', model: 'Corolla' })
   })
 
   it('rejects impossible dates and acquisition-cost fields', () => {
-    expect(recordCompanyStockPurchaseSchema.safeParse({ ...purchase, purchaseDate: '2026-02-30' }).success).toBe(false)
-    expect(recordCompanyStockPurchaseSchema.safeParse({ ...purchase, acquisitionCost: 100 }).success).toBe(false)
+    expect(recordImportPurchaseSchema.safeParse({ ...purchase, purchaseDate: '2026-02-30' }).success).toBe(false)
+    expect(recordImportPurchaseSchema.safeParse({ ...purchase, acquisitionCost: 100 }).success).toBe(false)
   })
 })
 

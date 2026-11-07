@@ -1,6 +1,6 @@
 import { z } from 'zod'
-import { recordCompanyStockPurchaseSchema } from '../../../../shared/validation/vehicle-import'
-import { recordCompanyStockPurchase } from '../../../services/imports/record-company-stock-purchase'
+import { recordImportPurchaseSchema } from '../../../../shared/validation/vehicle-import'
+import { recordImportPurchase } from '../../../services/imports/record-import-purchase'
 import { requireLocalRole } from '../../../utils/local-role-guard'
 import { readAuthJson } from '../../../utils/read-auth-json'
 import { createValidationError } from '../../../utils/validation-error'
@@ -12,7 +12,7 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, statusMessage: 'Invalid import ID' })
   }
 
-  const input = recordCompanyStockPurchaseSchema.safeParse(await readAuthJson(event))
+  const input = recordImportPurchaseSchema.safeParse(await readAuthJson(event))
   if (!input.success) {
     throw createValidationError('imports.recordPurchase', input.error, {
       version: 'Reload the import to get its current version.',
@@ -25,7 +25,7 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, statusMessage: 'Purchase date cannot be in the future' })
   }
 
-  const result = await recordCompanyStockPurchase(db, session.id, id.data, input.data).catch((error: unknown) => {
+  const result = await recordImportPurchase(db, session.id, id.data, input.data).catch((error: unknown) => {
     let cause = error
     while (cause instanceof Error) {
       if (/UNIQUE constraint failed:[^\r\n]*vehicles_chassis_unique/i.test(cause.message)) {
@@ -36,7 +36,7 @@ export default defineEventHandler(async (event) => {
     throw error
   })
   if (!result) {
-    throw createError({ statusCode: 409, statusMessage: 'Import, branch, or session is no longer eligible for purchase' })
+    throw createError({ statusCode: 409, statusMessage: 'Check the confirmed order, branch, and any required verified customer advance' })
   }
 
   return result

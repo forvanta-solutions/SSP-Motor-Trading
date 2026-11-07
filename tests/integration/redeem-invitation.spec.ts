@@ -30,7 +30,8 @@ import { recordImportShipment } from '../../server/services/imports/record-impor
 import { recordSriLankaArrival } from '../../server/services/imports/record-sri-lanka-arrival'
 import { recordCustomsClearance } from '../../server/services/imports/record-customs-clearance'
 import { releaseCompanyStockImport } from '../../server/services/imports/release-company-stock-import'
-import { recordCompanyStockPurchase } from '../../server/services/imports/record-company-stock-purchase'
+import { recordImportPurchase } from '../../server/services/imports/record-import-purchase'
+import { formatColomboDateInput } from '../../shared/time/colombo'
 import { createReservation } from '../../server/services/reservations/create-reservation'
 import { cancelReservation } from '../../server/services/reservations/cancel-reservation'
 import { extendReservation } from '../../server/services/reservations/extend-reservation'
@@ -320,6 +321,31 @@ it('confirms eligible customer-specific imports and guards cash advance recordin
     .toMatchObject({ amountMinor: payment.amountMinor, status: 'verified', reference: winner.reference })
   expect(await db.select().from(importPayments).where(eq(importPayments.id, remainingPayment.id)).get())
     .toMatchObject({ status: 'rejected' })
+
+  const branchId = crypto.randomUUID()
+  await db.insert(branches).values({ id: branchId, name: 'Synthetic customer import branch' })
+  const purchase = {
+    version: 3,
+    purchaseDate: formatColomboDateInput(Date.now()),
+    vehicle: { branchId, make: 'Synthetic Import', model: draft.id },
+  }
+  expect(await recordImportPurchase(db, sessionId, draft.id, purchase)).toBeNull()
+  const replacement = await recordCashImportAdvance(db, sessionId, draft.id, {
+    ...payment, amountMinor: 200_000_000, submissionId: crypto.randomUUID(),
+  })
+  if (!replacement) throw new Error('Expected a replacement advance')
+  expect(await recordImportPurchase(db, sessionId, draft.id, purchase)).toBeNull()
+  expect(await decideCashImportAdvance(db, sessionId, draft.id, replacement.id, verify))
+    .toMatchObject({ status: 'verified' })
+  expect(await recordImportPurchase(db, sessionId, draft.id, { ...purchase, purchaseDate: '2025-01-07' }))
+    .toBeNull()
+  const purchased = await recordImportPurchase(db, sessionId, draft.id, purchase)
+  if (!purchased) throw new Error('Expected a customer-specific purchase')
+  expect(await db.select().from(vehicles).where(eq(vehicles.model, draft.id)))
+    .toMatchObject([{ id: purchased.vehicleId, availabilityRestriction: 'unavailable', publishedAt: null }])
+  expect(await db.select().from(vehicleAllocations).where(eq(vehicleAllocations.vehicleId, purchased.vehicleId)).get())
+    .toMatchObject({ ownerType: 'customer-import', ownerId: draft.id })
+  expect(await recordImportPurchase(db, sessionId, draft.id, purchase)).toBeNull()
 }, 15_000)
 
 it('records one incoming vehicle for competing company-stock purchases', async () => {
@@ -341,8 +367,8 @@ it('records one incoming vehicle for competing company-stock purchases', async (
   const vehicle = { branchId, make: 'Synthetic Import', model: importId }
   const input = { version: 2, purchaseDate: '2025-01-01', vehicle }
   const results = await Promise.all([
-    recordCompanyStockPurchase(db, sessionId, importId, input),
-    recordCompanyStockPurchase(db, sessionId, importId, input),
+    recordImportPurchase(db, sessionId, importId, input),
+    recordImportPurchase(db, sessionId, importId, input),
   ])
   expect(results.filter(Boolean)).toHaveLength(1)
   const winner = results.find(result => result !== null)

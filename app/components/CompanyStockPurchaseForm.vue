@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { getColomboBusinessDate } from '../../shared/time/colombo'
-import { recordCompanyStockPurchaseSchema } from '../../shared/validation/vehicle-import'
+import { recordImportPurchaseSchema } from '../../shared/validation/vehicle-import'
 
 const props = defineProps<{
   importId: string
@@ -37,7 +37,7 @@ async function submit() {
   if (saving.value || needsReload.value || branchStatus.value !== 'success') return
 
   const { purchaseDate, manufactureYear, ...vehicle } = draft
-  const input = recordCompanyStockPurchaseSchema.safeParse({
+  const input = recordImportPurchaseSchema.safeParse({
     version: props.version,
     purchaseDate,
     vehicle: { ...vehicle, manufactureYear: manufactureYear ? Number(manufactureYear) : null },
