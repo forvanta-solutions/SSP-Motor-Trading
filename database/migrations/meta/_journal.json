@@ -344,6 +344,13 @@
       "when": 1796852921377,
       "tag": "0048_customer_import_drafts",
       "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "6",
+      "when": 1796854011568,
+      "tag": "0049_customer_import_agreements",
+      "breakpoints": true
     }
   ]
 }

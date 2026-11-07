@@ -14,6 +14,8 @@ import { customers } from '../../database/schema/customers'
 import { reservations } from '../../database/schema/reservations'
 import { vehicleImports } from '../../database/schema/vehicle-imports'
 import { customerImportTerms } from '../../database/schema/customer-import-terms'
+import { customerImportAgreements } from '../../database/schema/customer-import-agreements'
+import { recordCustomerImportAgreement } from '../../server/services/imports/record-customer-import-agreement'
 import { createCustomerImport } from '../../server/services/imports/create-customer-import'
 import { importBillOfLadingDecisions } from '../../database/schema/import-bill-of-lading-decisions'
 import { importShipments } from '../../database/schema/import-shipments'
@@ -184,7 +186,7 @@ it('registers one customer and one audit event for competing normalized phone nu
     .toMatchObject([{ entityType: 'customer', entityId: winner?.id, action: 'register' }])
 })
 
-it('creates customer-specific drafts only for active customers and saves the terms and audit', async () => {
+it('creates customer-specific drafts and records agreements only for an eligible CEO and current version', async ({ onTestFinished }) => {
   const { userId } = await createFixture('valid')
   const now = Date.now()
   const sessionId = crypto.randomUUID()
@@ -218,6 +220,26 @@ it('creates customer-specific drafts only for active customers and saves the ter
   expect(await createCustomerImport(db, sessionId, input)).toBeNull()
   expect(await db.select().from(vehicleImports).where(eq(vehicleImports.createdBy, userId)))
     .toMatchObject([{ id: draft.id, status: 'draft', type: 'customer_specific' }])
+
+  const agreement = {
+    id: crypto.randomUUID(), importId: draft.id, version: 1,
+    objectKey: `customer-import-agreements/${crypto.randomUUID()}.pdf`, sizeBytes: 100,
+  }
+  await db.update(customers).set({ archivedAt: null }).where(eq(customers.id, customer.id))
+  expect(await recordCustomerImportAgreement(db, sessionId, agreement)).toBeNull()
+  onTestFinished(async () => {
+    await db.update(users).set({ role: 'staff' }).where(eq(users.id, userId))
+  })
+  await db.update(users).set({ role: 'ceo' }).where(eq(users.id, userId))
+  await db.update(userSessions).set({ mfaVerifiedAt: now }).where(eq(userSessions.id, sessionId))
+  expect(await recordCustomerImportAgreement(db, sessionId, agreement)).toEqual({ submitted: true, version: 2 })
+  expect(await recordCustomerImportAgreement(db, sessionId, agreement)).toBeNull()
+  expect(await db.select().from(vehicleImports).where(eq(vehicleImports.id, draft.id)).get())
+    .toMatchObject({ version: 2, status: 'draft' })
+  expect(await db.select().from(customerImportAgreements).where(eq(customerImportAgreements.importId, draft.id)))
+    .toMatchObject([{ id: agreement.id, importVersion: 2, submittedBy: userId }])
+  expect(await db.select().from(businessAuditEvents).where(eq(businessAuditEvents.id, agreement.id)))
+    .toMatchObject([{ action: 'submit_signed_import_agreement', previousVersion: 1, resultingVersion: 2 }])
 }, 15_000)
 
 it('records one incoming vehicle for competing company-stock purchases', async () => {
