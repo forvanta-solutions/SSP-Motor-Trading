@@ -90,3 +90,9 @@ export const releaseCompanyStockImportSchema = z.strictObject({
   version: z.number().int().positive().max(Number.MAX_SAFE_INTEGER - 1),
   reason: z.string().trim().min(1).max(500),
 })
+
+export const approveCustomerImportFinalPriceSchema = z.strictObject({
+  version: z.number().int().positive().max(Number.MAX_SAFE_INTEGER - 1),
+  amount: positiveLkrAmountSchema,
+  reason: z.string().trim().min(1).max(500),
+})

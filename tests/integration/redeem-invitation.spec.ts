@@ -15,6 +15,8 @@ import { customerIdDocuments } from '../../database/schema/customer-id-documents
 import { reservations } from '../../database/schema/reservations'
 import { vehicleImports } from '../../database/schema/vehicle-imports'
 import { customerImportTerms } from '../../database/schema/customer-import-terms'
+import { customerImportFinalPrices } from '../../database/schema/customer-import-final-prices'
+import { approveCustomerImportFinalPrice } from '../../server/services/imports/approve-customer-import-final-price'
 import { customerImportAgreements } from '../../database/schema/customer-import-agreements'
 import { importPayments } from '../../database/schema/import-payments'
 import { importPaymentDecisions } from '../../database/schema/import-payment-decisions'
@@ -364,6 +366,8 @@ it('confirms eligible customer-specific imports and guards cash advance recordin
     version: arrival.version, clearanceDate: milestoneDate,
   })
   if (!clearance) throw new Error('Expected customer import customs clearance')
+  const finalPrice = { version: clearance.version, amount: 4_600_000_000, reason: 'Final agreed selling price' }
+  expect(await approveCustomerImportFinalPrice(db, sessionId, draft.id, finalPrice)).toBeNull()
   expect(await recordBranchArrival(db, userId, purchased.vehicleId, 2, clearance.customsClearedAt)).toBe(true)
   expect(await releaseCompanyStockImport(db, sessionId, draft.id, {
     version: clearance.version, reason: 'Stock release must not apply to customer imports',
@@ -377,6 +381,25 @@ it('confirms eligible customer-specific imports and guards cash advance recordin
       customsClearedAt: clearance.customsClearedAt,
       branchArrivedAt: clearance.customsClearedAt,
     })
+  expect(await approveCustomerImportFinalPrice(db, sessionId, draft.id, {
+    ...finalPrice, amount: input.advanceMinor + input.downPaymentMinor - 1,
+  })).toBeNull()
+  await db.update(customerImportTerms).set({ priceBasis: 'fixed' }).where(eq(customerImportTerms.importId, draft.id))
+  expect(await approveCustomerImportFinalPrice(db, sessionId, draft.id, finalPrice)).toBeNull()
+  await db.update(customerImportTerms).set({ priceBasis: 'estimated' }).where(eq(customerImportTerms.importId, draft.id))
+  const approvals = await Promise.all([
+    approveCustomerImportFinalPrice(db, sessionId, draft.id, finalPrice),
+    approveCustomerImportFinalPrice(db, sessionId, draft.id, finalPrice),
+  ])
+  expect(approvals.filter(Boolean)).toEqual([{
+    id: draft.id, amountMinor: finalPrice.amount, version: clearance.version + 1,
+  }])
+  expect(await db.select().from(customerImportFinalPrices).where(eq(customerImportFinalPrices.importId, draft.id)))
+    .toMatchObject([{ amountMinor: finalPrice.amount, approvedBy: userId, reason: finalPrice.reason }])
+  expect(await db.select().from(customerImportTerms).where(eq(customerImportTerms.importId, draft.id)).get())
+    .toMatchObject({ sellingPriceMinor: input.sellingPriceMinor })
+  expect(await db.select().from(vehicleApprovedPrices).where(eq(vehicleApprovedPrices.vehicleId, purchased.vehicleId)))
+    .toHaveLength(0)
 }, 20_000)
 
 it('records one incoming vehicle for competing company-stock purchases', async () => {
