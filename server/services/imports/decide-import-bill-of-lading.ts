@@ -21,7 +21,7 @@ export async function decideImportBillOfLading(db: Database, sessionId: string, 
       FROM vehicle_imports
       JOIN user_sessions ON user_sessions.id = ?
       JOIN users ON users.id = user_sessions.user_id
-      WHERE vehicle_imports.id = ? AND vehicle_imports.type = 'company_stock'
+      WHERE vehicle_imports.id = ?
         AND vehicle_imports.status = 'purchased' AND vehicle_imports.version = ?
         AND vehicle_imports.bill_of_lading_approved_at IS NULL AND vehicle_imports.purchased_at <= ?
         AND users.role = 'ceo' AND users.activated_at IS NOT NULL AND users.disabled_at IS NULL

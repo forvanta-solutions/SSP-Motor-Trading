@@ -23,7 +23,7 @@ export async function recordCustomsClearance(db: Database, sessionId: string, im
       JOIN vehicles ON vehicles.id = vehicle_imports.vehicle_id
       JOIN user_sessions ON user_sessions.id = ?
       JOIN users ON users.id = user_sessions.user_id
-      WHERE vehicle_imports.id = ? AND vehicle_imports.type = 'company_stock'
+      WHERE vehicle_imports.id = ?
         AND vehicle_imports.status = 'purchased' AND vehicle_imports.version = ?
         AND import_shipments.arrived_in_sri_lanka_at <= ? AND vehicles.customs_cleared_at IS NULL
         AND (vehicles.branch_arrived_at IS NULL OR vehicles.branch_arrived_at >= ?)

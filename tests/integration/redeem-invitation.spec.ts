@@ -346,7 +346,38 @@ it('confirms eligible customer-specific imports and guards cash advance recordin
   expect(await db.select().from(vehicleAllocations).where(eq(vehicleAllocations.vehicleId, purchased.vehicleId)).get())
     .toMatchObject({ ownerType: 'customer-import', ownerId: draft.id })
   expect(await recordImportPurchase(db, sessionId, draft.id, purchase)).toBeNull()
-}, 15_000)
+
+  const milestoneDate = purchase.purchaseDate
+  const approval = await decideImportBillOfLading(db, sessionId, draft.id, {
+    version: purchased.version, decision: 'approve', decisionDate: milestoneDate,
+  })
+  if (!approval) throw new Error('Expected customer import Bill of Lading approval')
+  const shipment = await recordImportShipment(db, sessionId, draft.id, {
+    version: approval.version, method: 'container', shipmentDate: milestoneDate,
+  })
+  if (!shipment) throw new Error('Expected customer import shipment')
+  const arrival = await recordSriLankaArrival(db, sessionId, draft.id, {
+    version: shipment.version, arrivalDate: milestoneDate,
+  })
+  if (!arrival) throw new Error('Expected customer import Sri Lanka arrival')
+  const clearance = await recordCustomsClearance(db, sessionId, draft.id, {
+    version: arrival.version, clearanceDate: milestoneDate,
+  })
+  if (!clearance) throw new Error('Expected customer import customs clearance')
+  expect(await recordBranchArrival(db, userId, purchased.vehicleId, 2, clearance.customsClearedAt)).toBe(true)
+  expect(await releaseCompanyStockImport(db, sessionId, draft.id, {
+    version: clearance.version, reason: 'Stock release must not apply to customer imports',
+  })).toBeNull()
+  expect(await db.select().from(vehicleAllocations).where(eq(vehicleAllocations.vehicleId, purchased.vehicleId)).get())
+    .toMatchObject({ ownerType: 'customer-import', ownerId: draft.id })
+  expect(await db.select().from(vehicles).where(eq(vehicles.id, purchased.vehicleId)).get())
+    .toMatchObject({
+      availabilityRestriction: 'unavailable',
+      publishedAt: null,
+      customsClearedAt: clearance.customsClearedAt,
+      branchArrivedAt: clearance.customsClearedAt,
+    })
+}, 20_000)
 
 it('records one incoming vehicle for competing company-stock purchases', async () => {
   const { userId } = await createFixture('valid')

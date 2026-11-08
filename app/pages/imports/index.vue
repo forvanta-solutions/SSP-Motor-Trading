@@ -422,7 +422,7 @@ const decisionDateFormatter = new Intl.DateTimeFormat('en-GB', {
             Purchase requires an active customer and a fully verified advance.
           </p>
           <UButton
-            v-if="session?.role === 'ceo' && draft.type === 'company_stock' && draft.status === 'purchased' && draft.billOfLadingApprovedAt === null"
+            v-if="session?.role === 'ceo' && draft.status === 'purchased' && draft.billOfLadingApprovedAt === null"
             variant="outline"
             :disabled="hasOpenForm"
             @click="importForBillOfLading = draft"
@@ -430,7 +430,7 @@ const decisionDateFormatter = new Intl.DateTimeFormat('en-GB', {
             Review Bill of Lading
           </UButton>
           <UButton
-            v-if="(session?.role === 'ceo' || session?.role === 'staff') && draft.type === 'company_stock' && draft.status === 'purchased' && draft.billOfLadingApprovedAt !== null && draft.shippedAt === null"
+            v-if="(session?.role === 'ceo' || session?.role === 'staff') && draft.status === 'purchased' && draft.billOfLadingApprovedAt !== null && draft.shippedAt === null"
             variant="outline"
             :disabled="hasOpenForm"
             @click="importForShipment = draft"
@@ -438,7 +438,7 @@ const decisionDateFormatter = new Intl.DateTimeFormat('en-GB', {
             Record shipment
           </UButton>
           <UButton
-            v-if="(session?.role === 'ceo' || session?.role === 'staff') && draft.type === 'company_stock' && draft.status === 'purchased' && draft.shippedAt !== null && draft.arrivedInSriLankaAt === null"
+            v-if="(session?.role === 'ceo' || session?.role === 'staff') && draft.status === 'purchased' && draft.shippedAt !== null && draft.arrivedInSriLankaAt === null"
             variant="outline"
             :disabled="hasOpenForm"
             @click="dateMilestoneForm = { draft, milestone: 'sri-lanka-arrival', earliestAt: draft.shippedAt }"
@@ -446,7 +446,7 @@ const decisionDateFormatter = new Intl.DateTimeFormat('en-GB', {
             Record Sri Lanka arrival
           </UButton>
           <UButton
-            v-if="(session?.role === 'ceo' || session?.role === 'staff') && draft.type === 'company_stock' && draft.status === 'purchased' && draft.arrivedInSriLankaAt !== null && draft.customsClearedAt === null"
+            v-if="(session?.role === 'ceo' || session?.role === 'staff') && draft.status === 'purchased' && draft.arrivedInSriLankaAt !== null && draft.customsClearedAt === null"
             variant="outline"
             :disabled="hasOpenForm"
             @click="dateMilestoneForm = { draft, milestone: 'customs-clearance', earliestAt: draft.arrivedInSriLankaAt }"

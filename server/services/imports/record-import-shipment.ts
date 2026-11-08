@@ -21,7 +21,7 @@ export async function recordImportShipment(db: Database, sessionId: string, impo
       FROM vehicle_imports
       JOIN user_sessions ON user_sessions.id = ?
       JOIN users ON users.id = user_sessions.user_id
-      WHERE vehicle_imports.id = ? AND vehicle_imports.type = 'company_stock'
+      WHERE vehicle_imports.id = ?
         AND vehicle_imports.status = 'purchased' AND vehicle_imports.version = ?
         AND vehicle_imports.bill_of_lading_approved_at <= ?
         AND NOT EXISTS (SELECT 1 FROM import_shipments WHERE import_id = vehicle_imports.id)
