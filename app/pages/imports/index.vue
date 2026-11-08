@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatLkrMinorUnits } from '../../../shared/money/lkr'
 import { businessTimeZone } from '../../../shared/time/colombo'
 import { companyStockImportListStatuses, decideImportOrderSchema } from '../../../shared/validation/vehicle-import'
 
@@ -47,6 +48,7 @@ const importForBillOfLading = ref<Draft | null>(null)
 const importForShipment = ref<Draft | null>(null)
 const importForRelease = ref<Draft | null>(null)
 const importForAgreement = ref<Draft | null>(null)
+const importForFinalPrice = ref<Draft | null>(null)
 const dateMilestoneForm = ref<{
   draft: Draft
   milestone: 'sri-lanka-arrival' | 'customs-clearance'
@@ -54,7 +56,7 @@ const dateMilestoneForm = ref<{
 } | null>(null)
 const hasOpenForm = computed(() => Boolean(
   draftUnderReview.value || orderForPurchase.value || importForBillOfLading.value
-  || importForShipment.value || dateMilestoneForm.value || importForRelease.value || importForAgreement.value,
+  || importForShipment.value || dateMilestoneForm.value || importForRelease.value || importForAgreement.value || importForFinalPrice.value,
 ))
 const recordedVehicle = ref<{ id: string, reference: string } | null>(null)
 const decision = ref<'approve' | 'reject'>('approve')
@@ -94,6 +96,18 @@ async function reloadAfterRelease() {
 async function reloadAfterAgreement() {
   importForAgreement.value = null
   await reloadDrafts()
+}
+
+async function reloadAfterFinalPrice() {
+  importForFinalPrice.value = null
+  await reloadDrafts()
+}
+
+async function finalPriceApproved(amountMinor: number) {
+  if (importForFinalPrice.value) {
+    decisionNotice.value = `Final price of LKR ${formatLkrMinorUnits(amountMinor)} approved for ${importForFinalPrice.value.reference}.`
+  }
+  await reloadAfterFinalPrice()
 }
 
 async function agreementUploaded() {
@@ -246,6 +260,18 @@ const decisionDateFormatter = new Intl.DateTimeFormat('en-GB', {
       </UButton>
     </div>
     <p v-if="decisionNotice" role="status">{{ decisionNotice }}</p>
+    <CustomerImportFinalPriceForm
+      v-if="session?.role === 'ceo' && importForFinalPrice?.priceBasis && importForFinalPrice.agreedPriceMinor !== null && importForFinalPrice.minimumPriceMinor !== null"
+      :import-id="importForFinalPrice.id"
+      :reference="importForFinalPrice.reference"
+      :version="importForFinalPrice.version"
+      :price-basis="importForFinalPrice.priceBasis"
+      :agreed-price-minor="importForFinalPrice.agreedPriceMinor"
+      :minimum-price-minor="importForFinalPrice.minimumPriceMinor"
+      @approved="finalPriceApproved"
+      @reload="reloadAfterFinalPrice"
+      @close="importForFinalPrice = null"
+    />
     <CustomerImportAgreementForm
       v-if="importForAgreement && session?.role === 'ceo'"
       :import-id="importForAgreement.id"
@@ -402,6 +428,9 @@ const decisionDateFormatter = new Intl.DateTimeFormat('en-GB', {
           <p v-if="draft.releasedAt !== null" class="text-sm">
             Released on {{ decisionDateFormatter.format(draft.releasedAt) }}
           </p>
+          <p v-if="session?.role === 'ceo' && draft.finalPriceMinor !== null" class="text-sm">
+            Approved final price LKR {{ formatLkrMinorUnits(draft.finalPriceMinor) }}
+          </p>
           <UButton
             v-if="session?.role === 'ceo' && draft.status === 'draft'"
             variant="outline"
@@ -452,6 +481,14 @@ const decisionDateFormatter = new Intl.DateTimeFormat('en-GB', {
             @click="dateMilestoneForm = { draft, milestone: 'customs-clearance', earliestAt: draft.arrivedInSriLankaAt }"
           >
             Record customs clearance
+          </UButton>
+          <UButton
+            v-if="session?.role === 'ceo' && draft.type === 'customer_specific' && draft.status === 'purchased' && draft.branchArrivedAt !== null && draft.customsClearedAt !== null && draft.finalPriceMinor === null"
+            variant="outline"
+            :disabled="hasOpenForm"
+            @click="importForFinalPrice = draft"
+          >
+            Approve final price
           </UButton>
           <UButton
             v-if="session?.role === 'ceo' && draft.type === 'company_stock' && draft.status === 'purchased' && draft.customsClearedAt !== null && draft.branchArrivedAt !== null"

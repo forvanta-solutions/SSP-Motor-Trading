@@ -1,5 +1,6 @@
 import { and, desc, eq, isNotNull, isNull, sql } from 'drizzle-orm'
 import { customerImportAgreements } from '../../../database/schema/customer-import-agreements'
+import { customerImportFinalPrices } from '../../../database/schema/customer-import-final-prices'
 import { customerImportTerms } from '../../../database/schema/customer-import-terms'
 import { customers } from '../../../database/schema/customers'
 import { importPaymentDecisions } from '../../../database/schema/import-payment-decisions'
@@ -20,11 +21,19 @@ export default defineEventHandler(async (event) => {
   }
 
   const { page, search, status, type } = query.data
+  const canViewPrices = session.role === 'ceo' && type === 'customer_specific' && status === 'purchased'
+  setResponseHeader(event, 'Cache-Control', 'private, no-store')
   const rows = await db.select({
     id: vehicleImports.id,
     reference: vehicleImports.reference,
     type: vehicleImports.type,
     customerReference: customers.reference,
+    priceBasis: canViewPrices ? customerImportTerms.priceBasis : sql<null>`NULL`,
+    agreedPriceMinor: canViewPrices ? customerImportTerms.sellingPriceMinor : sql<null>`NULL`,
+    minimumPriceMinor: canViewPrices
+      ? sql<number | null>`${customerImportTerms.advanceMinor} + ${customerImportTerms.downPaymentMinor}`.mapWith(Number)
+      : sql<null>`NULL`,
+    finalPriceMinor: canViewPrices ? customerImportFinalPrices.amountMinor : sql<null>`NULL`,
     hasSignedAgreement: session.role === 'ceo' && type === 'customer_specific'
       ? sql<boolean>`EXISTS (
         SELECT 1 FROM ${customerImportAgreements} WHERE ${customerImportAgreements.importId} = ${vehicleImports.id}
@@ -58,6 +67,7 @@ export default defineEventHandler(async (event) => {
     createdAt: vehicleImports.createdAt,
   }).from(vehicleImports)
     .leftJoin(customerImportTerms, eq(customerImportTerms.importId, vehicleImports.id))
+    .leftJoin(customerImportFinalPrices, eq(customerImportFinalPrices.importId, vehicleImports.id))
     .leftJoin(customers, eq(customers.id, customerImportTerms.customerId))
     .leftJoin(importShipments, eq(importShipments.importId, vehicleImports.id))
     .leftJoin(vehicles, eq(vehicles.id, vehicleImports.vehicleId))
