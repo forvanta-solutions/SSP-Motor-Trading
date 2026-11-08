@@ -40,8 +40,9 @@ export default defineEventHandler(async (event) => {
       )`.mapWith(Boolean)
       : sql<null>`NULL`,
     status: vehicleImports.status,
+    heldAt: vehicleImports.heldAt,
     canRecordPurchase: sql<boolean>`
-      ${vehicleImports.status} = 'confirmed' AND (
+      ${vehicleImports.status} = 'confirmed' AND ${vehicleImports.heldAt} IS NULL AND (
         ${vehicleImports.type} = 'company_stock' OR (
           ${customers.id} IS NOT NULL AND ${customers.archivedAt} IS NULL
           AND ${customerImportTerms.advanceMinor} = COALESCE((

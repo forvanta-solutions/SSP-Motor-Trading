@@ -96,3 +96,9 @@ export const approveCustomerImportFinalPriceSchema = z.strictObject({
   amount: positiveLkrAmountSchema,
   reason: z.string().trim().min(1).max(500),
 })
+
+export const changeImportHoldSchema = z.strictObject({
+  version: z.number().int().positive().max(Number.MAX_SAFE_INTEGER - 1),
+  action: z.enum(['hold', 'resume']),
+  reason: z.string().trim().min(1).max(500),
+})

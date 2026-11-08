@@ -29,7 +29,7 @@ export async function approveCustomerImportFinalPrice(
       JOIN user_sessions ON user_sessions.id = ?
       JOIN users ON users.id = user_sessions.user_id
       WHERE vehicle_imports.id = ? AND vehicle_imports.type = 'customer_specific'
-        AND vehicle_imports.status = 'purchased' AND vehicle_imports.version = ?
+        AND vehicle_imports.status = 'purchased' AND vehicle_imports.version = ? AND vehicle_imports.held_at IS NULL
         AND customers.archived_at IS NULL
         AND vehicles.customs_cleared_at <= vehicles.branch_arrived_at AND vehicles.branch_arrived_at <= ?
         AND (customer_import_terms.price_basis = 'estimated' OR customer_import_terms.selling_price_minor = ?)

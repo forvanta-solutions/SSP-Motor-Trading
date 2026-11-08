@@ -1,0 +1,1 @@
+ALTER TABLE `vehicle_imports` ADD `held_at` integer;

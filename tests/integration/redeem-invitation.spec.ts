@@ -17,6 +17,7 @@ import { vehicleImports } from '../../database/schema/vehicle-imports'
 import { customerImportTerms } from '../../database/schema/customer-import-terms'
 import { customerImportFinalPrices } from '../../database/schema/customer-import-final-prices'
 import { approveCustomerImportFinalPrice } from '../../server/services/imports/approve-customer-import-final-price'
+import { changeImportHold } from '../../server/services/imports/change-import-hold'
 import { customerImportAgreements } from '../../database/schema/customer-import-agreements'
 import { importPayments } from '../../database/schema/import-payments'
 import { importPaymentDecisions } from '../../database/schema/import-payment-decisions'
@@ -350,8 +351,23 @@ it('confirms eligible customer-specific imports and guards cash advance recordin
   expect(await recordImportPurchase(db, sessionId, draft.id, purchase)).toBeNull()
 
   const milestoneDate = purchase.purchaseDate
+  const hold = { version: purchased.version, action: 'hold', reason: 'Synthetic hold' } as const
+  const held = await changeImportHold(db, sessionId, draft.id, hold)
+  if (!held) throw new Error('Expected customer import hold')
+  expect(held.heldAt).toBeTypeOf('number')
+  expect(await changeImportHold(db, sessionId, draft.id, hold)).toBeNull()
+  expect(await decideImportBillOfLading(db, sessionId, draft.id, {
+    version: held.version, decision: 'approve', decisionDate: milestoneDate,
+  })).toBeNull()
+  expect(await db.select().from(vehicleAllocations).where(eq(vehicleAllocations.vehicleId, purchased.vehicleId)).get())
+    .toMatchObject({ ownerType: 'customer-import', ownerId: draft.id })
+  const resumed = await changeImportHold(db, sessionId, draft.id, {
+    version: held.version, action: 'resume', reason: 'Synthetic resume',
+  })
+  if (!resumed) throw new Error('Expected customer import resume')
+  expect(resumed.heldAt).toBeNull()
   const approval = await decideImportBillOfLading(db, sessionId, draft.id, {
-    version: purchased.version, decision: 'approve', decisionDate: milestoneDate,
+    version: resumed.version, decision: 'approve', decisionDate: milestoneDate,
   })
   if (!approval) throw new Error('Expected customer import Bill of Lading approval')
   const shipment = await recordImportShipment(db, sessionId, draft.id, {

@@ -28,7 +28,7 @@ export async function recordImportPurchase(db: Database, sessionId: string, impo
       JOIN user_sessions ON user_sessions.id = ?
       JOIN users ON users.id = user_sessions.user_id
       WHERE vehicle_imports.id = ?
-        AND vehicle_imports.status = 'confirmed' AND vehicle_imports.version = ?
+        AND vehicle_imports.status = 'confirmed' AND vehicle_imports.version = ? AND vehicle_imports.held_at IS NULL
         AND (vehicle_imports.type = 'company_stock' OR (
           vehicle_imports.type = 'customer_specific' AND EXISTS (
             SELECT 1 FROM customer_import_terms
