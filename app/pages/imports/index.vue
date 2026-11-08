@@ -49,6 +49,7 @@ const importForShipment = ref<Draft | null>(null)
 const importForRelease = ref<Draft | null>(null)
 const importForAgreement = ref<Draft | null>(null)
 const importForFinalPrice = ref<Draft | null>(null)
+const importForHold = ref<Draft | null>(null)
 const dateMilestoneForm = ref<{
   draft: Draft
   milestone: 'sri-lanka-arrival' | 'customs-clearance'
@@ -56,7 +57,8 @@ const dateMilestoneForm = ref<{
 } | null>(null)
 const hasOpenForm = computed(() => Boolean(
   draftUnderReview.value || orderForPurchase.value || importForBillOfLading.value
-  || importForShipment.value || dateMilestoneForm.value || importForRelease.value || importForAgreement.value || importForFinalPrice.value,
+  || importForShipment.value || dateMilestoneForm.value || importForRelease.value
+  || importForAgreement.value || importForFinalPrice.value || importForHold.value,
 ))
 const recordedVehicle = ref<{ id: string, reference: string } | null>(null)
 const decision = ref<'approve' | 'reject'>('approve')
@@ -101,6 +103,20 @@ async function reloadAfterAgreement() {
 async function reloadAfterFinalPrice() {
   importForFinalPrice.value = null
   await reloadDrafts()
+}
+
+async function reloadAfterHold() {
+  importForHold.value = null
+  await reloadDrafts()
+}
+
+async function holdChanged() {
+  const order = importForHold.value
+  if (order) {
+    decisionNotice.value = order.heldAt === null ? `${order.reference} placed on hold.` : `${order.reference} resumed.`
+  }
+  clearNuxtData('operational-vehicle-details')
+  await reloadAfterHold()
 }
 
 async function finalPriceApproved(amountMinor: number) {
@@ -260,6 +276,16 @@ const decisionDateFormatter = new Intl.DateTimeFormat('en-GB', {
       </UButton>
     </div>
     <p v-if="decisionNotice" role="status">{{ decisionNotice }}</p>
+    <ImportHoldForm
+      v-if="session?.role === 'ceo' && importForHold"
+      :import-id="importForHold.id"
+      :reference="importForHold.reference"
+      :version="importForHold.version"
+      :action="importForHold.heldAt === null ? 'hold' : 'resume'"
+      @saved="holdChanged"
+      @reload="reloadAfterHold"
+      @close="importForHold = null"
+    />
     <CustomerImportFinalPriceForm
       v-if="session?.role === 'ceo' && importForFinalPrice?.priceBasis && importForFinalPrice.agreedPriceMinor !== null && importForFinalPrice.minimumPriceMinor !== null"
       :import-id="importForFinalPrice.id"
@@ -392,6 +418,7 @@ const decisionDateFormatter = new Intl.DateTimeFormat('en-GB', {
       <ul v-else class="divide-y divide-default">
         <li v-for="draft in data.imports" :key="draft.id" class="space-y-1 py-3">
           <p class="font-medium">{{ draft.reference }} · <span class="capitalize">{{ draft.status }}</span></p>
+          <UBadge v-if="draft.heldAt !== null" color="warning" variant="subtle">On hold</UBadge>
           <p v-if="draft.customerReference" class="text-sm">Customer {{ draft.customerReference }}</p>
           <div v-if="session?.role === 'ceo' && draft.type === 'customer_specific'" class="flex flex-wrap items-center gap-2">
             <UButton v-if="draft.status === 'draft'" variant="outline" :disabled="hasOpenForm" @click="importForAgreement = draft">
@@ -404,7 +431,7 @@ const decisionDateFormatter = new Intl.DateTimeFormat('en-GB', {
           <p class="whitespace-pre-wrap break-words">{{ draft.vehicleRequirements }}</p>
           <p class="text-sm text-muted">Created {{ createdFormatter.format(draft.createdAt) }} (Sri Lanka time)</p>
           <NuxtLink v-if="draft.vehicleId" :to="`/inventory/vehicles/${draft.vehicleId}`" class="text-sm text-primary underline">
-            {{ draft.customsClearedAt !== null && draft.branchArrivedAt === null ? 'Open vehicle to record branch arrival' : 'View vehicle' }}
+            {{ draft.heldAt === null && draft.customsClearedAt !== null && draft.branchArrivedAt === null ? 'Open vehicle to record branch arrival' : 'View vehicle' }}
           </NuxtLink>
           <p v-if="draft.status === 'purchased' || draft.status === 'completed'" class="text-sm">
             <template v-if="draft.billOfLadingApprovedAt !== null">
@@ -447,11 +474,11 @@ const decisionDateFormatter = new Intl.DateTimeFormat('en-GB', {
           >
             Record purchase
           </UButton>
-          <p v-if="draft.type === 'customer_specific' && draft.status === 'confirmed' && !draft.canRecordPurchase" class="text-sm text-muted">
+          <p v-if="draft.type === 'customer_specific' && draft.status === 'confirmed' && draft.heldAt === null && !draft.canRecordPurchase" class="text-sm text-muted">
             Purchase requires an active customer and a fully verified advance.
           </p>
           <UButton
-            v-if="session?.role === 'ceo' && draft.status === 'purchased' && draft.billOfLadingApprovedAt === null"
+            v-if="session?.role === 'ceo' && draft.status === 'purchased' && draft.heldAt === null && draft.billOfLadingApprovedAt === null"
             variant="outline"
             :disabled="hasOpenForm"
             @click="importForBillOfLading = draft"
@@ -459,7 +486,7 @@ const decisionDateFormatter = new Intl.DateTimeFormat('en-GB', {
             Review Bill of Lading
           </UButton>
           <UButton
-            v-if="(session?.role === 'ceo' || session?.role === 'staff') && draft.status === 'purchased' && draft.billOfLadingApprovedAt !== null && draft.shippedAt === null"
+            v-if="(session?.role === 'ceo' || session?.role === 'staff') && draft.status === 'purchased' && draft.heldAt === null && draft.billOfLadingApprovedAt !== null && draft.shippedAt === null"
             variant="outline"
             :disabled="hasOpenForm"
             @click="importForShipment = draft"
@@ -467,7 +494,7 @@ const decisionDateFormatter = new Intl.DateTimeFormat('en-GB', {
             Record shipment
           </UButton>
           <UButton
-            v-if="(session?.role === 'ceo' || session?.role === 'staff') && draft.status === 'purchased' && draft.shippedAt !== null && draft.arrivedInSriLankaAt === null"
+            v-if="(session?.role === 'ceo' || session?.role === 'staff') && draft.status === 'purchased' && draft.heldAt === null && draft.shippedAt !== null && draft.arrivedInSriLankaAt === null"
             variant="outline"
             :disabled="hasOpenForm"
             @click="dateMilestoneForm = { draft, milestone: 'sri-lanka-arrival', earliestAt: draft.shippedAt }"
@@ -475,7 +502,7 @@ const decisionDateFormatter = new Intl.DateTimeFormat('en-GB', {
             Record Sri Lanka arrival
           </UButton>
           <UButton
-            v-if="(session?.role === 'ceo' || session?.role === 'staff') && draft.status === 'purchased' && draft.arrivedInSriLankaAt !== null && draft.customsClearedAt === null"
+            v-if="(session?.role === 'ceo' || session?.role === 'staff') && draft.status === 'purchased' && draft.heldAt === null && draft.arrivedInSriLankaAt !== null && draft.customsClearedAt === null"
             variant="outline"
             :disabled="hasOpenForm"
             @click="dateMilestoneForm = { draft, milestone: 'customs-clearance', earliestAt: draft.arrivedInSriLankaAt }"
@@ -483,7 +510,7 @@ const decisionDateFormatter = new Intl.DateTimeFormat('en-GB', {
             Record customs clearance
           </UButton>
           <UButton
-            v-if="session?.role === 'ceo' && draft.type === 'customer_specific' && draft.status === 'purchased' && draft.branchArrivedAt !== null && draft.customsClearedAt !== null && draft.finalPriceMinor === null"
+            v-if="session?.role === 'ceo' && draft.type === 'customer_specific' && draft.status === 'purchased' && draft.heldAt === null && draft.branchArrivedAt !== null && draft.customsClearedAt !== null && draft.finalPriceMinor === null"
             variant="outline"
             :disabled="hasOpenForm"
             @click="importForFinalPrice = draft"
@@ -491,12 +518,20 @@ const decisionDateFormatter = new Intl.DateTimeFormat('en-GB', {
             Approve final price
           </UButton>
           <UButton
-            v-if="session?.role === 'ceo' && draft.type === 'company_stock' && draft.status === 'purchased' && draft.customsClearedAt !== null && draft.branchArrivedAt !== null"
+            v-if="session?.role === 'ceo' && draft.type === 'company_stock' && draft.status === 'purchased' && draft.heldAt === null && draft.customsClearedAt !== null && draft.branchArrivedAt !== null"
             variant="outline"
             :disabled="hasOpenForm"
             @click="importForRelease = draft"
           >
             Release to company stock
+          </UButton>
+          <UButton
+            v-if="session?.role === 'ceo' && (draft.status === 'confirmed' || draft.status === 'purchased')"
+            variant="outline"
+            :disabled="hasOpenForm"
+            @click="importForHold = draft"
+          >
+            {{ draft.heldAt === null ? 'Place on hold' : 'Resume import' }}
           </UButton>
         </li>
       </ul>

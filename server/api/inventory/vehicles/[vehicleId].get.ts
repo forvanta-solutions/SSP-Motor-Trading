@@ -48,6 +48,10 @@ export default defineEventHandler(async (event) => {
     requiresCustomsClearance: sql<boolean>`EXISTS (
       SELECT 1 FROM ${vehicleImports} WHERE ${vehicleImports.vehicleId} = ${vehicles.id}
     )`.mapWith(Boolean),
+    importOnHold: sql<boolean>`EXISTS (
+      SELECT 1 FROM ${vehicleImports}
+      WHERE ${vehicleImports.vehicleId} = ${vehicles.id} AND ${vehicleImports.heldAt} IS NOT NULL
+    )`.mapWith(Boolean),
     version: vehicles.version,
     publishedAt: vehicles.publishedAt,
     availabilityRestriction: vehicles.availabilityRestriction,
