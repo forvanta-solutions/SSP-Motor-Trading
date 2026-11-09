@@ -107,3 +107,8 @@ export const cancelImportSchema = z.strictObject({
   version: z.number().int().positive().max(Number.MAX_SAFE_INTEGER - 1),
   reason: z.string().trim().min(1).max(500),
 })
+
+export const revokeImportTrackingSchema = z.strictObject({
+  version: z.number().int().positive().max(Number.MAX_SAFE_INTEGER - 1),
+  reason: z.string().trim().min(1).max(500),
+})

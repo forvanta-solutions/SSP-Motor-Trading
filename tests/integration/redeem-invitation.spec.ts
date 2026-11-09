@@ -19,6 +19,7 @@ import { customerImportFinalPrices } from '../../database/schema/customer-import
 import { approveCustomerImportFinalPrice } from '../../server/services/imports/approve-customer-import-final-price'
 import { changeImportHold } from '../../server/services/imports/change-import-hold'
 import { cancelImport } from '../../server/services/imports/cancel-import'
+import { revokeImportTracking } from '../../server/services/imports/revoke-import-tracking'
 import { customerImportAgreements } from '../../database/schema/customer-import-agreements'
 import { importPayments } from '../../database/schema/import-payments'
 import { importPaymentDecisions } from '../../database/schema/import-payment-decisions'
@@ -417,7 +418,22 @@ it('confirms eligible customer-specific imports and guards cash advance recordin
     .toMatchObject({ sellingPriceMinor: input.sellingPriceMinor })
   expect(await db.select().from(vehicleApprovedPrices).where(eq(vehicleApprovedPrices.vehicleId, purchased.vehicleId)))
     .toHaveLength(0)
-  const cancellation = { version: clearance.version + 1, reason: 'Synthetic customer cancellation' }
+  const revocation = { version: clearance.version + 1, reason: 'Synthetic tracking revocation' }
+  const revocations = await Promise.all([
+    revokeImportTracking(db, sessionId, draft.id, revocation),
+    revokeImportTracking(db, sessionId, draft.id, revocation),
+  ])
+  const revoked = revocations.find(result => result !== null)
+  if (!revoked) throw new Error('Expected customer import tracking revocation')
+  expect(revocations.filter(Boolean)).toHaveLength(1)
+  expect(await revokeImportTracking(db, sessionId, draft.id, { ...revocation, version: revoked.version })).toBeNull()
+  expect(await db.select().from(vehicleImports).where(eq(vehicleImports.id, draft.id)).get())
+    .toMatchObject({ trackingRevokedAt: revoked.trackingRevokedAt, status: 'purchased', cancelledAt: null })
+  expect(await db.select().from(businessAuditEvents).where(and(
+    eq(businessAuditEvents.entityId, draft.id),
+    eq(businessAuditEvents.action, 'revoke_tracking'),
+  ))).toMatchObject([{ reason: revocation.reason, actorId: userId }])
+  const cancellation = { version: revoked.version, reason: 'Synthetic customer cancellation' }
   const cancellations = await Promise.all([
     cancelImport(db, sessionId, draft.id, cancellation),
     cancelImport(db, sessionId, draft.id, cancellation),

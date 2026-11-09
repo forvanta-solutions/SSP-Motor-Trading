@@ -1,0 +1,1 @@
+ALTER TABLE `vehicle_imports` ADD `tracking_revoked_at` integer;

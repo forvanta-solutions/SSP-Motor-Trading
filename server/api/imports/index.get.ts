@@ -42,6 +42,9 @@ export default defineEventHandler(async (event) => {
     status: vehicleImports.status,
     heldAt: vehicleImports.heldAt,
     cancelledAt: vehicleImports.cancelledAt,
+    trackingRevokedAt: session.role === 'ceo' && type === 'customer_specific'
+      ? vehicleImports.trackingRevokedAt
+      : sql<null>`NULL`,
     canRecordPurchase: sql<boolean>`
       ${vehicleImports.status} = 'confirmed' AND ${vehicleImports.heldAt} IS NULL AND ${vehicleImports.cancelledAt} IS NULL AND (
         ${vehicleImports.type} = 'company_stock' OR (
