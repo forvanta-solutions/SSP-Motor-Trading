@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { changeImportHoldSchema } from '../../shared/validation/vehicle-import'
+import { cancelImportSchema, changeImportHoldSchema } from '../../shared/validation/vehicle-import'
 
-const props = defineProps<{ importId: string, reference: string, version: number, action: 'hold' | 'resume' }>()
+const props = defineProps<{ importId: string, reference: string, version: number, action: 'hold' | 'resume' | 'cancel' }>()
 const emit = defineEmits<{ close: [], reload: [], saved: [] }>()
-const actionLabel = computed(() => props.action === 'hold' ? 'Place on hold' : 'Resume import')
+const actionLabels = { hold: 'Place on hold', resume: 'Resume import', cancel: 'Cancel import' }
+const actionLabel = computed(() => actionLabels[props.action])
 const reason = ref('')
 const saving = ref(false)
 const needsReload = ref(false)
@@ -18,28 +19,32 @@ onBeforeRouteLeave(canLeave)
 async function submit() {
   if (saving.value || needsReload.value) return
 
-  const input = changeImportHoldSchema.safeParse({ version: props.version, action: props.action, reason: reason.value })
+  const body = { version: props.version, reason: reason.value }
+  const cancelling = props.action === 'cancel'
+  const input = cancelling
+    ? cancelImportSchema.safeParse(body)
+    : changeImportHoldSchema.safeParse({ ...body, action: props.action })
   if (!input.success) {
     errorMessage.value = 'Enter a reason of up to 500 characters.'
     return
   }
-  const prompt = props.action === 'hold' ? 'Place this import on hold' : 'Resume this import'
-  if (!window.confirm(`${prompt} (${props.reference})?`)) return
+  if (!window.confirm(`${actionLabel.value} ${props.reference}?`)) return
 
   saving.value = true
   errorMessage.value = ''
   try {
-    await $fetch(`/api/imports/${props.importId}/hold`, { method: 'POST', body: input.data, retry: 0 })
+    const endpoint = cancelling ? 'cancel' : 'hold'
+    await $fetch(`/api/imports/${props.importId}/${endpoint}`, { method: 'POST', body: input.data, retry: 0 })
     emit('saved')
   } catch (error: unknown) {
     const code = error instanceof Error && 'statusCode' in error ? error.statusCode : undefined
     if (code === 400) {
       errorMessage.value = 'Check the reason and try again.'
     } else if (code === 401 || code === 403) {
-      errorMessage.value = 'Sign in as CEO to hold or resume an import.'
+      errorMessage.value = 'Sign in as CEO to change the import status.'
     } else {
       needsReload.value = true
-      errorMessage.value = 'Could not confirm the change. Reload imports and check the current hold status.'
+      errorMessage.value = 'Could not confirm the change. Reload imports and check the current status before trying again.'
     }
   } finally {
     saving.value = false
@@ -52,13 +57,16 @@ async function submit() {
     <template #header>
       <h2 class="text-lg font-semibold">{{ actionLabel }} · {{ reference }}</h2>
     </template>
+    <p v-if="action === 'cancel'" class="mb-4 text-sm">
+      Cancellation stops the import workflow. Any vehicle allocation and payment history will be retained.
+    </p>
     <form class="space-y-4" @submit.prevent="submit">
       <UFormField label="Reason" required>
         <UTextarea v-model="reason" class="w-full" :maxlength="500" :disabled="saving || needsReload" required />
       </UFormField>
       <p v-if="errorMessage" role="alert" class="text-error">{{ errorMessage }}</p>
       <UButton v-if="needsReload" type="button" variant="outline" @click="emit('reload')">Reload imports</UButton>
-      <UButton v-else type="submit" :loading="saving" :disabled="saving">{{ actionLabel }}</UButton>
+      <UButton v-else type="submit" :color="action === 'cancel' ? 'error' : 'primary'" :loading="saving" :disabled="saving">{{ actionLabel }}</UButton>
     </form>
     <template #footer>
       <UButton type="button" variant="ghost" :disabled="saving" @click="canLeave() && emit('close')">Close form</UButton>

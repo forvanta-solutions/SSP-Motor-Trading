@@ -49,7 +49,7 @@ const importForShipment = ref<Draft | null>(null)
 const importForRelease = ref<Draft | null>(null)
 const importForAgreement = ref<Draft | null>(null)
 const importForFinalPrice = ref<Draft | null>(null)
-const importForHold = ref<Draft | null>(null)
+const lifecycleForm = ref<{ draft: Draft, action: 'hold' | 'resume' | 'cancel' } | null>(null)
 const dateMilestoneForm = ref<{
   draft: Draft
   milestone: 'sri-lanka-arrival' | 'customs-clearance'
@@ -58,7 +58,7 @@ const dateMilestoneForm = ref<{
 const hasOpenForm = computed(() => Boolean(
   draftUnderReview.value || orderForPurchase.value || importForBillOfLading.value
   || importForShipment.value || dateMilestoneForm.value || importForRelease.value
-  || importForAgreement.value || importForFinalPrice.value || importForHold.value,
+  || importForAgreement.value || importForFinalPrice.value || lifecycleForm.value,
 ))
 const recordedVehicle = ref<{ id: string, reference: string } | null>(null)
 const decision = ref<'approve' | 'reject'>('approve')
@@ -105,18 +105,23 @@ async function reloadAfterFinalPrice() {
   await reloadDrafts()
 }
 
-async function reloadAfterHold() {
-  importForHold.value = null
+async function reloadAfterLifecycleAction() {
+  lifecycleForm.value = null
   await reloadDrafts()
 }
 
-async function holdChanged() {
-  const order = importForHold.value
-  if (order) {
-    decisionNotice.value = order.heldAt === null ? `${order.reference} placed on hold.` : `${order.reference} resumed.`
-  }
+async function lifecycleActionSaved() {
+  const form = lifecycleForm.value
+  if (!form) return
+  const outcomes = { hold: 'placed on hold', resume: 'resumed', cancel: 'cancelled' }
+  decisionNotice.value = `${form.draft.reference} ${outcomes[form.action]}.`
   clearNuxtData('operational-vehicle-details')
-  await reloadAfterHold()
+  if (form.action === 'cancel') {
+    lifecycleForm.value = null
+    statusFilter.value = 'cancelled'
+  } else {
+    await reloadAfterLifecycleAction()
+  }
 }
 
 async function finalPriceApproved(amountMinor: number) {
@@ -276,15 +281,15 @@ const decisionDateFormatter = new Intl.DateTimeFormat('en-GB', {
       </UButton>
     </div>
     <p v-if="decisionNotice" role="status">{{ decisionNotice }}</p>
-    <ImportHoldForm
-      v-if="session?.role === 'ceo' && importForHold"
-      :import-id="importForHold.id"
-      :reference="importForHold.reference"
-      :version="importForHold.version"
-      :action="importForHold.heldAt === null ? 'hold' : 'resume'"
-      @saved="holdChanged"
-      @reload="reloadAfterHold"
-      @close="importForHold = null"
+    <ImportLifecycleActionForm
+      v-if="session?.role === 'ceo' && lifecycleForm"
+      :import-id="lifecycleForm.draft.id"
+      :reference="lifecycleForm.draft.reference"
+      :version="lifecycleForm.draft.version"
+      :action="lifecycleForm.action"
+      @saved="lifecycleActionSaved"
+      @reload="reloadAfterLifecycleAction"
+      @close="lifecycleForm = null"
     />
     <CustomerImportFinalPriceForm
       v-if="session?.role === 'ceo' && importForFinalPrice?.priceBasis && importForFinalPrice.agreedPriceMinor !== null && importForFinalPrice.minimumPriceMinor !== null"
@@ -532,9 +537,18 @@ const decisionDateFormatter = new Intl.DateTimeFormat('en-GB', {
             v-if="session?.role === 'ceo' && (draft.status === 'confirmed' || draft.status === 'purchased')"
             variant="outline"
             :disabled="hasOpenForm"
-            @click="importForHold = draft"
+            @click="lifecycleForm = { draft, action: draft.heldAt === null ? 'hold' : 'resume' }"
           >
             {{ draft.heldAt === null ? 'Place on hold' : 'Resume import' }}
+          </UButton>
+          <UButton
+            v-if="session?.role === 'ceo' && draft.status !== 'completed' && draft.status !== 'cancelled'"
+            color="error"
+            variant="outline"
+            :disabled="hasOpenForm"
+            @click="lifecycleForm = { draft, action: 'cancel' }"
+          >
+            Cancel import
           </UButton>
         </li>
       </ul>

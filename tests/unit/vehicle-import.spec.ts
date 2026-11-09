@@ -44,6 +44,10 @@ describe('company-stock import list validation', () => {
     expect(companyStockImportListSchema.safeParse({ type: 'customer_specific', status: 'purchased' }).success).toBe(true)
     expect(companyStockImportListSchema.safeParse({ type: 'customer_specific', status: 'completed' }).success).toBe(false)
   })
+
+  it.each(['company_stock', 'customer_specific'])('accepts cancelled history for %s imports', (type) => {
+    expect(companyStockImportListSchema.parse({ type, status: 'cancelled' }).status).toBe('cancelled')
+  })
 })
 
 describe('company-stock purchase validation', () => {
