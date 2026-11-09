@@ -52,6 +52,10 @@ export default defineEventHandler(async (event) => {
       SELECT 1 FROM ${vehicleImports}
       WHERE ${vehicleImports.vehicleId} = ${vehicles.id} AND ${vehicleImports.heldAt} IS NOT NULL
     )`.mapWith(Boolean),
+    importCancelled: sql<boolean>`EXISTS (
+      SELECT 1 FROM ${vehicleImports}
+      WHERE ${vehicleImports.vehicleId} = ${vehicles.id} AND ${vehicleImports.cancelledAt} IS NOT NULL
+    )`.mapWith(Boolean),
     version: vehicles.version,
     publishedAt: vehicles.publishedAt,
     availabilityRestriction: vehicles.availabilityRestriction,

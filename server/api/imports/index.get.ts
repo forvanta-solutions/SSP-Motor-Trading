@@ -41,8 +41,9 @@ export default defineEventHandler(async (event) => {
       : sql<null>`NULL`,
     status: vehicleImports.status,
     heldAt: vehicleImports.heldAt,
+    cancelledAt: vehicleImports.cancelledAt,
     canRecordPurchase: sql<boolean>`
-      ${vehicleImports.status} = 'confirmed' AND ${vehicleImports.heldAt} IS NULL AND (
+      ${vehicleImports.status} = 'confirmed' AND ${vehicleImports.heldAt} IS NULL AND ${vehicleImports.cancelledAt} IS NULL AND (
         ${vehicleImports.type} = 'company_stock' OR (
           ${customers.id} IS NOT NULL AND ${customers.archivedAt} IS NULL
           AND ${customerImportTerms.advanceMinor} = COALESCE((
@@ -74,7 +75,8 @@ export default defineEventHandler(async (event) => {
     .leftJoin(vehicles, eq(vehicles.id, vehicleImports.vehicleId))
     .where(and(
       eq(vehicleImports.type, type),
-      eq(vehicleImports.status, status === 'completed' ? 'purchased' : status),
+      status === 'cancelled' ? isNotNull(vehicleImports.cancelledAt) : isNull(vehicleImports.cancelledAt),
+      status === 'cancelled' ? undefined : eq(vehicleImports.status, status === 'completed' ? 'purchased' : status),
       status === 'completed' ? isNotNull(vehicleImports.releasedAt) : isNull(vehicleImports.releasedAt),
       search ? sql`instr(${vehicleImports.reference}, ${search}) > 0` : undefined,
     ))
@@ -84,7 +86,7 @@ export default defineEventHandler(async (event) => {
 
   const imports = rows.slice(0, pageSize).map(row => ({
     ...row,
-    status: row.releasedAt === null ? row.status : 'completed' as const,
+    status: row.cancelledAt !== null ? 'cancelled' as const : row.releasedAt !== null ? 'completed' as const : row.status,
   }))
   return { imports, hasNextPage: rows.length > pageSize }
 })

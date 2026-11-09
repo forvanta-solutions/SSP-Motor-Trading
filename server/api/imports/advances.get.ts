@@ -28,6 +28,7 @@ export default defineEventHandler(async (event) => {
       id: vehicleImports.id,
       reference: vehicleImports.reference,
       status: vehicleImports.status,
+      cancelledAt: vehicleImports.cancelledAt,
       requiredMinor: customerImportTerms.advanceMinor,
       verifiedMinor: sql<number>`COALESCE(SUM(CASE WHEN ${importPayments.status} = 'verified' THEN ${importPayments.amountMinor} END), 0)`.mapWith(Number),
       pendingMinor: sql<number>`COALESCE(SUM(CASE WHEN ${importPayments.status} = 'pending' THEN ${importPayments.amountMinor} END), 0)`.mapWith(Number),

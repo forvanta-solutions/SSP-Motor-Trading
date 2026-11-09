@@ -88,7 +88,7 @@ function handleSaveError(error: unknown) {
 async function recordCashAdvance() {
   const draft = cashDraft.value
   const importOrder = data.value?.import
-  if (!draft || importOrder?.status !== 'confirmed' || !canView.value || saving.value || needsReload.value) return
+  if (!draft || importOrder?.status !== 'confirmed' || importOrder.cancelledAt !== null || !canView.value || saving.value || needsReload.value) return
 
   const body = { ...draft, stage: 'advance' as const, payer: 'customer' as const, method: 'cash' as const }
   const input = createCashImportAdvanceSchema().safeParse(body)
@@ -188,6 +188,7 @@ const dateFormatter = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', ti
         <UCard>
           <template #header>
             <h2 class="font-semibold">{{ data.import.reference }}</h2>
+            <p v-if="data.import.cancelledAt !== null" class="text-sm text-muted">Cancelled import</p>
           </template>
           <dl class="grid gap-3 sm:grid-cols-2">
             <div><dt>Agreed advance</dt><dd>LKR {{ formatLkrMinorUnits(data.import.requiredMinor) }}</dd></div>
@@ -196,7 +197,7 @@ const dateFormatter = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', ti
             <div><dt>Remaining to verify</dt><dd>LKR {{ formatLkrMinorUnits(data.import.remainingMinor) }}</dd></div>
           </dl>
         </UCard>
-        <UButton v-if="data.import.status === 'confirmed' && availableMinor > 0" :disabled="activeForm || saving" @click="openCashForm">
+        <UButton v-if="data.import.status === 'confirmed' && data.import.cancelledAt === null && availableMinor > 0" :disabled="activeForm || saving" @click="openCashForm">
           Record cash advance
         </UButton>
         <UCard v-if="cashDraft || decisionDraft">

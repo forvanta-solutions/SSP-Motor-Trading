@@ -26,6 +26,7 @@ export async function recordCustomerImportAgreement(db: Database, sessionId: str
       JOIN users ON users.id = user_sessions.user_id
       WHERE vehicle_imports.id = ? AND vehicle_imports.type = 'customer_specific'
         AND vehicle_imports.status = 'draft' AND vehicle_imports.version = ?
+        AND vehicle_imports.cancelled_at IS NULL
         AND customers.archived_at IS NULL
         AND users.role = 'ceo' AND users.activated_at IS NOT NULL AND users.disabled_at IS NULL
         AND user_sessions.mfa_verified_at IS NOT NULL AND user_sessions.revoked_at IS NULL

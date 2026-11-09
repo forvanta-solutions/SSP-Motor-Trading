@@ -23,6 +23,7 @@ export async function recordCashImportAdvance(db: Database, sessionId: string, i
       JOIN users ON users.id = user_sessions.user_id
       WHERE vehicle_imports.id = ? AND vehicle_imports.type = 'customer_specific'
         AND vehicle_imports.status = 'confirmed' AND customers.archived_at IS NULL
+        AND vehicle_imports.cancelled_at IS NULL
         AND users.role IN ('ceo', 'manager')
         AND (users.role <> 'ceo' OR user_sessions.mfa_verified_at IS NOT NULL)
         AND users.activated_at IS NOT NULL AND users.disabled_at IS NULL

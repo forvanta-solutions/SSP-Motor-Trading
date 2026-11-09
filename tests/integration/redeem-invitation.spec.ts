@@ -18,6 +18,7 @@ import { customerImportTerms } from '../../database/schema/customer-import-terms
 import { customerImportFinalPrices } from '../../database/schema/customer-import-final-prices'
 import { approveCustomerImportFinalPrice } from '../../server/services/imports/approve-customer-import-final-price'
 import { changeImportHold } from '../../server/services/imports/change-import-hold'
+import { cancelImport } from '../../server/services/imports/cancel-import'
 import { customerImportAgreements } from '../../database/schema/customer-import-agreements'
 import { importPayments } from '../../database/schema/import-payments'
 import { importPaymentDecisions } from '../../database/schema/import-payment-decisions'
@@ -416,6 +417,28 @@ it('confirms eligible customer-specific imports and guards cash advance recordin
     .toMatchObject({ sellingPriceMinor: input.sellingPriceMinor })
   expect(await db.select().from(vehicleApprovedPrices).where(eq(vehicleApprovedPrices.vehicleId, purchased.vehicleId)))
     .toHaveLength(0)
+  const cancellation = { version: clearance.version + 1, reason: 'Synthetic customer cancellation' }
+  const cancellations = await Promise.all([
+    cancelImport(db, sessionId, draft.id, cancellation),
+    cancelImport(db, sessionId, draft.id, cancellation),
+  ])
+  const cancelled = cancellations.find(result => result !== null)
+  if (!cancelled) throw new Error('Expected a customer import cancellation')
+  expect(cancellations.filter(Boolean)).toHaveLength(1)
+  expect(await changeImportHold(db, sessionId, draft.id, {
+    version: cancelled.version, action: 'hold', reason: 'Cancelled imports cannot be held',
+  })).toBeNull()
+  expect(await releaseCompanyStockImport(db, sessionId, draft.id, {
+    version: cancelled.version, reason: 'Cancelled customer stock remains allocated',
+  })).toBeNull()
+  expect(await db.select().from(vehicleAllocations).where(eq(vehicleAllocations.vehicleId, purchased.vehicleId)).get())
+    .toMatchObject({ ownerType: 'customer-import', ownerId: draft.id })
+  expect(await db.select().from(importPayments).where(eq(importPayments.id, winner.id)).get())
+    .toMatchObject({ status: 'verified', reference: winner.reference })
+  expect(await db.select().from(businessAuditEvents).where(and(
+    eq(businessAuditEvents.entityId, draft.id),
+    eq(businessAuditEvents.action, 'cancel_import'),
+  ))).toMatchObject([{ reason: cancellation.reason, actorId: userId, resultingVersion: cancelled.version }])
 }, 20_000)
 
 it('records one incoming vehicle for competing company-stock purchases', async () => {

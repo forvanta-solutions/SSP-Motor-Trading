@@ -29,7 +29,7 @@ export const createCustomerImportSchema = createCompanyStockImportSchema.extend(
   finalBalanceMinor: sellingPrice - advance - downPayment,
 }))
 
-export const companyStockImportListStatuses = ['draft', 'confirmed', 'purchased', 'completed'] as const
+export const companyStockImportListStatuses = ['draft', 'confirmed', 'purchased', 'completed', 'cancelled'] as const
 
 export const companyStockImportListSchema = z.object({
   type: z.enum(['company_stock', 'customer_specific']).default('company_stock'),
@@ -38,7 +38,7 @@ export const companyStockImportListSchema = z.object({
   status: z.enum(companyStockImportListStatuses).default('draft'),
 }).refine(input => input.type === 'company_stock' || input.status !== 'completed', {
   path: ['status'],
-  message: 'Select draft, confirmed, or purchased for customer-specific imports.',
+  message: 'Select draft, confirmed, purchased, or cancelled for customer-specific imports.',
 })
 
 export const decideImportOrderSchema = z.strictObject({
@@ -100,5 +100,10 @@ export const approveCustomerImportFinalPriceSchema = z.strictObject({
 export const changeImportHoldSchema = z.strictObject({
   version: z.number().int().positive().max(Number.MAX_SAFE_INTEGER - 1),
   action: z.enum(['hold', 'resume']),
+  reason: z.string().trim().min(1).max(500),
+})
+
+export const cancelImportSchema = z.strictObject({
+  version: z.number().int().positive().max(Number.MAX_SAFE_INTEGER - 1),
   reason: z.string().trim().min(1).max(500),
 })

@@ -24,6 +24,7 @@ export async function decideImportOrder(db: Database, sessionId: string, importI
       JOIN users ON users.id = user_sessions.user_id
       WHERE vehicle_imports.id = ?
         AND vehicle_imports.status = 'draft' AND vehicle_imports.version = ?
+        AND vehicle_imports.cancelled_at IS NULL
         AND (
           vehicle_imports.type = 'company_stock'
           OR (vehicle_imports.type = 'customer_specific' AND (

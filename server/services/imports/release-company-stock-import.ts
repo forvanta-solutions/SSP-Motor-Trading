@@ -22,6 +22,7 @@ export async function releaseCompanyStockImport(db: Database, sessionId: string,
       WHERE vehicle_imports.id = ? AND vehicle_imports.type = 'company_stock'
         AND vehicle_imports.status = 'purchased' AND vehicle_imports.version = ?
         AND vehicle_imports.released_at IS NULL AND vehicle_imports.held_at IS NULL
+        AND vehicle_imports.cancelled_at IS NULL
         AND vehicles.customs_cleared_at <= vehicles.branch_arrived_at AND vehicles.branch_arrived_at <= ?
         AND vehicles.availability_restriction = 'unavailable'
         AND NOT EXISTS (SELECT 1 FROM vehicle_allocations WHERE vehicle_id = vehicles.id)

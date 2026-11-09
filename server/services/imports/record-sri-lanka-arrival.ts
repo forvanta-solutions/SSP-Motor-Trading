@@ -24,6 +24,7 @@ export async function recordSriLankaArrival(db: Database, sessionId: string, imp
       JOIN users ON users.id = user_sessions.user_id
       WHERE vehicle_imports.id = ?
         AND vehicle_imports.status = 'purchased' AND vehicle_imports.version = ? AND vehicle_imports.held_at IS NULL
+        AND vehicle_imports.cancelled_at IS NULL
         AND import_shipments.shipped_at <= ? AND import_shipments.arrived_in_sri_lanka_at IS NULL
         AND users.role IN ('ceo', 'staff')
         AND (users.role <> 'ceo' OR user_sessions.mfa_verified_at IS NOT NULL)

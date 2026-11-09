@@ -48,7 +48,7 @@ const arrivalDate = ref('')
 const canRecordBranchArrival = computed(() => {
   const current = vehicle.value
   return current?.branchArrivedAt === null
-    && !current.importOnHold
+    && !current.importOnHold && !current.importCancelled
     && (!current.requiresCustomsClearance || current.customsClearedAt !== null)
 })
 const earliestBranchArrival = computed(() => {
@@ -300,9 +300,9 @@ async function cancelEdit() {
         <dd>{{ formatMilestoneDate(vehicle.branchArrivedAt) }}</dd>
         <dt>Customs clearance</dt>
         <dd>{{ formatMilestoneDate(vehicle.customsClearedAt) }}</dd>
-        <template v-if="vehicle.importOnHold">
+        <template v-if="vehicle.importOnHold || vehicle.importCancelled">
           <dt>Import status</dt>
-          <dd>On hold</dd>
+          <dd>{{ vehicle.importCancelled ? 'Cancelled' : 'On hold' }}</dd>
         </template>
         <template v-for="field in specificationFields" :key="field.key">
           <dt>{{ field.label }}</dt>

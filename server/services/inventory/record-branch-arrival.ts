@@ -19,7 +19,8 @@ export async function recordBranchArrival(
       FROM vehicles
       WHERE id = ? AND version = ? AND branch_arrived_at IS NULL
         AND NOT EXISTS (
-          SELECT 1 FROM vehicle_imports WHERE vehicle_id = vehicles.id AND held_at IS NOT NULL
+          SELECT 1 FROM vehicle_imports
+          WHERE vehicle_id = vehicles.id AND (held_at IS NOT NULL OR cancelled_at IS NOT NULL)
         )
         AND (
           NOT EXISTS (SELECT 1 FROM vehicle_imports WHERE vehicle_id = vehicles.id)

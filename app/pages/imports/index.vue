@@ -431,7 +431,7 @@ const decisionDateFormatter = new Intl.DateTimeFormat('en-GB', {
           <p class="whitespace-pre-wrap break-words">{{ draft.vehicleRequirements }}</p>
           <p class="text-sm text-muted">Created {{ createdFormatter.format(draft.createdAt) }} (Sri Lanka time)</p>
           <NuxtLink v-if="draft.vehicleId" :to="`/inventory/vehicles/${draft.vehicleId}`" class="text-sm text-primary underline">
-            {{ draft.heldAt === null && draft.customsClearedAt !== null && draft.branchArrivedAt === null ? 'Open vehicle to record branch arrival' : 'View vehicle' }}
+            {{ draft.status === 'purchased' && draft.heldAt === null && draft.customsClearedAt !== null && draft.branchArrivedAt === null ? 'Open vehicle to record branch arrival' : 'View vehicle' }}
           </NuxtLink>
           <p v-if="draft.status === 'purchased' || draft.status === 'completed'" class="text-sm">
             <template v-if="draft.billOfLadingApprovedAt !== null">
@@ -454,6 +454,9 @@ const decisionDateFormatter = new Intl.DateTimeFormat('en-GB', {
           </p>
           <p v-if="draft.releasedAt !== null" class="text-sm">
             Released on {{ decisionDateFormatter.format(draft.releasedAt) }}
+          </p>
+          <p v-if="draft.cancelledAt !== null" class="text-sm">
+            Cancelled on {{ decisionDateFormatter.format(draft.cancelledAt) }}
           </p>
           <p v-if="session?.role === 'ceo' && draft.finalPriceMinor !== null" class="text-sm">
             Approved final price LKR {{ formatLkrMinorUnits(draft.finalPriceMinor) }}
