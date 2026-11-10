@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { defaultDownPaymentLkr } from '../money/lkr'
 import { positiveLkrAmountSchema } from './lkr-amount'
 import { vehicleIdentitySchema } from './vehicle-identity'
 
@@ -7,7 +8,7 @@ export const createCompanyStockImportSchema = z.strictObject({
   vehicleRequirements: z.string().trim().min(1).max(2000),
 })
 
-export const defaultImportDownPaymentLkr = '35000000.00'
+export const defaultImportDownPaymentLkr = defaultDownPaymentLkr
 
 export const createCustomerImportSchema = createCompanyStockImportSchema.extend({
   type: z.literal('customer_specific'),

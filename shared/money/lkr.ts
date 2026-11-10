@@ -1,3 +1,5 @@
+export const defaultDownPaymentLkr = '35000000.00'
+
 // Use decimal text at the input boundary and safe integer cents for storage.
 export function parseLkrMinorUnits(amount: string): number | null {
   const match = /^(\d{1,14})(?:\.(\d{1,2}))?$/.exec(amount.trim())

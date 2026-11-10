@@ -1,0 +1,56 @@
+import { z } from 'zod'
+import { defaultDownPaymentLkr } from '../money/lkr'
+import { formatColomboDateInput } from '../time/colombo'
+import { positiveLkrAmountSchema } from './lkr-amount'
+
+const optionalText = z.string().trim().max(2000).transform(value => value || null).nullish()
+const commonQuotationSchema = z.strictObject({
+  customerId: z.uuid(),
+  quotedPrice: positiveLkrAmountSchema,
+  validThrough: z.iso.date(),
+  downPayment: positiveLkrAmountSchema.prefault(defaultDownPaymentLkr),
+  downPaymentTiming: z.string().trim().min(1).max(500),
+  finalSettlementSource: z.enum(['customer', 'finance_company', 'both']),
+  warranty: optionalText,
+  deliveryEstimate: optionalText,
+  terms: optionalText,
+})
+
+export function createQuotationDraftSchema(now = Date.now()) {
+  const today = formatColomboDateInput(now)
+  return z.discriminatedUnion('type', [
+    commonQuotationSchema.extend({
+      type: z.literal('local'),
+      vehicleId: z.uuid(),
+      priceBasis: z.literal('fixed'),
+    }),
+    commonQuotationSchema.extend({
+      type: z.literal('import'),
+      vehicleRequirements: z.string().trim().min(1).max(2000),
+      priceBasis: z.enum(['fixed', 'estimated']),
+      advance: positiveLkrAmountSchema,
+    }),
+  ]).superRefine((quote, context) => {
+    if (quote.validThrough < today) {
+      context.addIssue({ code: 'custom', path: ['validThrough'], message: 'Choose today or a future Sri Lanka date.' })
+    }
+    const advance = quote.type === 'import' ? quote.advance : 0
+    if (quote.downPayment > quote.quotedPrice - advance) {
+      context.addIssue({
+        code: 'custom', path: ['downPayment'],
+        message: 'Enter a down payment that fits within the quoted price after any advance.',
+      })
+    }
+  }).transform(({ quotedPrice, downPayment, ...details }) => {
+    const amountsAndExpiry = {
+      quotedPriceMinor: quotedPrice,
+      downPaymentMinor: downPayment,
+      expiresAt: Date.parse(`${details.validThrough}T00:00:00+05:30`) + 24 * 60 * 60 * 1000,
+    }
+    if (details.type === 'import') {
+      const { advance, ...importQuote } = details
+      return { ...importQuote, ...amountsAndExpiry, advanceMinor: advance, finalBalanceMinor: quotedPrice - advance - downPayment }
+    }
+    return { ...details, ...amountsAndExpiry, advanceMinor: 0, finalBalanceMinor: quotedPrice - downPayment }
+  })
+}
