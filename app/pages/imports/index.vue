@@ -49,7 +49,7 @@ const importForShipment = ref<Draft | null>(null)
 const importForRelease = ref<Draft | null>(null)
 const importForAgreement = ref<Draft | null>(null)
 const importForFinalPrice = ref<Draft | null>(null)
-const lifecycleForm = ref<{ draft: Draft, action: 'hold' | 'resume' | 'cancel' } | null>(null)
+const lifecycleForm = ref<{ draft: Draft, action: 'hold' | 'resume' | 'cancel' | 'revoke-tracking' } | null>(null)
 const dateMilestoneForm = ref<{
   draft: Draft
   milestone: 'sri-lanka-arrival' | 'customs-clearance'
@@ -114,8 +114,12 @@ async function lifecycleActionSaved() {
   const form = lifecycleForm.value
   if (!form) return
   const outcomes = { hold: 'placed on hold', resume: 'resumed', cancel: 'cancelled' }
-  decisionNotice.value = `${form.draft.reference} ${outcomes[form.action]}.`
-  clearNuxtData('operational-vehicle-details')
+  if (form.action === 'revoke-tracking') {
+    decisionNotice.value = `Customer tracking revoked for ${form.draft.reference}.`
+  } else {
+    decisionNotice.value = `${form.draft.reference} ${outcomes[form.action]}.`
+    clearNuxtData('operational-vehicle-details')
+  }
   if (form.action === 'cancel') {
     lifecycleForm.value = null
     statusFilter.value = 'cancelled'
@@ -463,6 +467,9 @@ const decisionDateFormatter = new Intl.DateTimeFormat('en-GB', {
           <p v-if="draft.cancelledAt !== null" class="text-sm">
             Cancelled on {{ decisionDateFormatter.format(draft.cancelledAt) }}
           </p>
+          <p v-if="session?.role === 'ceo' && draft.trackingRevokedAt !== null" class="text-sm">
+            Customer tracking revoked on {{ decisionDateFormatter.format(draft.trackingRevokedAt) }}
+          </p>
           <p v-if="session?.role === 'ceo' && draft.finalPriceMinor !== null" class="text-sm">
             Approved final price LKR {{ formatLkrMinorUnits(draft.finalPriceMinor) }}
           </p>
@@ -549,6 +556,14 @@ const decisionDateFormatter = new Intl.DateTimeFormat('en-GB', {
             @click="lifecycleForm = { draft, action: 'cancel' }"
           >
             Cancel import
+          </UButton>
+          <UButton
+            v-if="session?.role === 'ceo' && draft.type === 'customer_specific' && (draft.status === 'confirmed' || draft.status === 'purchased') && draft.trackingRevokedAt === null"
+            variant="outline"
+            :disabled="hasOpenForm"
+            @click="lifecycleForm = { draft, action: 'revoke-tracking' }"
+          >
+            Revoke customer tracking
           </UButton>
         </li>
       </ul>
