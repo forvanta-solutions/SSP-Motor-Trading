@@ -54,7 +54,12 @@ Status: Phases 1–5 complete. The implemented Phase 6 inventory flows passed lo
   - [ ] Deliver queued reservation reminders through the internal notifications workflow.
 - [ ] Phase 9: Imports
   - [ ] Acceptance: stock/customer branches, agreement/advance guard, BL/shipping/clearance, flexible down timing, cancellation/tracking model
-  - [ ] Relevant checks pass; commit and record evidence.
+  - The company-stock workflow through release and the customer-specific workflow through final-price approval are in Git through `73e98fd`. The branch also contains cash advance recording and verification, hold/resume, cancellation with retained allocation, and tracking revocation.
+  - [ ] Record automated, populated migration, and browser results from the [Phase 9 verification checklist](README.md#phase-9-import-verification).
+  - [ ] Phase 11: Create the linked sale and transfer the vehicle allocation safely. Preserve original verified import payment identities and verification history with the approved transfer workflow.
+  - [ ] Phase 12: Complete non-cash evidence and cheque clearance, down payment collection at the agreed stage, and refunds or corrections. Release a cancelled customer's vehicle only after verified financial resolution and separate CEO authorization.
+  - [ ] Phase 13: Complete the linked customer import at handover and disable tracking at completion.
+  - [ ] Phase 18: Expose the reference-and-phone lookup with Turnstile, rate limits, and sanitized milestones. Honor revocation and cancellation.
 ### Sales and finance
 
 - [ ] Phase 10: Quotations

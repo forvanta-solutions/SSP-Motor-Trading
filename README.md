@@ -153,3 +153,32 @@ Invoke-RestMethod -SkipCertificateCheck 'https://127.0.0.1:8787/cdn-cgi/local/sc
 ```
 
 Record the tested commit, automated results, and browser results in [PROGRESS.md](PROGRESS.md).
+
+### Phase 9 import verification
+
+Run these commands from the repository root in PowerShell. Start the local Worker after the build passes.
+
+```powershell
+git rev-parse --short HEAD
+git status --short
+npm.cmd exec -- wrangler d1 migrations apply DB --config wrangler.local.jsonc --local
+npm.cmd exec -- wrangler d1 migrations list DB --config wrangler.local.jsonc --local
+npm.cmd exec -- wrangler d1 execute DB --config wrangler.local.jsonc --local --command 'PRAGMA foreign_key_check;'
+npm.cmd run lint
+npm.cmd run typecheck
+npm.cmd test
+npm.cmd run build
+npm.cmd exec -- wrangler dev --config wrangler.local.jsonc --local --local-protocol https --ip 127.0.0.1 --port 8787
+```
+
+Open `https://127.0.0.1:8787` and use synthetic CEO, Manager, Staff, and Admin accounts, customer records, vehicles, and PDFs.
+
+- **Company stock.** As Staff, create a company-stock draft. As CEO, reject it once with a reason, then approve its current version. Record purchase, Bill of Lading approval, shipment, Sri Lanka arrival, customs clearance, and branch arrival in order. Check that arrival and clearance reject earlier dates. Release the vehicle as CEO and confirm the import appears under Completed. Check that listing and reservation still require an approved selling price.
+- **Customer order and agreement.** Create a customer-specific draft and confirm a valid plan shows separate advance and down payment targets. Try an amount where the default LKR 35 million down payment plus the advance exceeds the price, then enter a lower down payment. Try approving with a missing address, customer ID document, or signed agreement. Complete the prerequisites and approve. Upload two synthetic agreement versions before approval and check that the CEO downloads the latest version from the draft. Confirm the download route denies Staff.
+- **Customer advance and purchase.** Open Import advances as Manager and record part of the advance. Confirm the Manager cannot verify their own record and that pending or rejected payments do not unlock purchase. As CEO, verify installments to the exact target. Check that each verified `PAY` reference has the matching `REC` reference and that the remaining advance reaches zero. Record purchase and check that the vehicle remains unpublished, unavailable for reservation, and allocated to the import.
+- **Customer milestones and price.** Take the customer import through shipment, clearance, and branch arrival. As CEO, reject a final-price amount below the agreed advance plus down payment, then approve a valid amount. Check that the final amount appears in the import row and leaves the inventory listing price unchanged. Check that company-stock release is unavailable for this import.
+- **Hold, tracking, and cancellation.** Hold a synthetic active import and check that its next milestone is unavailable. Resume and confirm it continues from the same milestone. Revoke tracking on a separate active customer import and confirm its internal milestones remain available. Cancel a purchased customer import and confirm the Cancelled filter retains the record and the linked vehicle remains unavailable and allocated.
+- **Roles and stale updates.** Use two tabs to submit a stale order approval or milestone. Check that it requires a reload. Signed agreement and CEO decision routes must deny Staff directly. The import advances API must deny Staff, and the internal import list and payments must deny Admin.
+- **Populated migration upgrade.** On an isolated local database at migration `0047` with a synthetic shipment and Bill of Lading decision, apply the remaining migrations. Verify both records still appear on their import after `0048`, and confirm `PRAGMA foreign_key_check;` returns no violations. A database that already recorded `0048` will skip it.
+
+Record the tested commit, automated test count, populated migration result, and browser checklist outcomes in [PROGRESS.md](PROGRESS.md).
