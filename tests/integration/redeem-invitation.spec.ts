@@ -11,6 +11,10 @@ import { accountPhoneChanges } from '../../database/schema/account-phone-changes
 import { branches } from '../../database/schema/branches'
 import { businessAuditEvents } from '../../database/schema/business-audit-events'
 import { customers } from '../../database/schema/customers'
+import { quotationRevisions } from '../../database/schema/quotation-revisions'
+import { quotations } from '../../database/schema/quotations'
+import { createQuotationDraft } from '../../server/services/quotations/create-quotation-draft'
+import { createQuotationDraftSchema } from '../../shared/validation/quotation'
 import { customerIdDocuments } from '../../database/schema/customer-id-documents'
 import { reservations } from '../../database/schema/reservations'
 import { vehicleImports } from '../../database/schema/vehicle-imports'
@@ -197,6 +201,50 @@ it('registers one customer and one audit event for competing normalized phone nu
   expect(await db.select().from(businessAuditEvents).where(eq(businessAuditEvents.actorId, actorId)))
     .toMatchObject([{ entityType: 'customer', entityId: winner?.id, action: 'register' }])
 })
+
+it('saves local and import quotation drafts with separate references and no vehicle allocation', async () => {
+  const { userId } = await createFixture('valid')
+  const now = Date.now()
+  const sessionId = crypto.randomUUID()
+  const branchId = crypto.randomUUID()
+  await db.update(users).set({ activatedAt: now, passwordHash: 'synthetic fixture' }).where(eq(users.id, userId))
+  await db.insert(userSessions).values({
+    id: sessionId, userId, tokenDigest: await digestOpaqueToken(generateOpaqueToken()),
+    createdAt: now, expiresAt: now + sessionLifetimeMs,
+  })
+  await db.insert(branches).values({ id: branchId, name: 'Synthetic quotation branch' })
+  const vehicle = await registerVehicle(db, userId, { branchId, make: 'Synthetic', model: 'Quotation fixture' })
+  const customer = await registerCustomer(db, userId, {
+    name: 'Synthetic quotation customer', phone: '+94771234075',
+    email: 'quotation-fixture@example.test', identityType: 'passport', identityNumber: 'TEST-QUOTATION',
+  })
+  const schema = createQuotationDraftSchema(now)
+  const common = {
+    customerId: customer.id, quotedPrice: '50000000', validThrough: formatColomboDateInput(now),
+    downPaymentTiming: 'Before delivery', finalSettlementSource: 'both',
+  }
+  const local = schema.parse({ ...common, type: 'local', vehicleId: vehicle.id, priceBasis: 'fixed' })
+  const imported = schema.parse({ ...common, type: 'import', vehicleRequirements: 'Hybrid SUV', priceBasis: 'estimated', advance: '5000000' })
+  const quotes = await Promise.all([
+    createQuotationDraft(db, sessionId, { ...local, customerId: crypto.randomUUID() }),
+    createQuotationDraft(db, sessionId, local),
+    createQuotationDraft(db, sessionId, imported),
+  ])
+  const [missing, localQuote, importQuote] = quotes
+  expect(missing).toBeNull()
+  if (!localQuote || !importQuote) throw new Error('Expected both drafts')
+  expect(localQuote.reference).toMatch(/^QUO-\d{4}-\d{6}$/)
+  expect(importQuote.reference).toMatch(/^QUO-\d{4}-\d{6}$/)
+  expect(localQuote.reference).not.toBe(importQuote.reference)
+  expect(await db.select().from(quotations).where(eq(quotations.customerId, customer.id))).toHaveLength(2)
+  expect(await db.select().from(quotationRevisions).where(eq(quotationRevisions.quotationId, localQuote.id)).get())
+    .toMatchObject({ revision: 1, vehicleId: vehicle.id, advanceMinor: 0 })
+  expect(await db.select().from(quotationRevisions).where(eq(quotationRevisions.quotationId, importQuote.id)).get())
+    .toMatchObject({ revision: 1, vehicleId: null, vehicleRequirements: 'Hybrid SUV', advanceMinor: 500_000_000 })
+  expect(await db.select().from(vehicleAllocations).where(eq(vehicleAllocations.vehicleId, vehicle.id))).toHaveLength(0)
+  expect(await db.select().from(businessAuditEvents).where(eq(businessAuditEvents.entityId, localQuote.id)))
+    .toMatchObject([{ entityType: 'quotation', action: 'create', resultingVersion: 1 }])
+}, 15_000)
 
 it('confirms eligible customer-specific imports and guards cash advance recording and verification', async ({ onTestFinished }) => {
   const { userId } = await createFixture('valid')

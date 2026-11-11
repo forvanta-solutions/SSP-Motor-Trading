@@ -1,7 +1,7 @@
 import type { H3Event } from 'h3'
 import { createError, getHeader, readBody } from 'h3'
 
-export async function readAuthJson(event: H3Event): Promise<unknown> {
+export async function readAuthJson(event: H3Event, maxBytes = 4096): Promise<unknown> {
   const contentType = getHeader(event, 'content-type')?.split(';')[0]?.trim().toLowerCase()
 
   if (contentType !== 'application/json') {
@@ -14,7 +14,7 @@ export async function readAuthJson(event: H3Event): Promise<unknown> {
     throw createError({ statusCode: 411, statusMessage: 'Content-Length required' })
   }
 
-  if (!/^\d+$/.test(length) || Number(length) > 4096) {
+  if (!/^\d+$/.test(length) || Number(length) > maxBytes) {
     throw createError({ statusCode: 413, statusMessage: 'Request body too large' })
   }
 
