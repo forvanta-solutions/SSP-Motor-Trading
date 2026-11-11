@@ -15,6 +15,7 @@ import { quotationRevisions } from '../../database/schema/quotation-revisions'
 import { quotationDecisions } from '../../database/schema/quotation-decisions'
 import { quotations } from '../../database/schema/quotations'
 import { createQuotationDraft } from '../../server/services/quotations/create-quotation-draft'
+import { createQuotationRevision } from '../../server/services/quotations/create-quotation-revision'
 import { decideQuotation } from '../../server/services/quotations/decide-quotation'
 import { createQuotationDraftSchema } from '../../shared/validation/quotation'
 import { customerIdDocuments } from '../../database/schema/customer-id-documents'
@@ -204,7 +205,7 @@ it('registers one customer and one audit event for competing normalized phone nu
     .toMatchObject([{ entityType: 'customer', entityId: winner?.id, action: 'register' }])
 })
 
-it('saves local and import quotation drafts and guards revision decisions', async () => {
+it('saves local and import quotations and guards revision creation and decisions', async () => {
   const { userId } = await createFixture('valid')
   const now = Date.now()
   const sessionId = crypto.randomUUID()
@@ -262,6 +263,27 @@ it('saves local and import quotation drafts and guards revision decisions', asyn
   expect(await decideQuotation(db, sessionId, importQuote.id, {
     revision: 1, decision: 'reject', reason: 'Review the import terms',
   })).toMatchObject({ decision: 'reject' })
+  const revised = schema.parse({
+    ...common, type: 'import', vehicleRequirements: 'Revised Hybrid SUV specifications',
+    priceBasis: 'estimated', advance: '5000000', quotedPrice: '52000000',
+  })
+  expect(await createQuotationRevision(db, sessionId, importQuote.id, 1, { ...revised, customerId: crypto.randomUUID() })).toBeNull()
+  const revisions = await Promise.all([
+    createQuotationRevision(db, sessionId, importQuote.id, 1, revised),
+    createQuotationRevision(db, sessionId, importQuote.id, 1, revised),
+  ])
+  expect(revisions.filter(Boolean)).toEqual([{ id: importQuote.id, revision: 2 }])
+  expect(await db.select().from(quotationRevisions)
+    .where(eq(quotationRevisions.quotationId, importQuote.id))
+    .orderBy(quotationRevisions.revision)).toMatchObject([
+    { revision: 1, quotedPriceMinor: imported.quotedPriceMinor, vehicleRequirements: 'Hybrid SUV' },
+    { revision: 2, quotedPriceMinor: revised.quotedPriceMinor, vehicleRequirements: 'Revised Hybrid SUV specifications' },
+  ])
+  expect(await db.select({ decision: quotationDecisions.decision }).from(quotationRevisions)
+    .leftJoin(quotationDecisions, eq(quotationDecisions.revisionId, quotationRevisions.id))
+    .where(eq(quotationRevisions.quotationId, importQuote.id))
+    .orderBy(quotationRevisions.revision)).toEqual([{ decision: 'reject' }, { decision: null }])
+  expect(await decideQuotation(db, sessionId, importQuote.id, approval)).toBeNull()
   expect(await db.select().from(quotationDecisions)
     .innerJoin(quotationRevisions, eq(quotationRevisions.id, quotationDecisions.revisionId))
     .where(eq(quotationRevisions.quotationId, localQuote.id))).toHaveLength(1)
