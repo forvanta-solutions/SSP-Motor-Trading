@@ -63,7 +63,10 @@ const validityFormatter = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium'
         <li v-for="quotation in data.quotations" :key="quotation.id" class="flex flex-wrap justify-between gap-2 py-3">
           <div class="min-w-0 space-y-1">
             <p class="font-medium">{{ quotation.reference }} · <span class="capitalize">{{ quotation.type }}</span></p>
-            <p class="text-sm">{{ quotation.customerReference }} · Revision {{ quotation.revision }}</p>
+            <p class="text-sm">
+              {{ quotation.customerReference }} · Revision {{ quotation.revision }}
+              · {{ quotation.decision === 'approve' ? 'Approved' : quotation.decision === 'reject' ? 'Rejected' : 'Draft' }}
+            </p>
             <p v-if="quotation.vehicleReference" class="text-sm">{{ quotation.vehicleReference }}</p>
             <p v-else class="whitespace-pre-wrap break-words text-sm">{{ quotation.vehicleRequirements }}</p>
           </div>

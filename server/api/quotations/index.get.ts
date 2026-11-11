@@ -1,5 +1,6 @@
 import { and, desc, eq, sql } from 'drizzle-orm'
 import { customers } from '../../../database/schema/customers'
+import { quotationDecisions } from '../../../database/schema/quotation-decisions'
 import { quotationRevisions } from '../../../database/schema/quotation-revisions'
 import { quotations } from '../../../database/schema/quotations'
 import { vehicles } from '../../../database/schema/vehicles'
@@ -23,6 +24,7 @@ export default defineEventHandler(async (event) => {
     customerReference: customers.reference,
     type: quotations.type,
     revision: quotationRevisions.revision,
+    decision: quotationDecisions.decision,
     vehicleReference: vehicles.reference,
     vehicleRequirements: quotationRevisions.vehicleRequirements,
     expiresAt: quotationRevisions.expiresAt,
@@ -35,6 +37,7 @@ export default defineEventHandler(async (event) => {
         WHERE revisions.quotation_id = ${quotations.id}
       )`),
     ))
+    .leftJoin(quotationDecisions, eq(quotationDecisions.revisionId, quotationRevisions.id))
     .leftJoin(vehicles, eq(vehicles.id, quotationRevisions.vehicleId))
     .where(and(
       type === 'all' ? undefined : eq(quotations.type, type),

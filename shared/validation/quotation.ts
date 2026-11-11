@@ -22,6 +22,12 @@ export const quotationListSchema = z.object({
   type: z.enum(['all', 'local', 'import']).default('all'),
 })
 
+export const decideQuotationSchema = z.strictObject({
+  revision: z.number().int().positive(),
+  decision: z.enum(['approve', 'reject']),
+  reason: z.string().trim().min(1).max(500),
+})
+
 export function createQuotationDraftSchema(now = Date.now()) {
   const today = formatColomboDateInput(now)
   return z.discriminatedUnion('type', [

@@ -12,8 +12,10 @@ import { branches } from '../../database/schema/branches'
 import { businessAuditEvents } from '../../database/schema/business-audit-events'
 import { customers } from '../../database/schema/customers'
 import { quotationRevisions } from '../../database/schema/quotation-revisions'
+import { quotationDecisions } from '../../database/schema/quotation-decisions'
 import { quotations } from '../../database/schema/quotations'
 import { createQuotationDraft } from '../../server/services/quotations/create-quotation-draft'
+import { decideQuotation } from '../../server/services/quotations/decide-quotation'
 import { createQuotationDraftSchema } from '../../shared/validation/quotation'
 import { customerIdDocuments } from '../../database/schema/customer-id-documents'
 import { reservations } from '../../database/schema/reservations'
@@ -202,7 +204,7 @@ it('registers one customer and one audit event for competing normalized phone nu
     .toMatchObject([{ entityType: 'customer', entityId: winner?.id, action: 'register' }])
 })
 
-it('saves local and import quotation drafts with separate references and no vehicle allocation', async () => {
+it('saves local and import quotation drafts and guards revision decisions', async () => {
   const { userId } = await createFixture('valid')
   const now = Date.now()
   const sessionId = crypto.randomUUID()
@@ -244,6 +246,27 @@ it('saves local and import quotation drafts with separate references and no vehi
   expect(await db.select().from(vehicleAllocations).where(eq(vehicleAllocations.vehicleId, vehicle.id))).toHaveLength(0)
   expect(await db.select().from(businessAuditEvents).where(eq(businessAuditEvents.entityId, localQuote.id)))
     .toMatchObject([{ entityType: 'quotation', action: 'create', resultingVersion: 1 }])
+  const approval = { revision: 1, decision: 'approve', reason: 'Synthetic approval' } as const
+  expect(await decideQuotation(db, sessionId, localQuote.id, approval)).toBeNull()
+  await db.update(users).set({ role: 'manager' }).where(eq(users.id, userId))
+  expect(await decideQuotation(db, sessionId, localQuote.id, approval)).toBeNull()
+  await db.insert(vehicleApprovedPrices).values({
+    id: crypto.randomUUID(), vehicleId: vehicle.id, vehicleVersion: 1,
+    amountMinor: local.quotedPriceMinor, approvedBy: userId, approvedAt: now, reason: 'Synthetic stock price fixture',
+  })
+  const decisions = await Promise.all([
+    decideQuotation(db, sessionId, localQuote.id, approval),
+    decideQuotation(db, sessionId, localQuote.id, approval),
+  ])
+  expect(decisions.filter(Boolean)).toMatchObject([{ id: localQuote.id, decision: 'approve', revision: 1 }])
+  expect(await decideQuotation(db, sessionId, importQuote.id, {
+    revision: 1, decision: 'reject', reason: 'Review the import terms',
+  })).toMatchObject({ decision: 'reject' })
+  expect(await db.select().from(quotationDecisions)
+    .innerJoin(quotationRevisions, eq(quotationRevisions.id, quotationDecisions.revisionId))
+    .where(eq(quotationRevisions.quotationId, localQuote.id))).toHaveLength(1)
+  expect(await db.select().from(vehicleApprovedPrices).where(eq(vehicleApprovedPrices.vehicleId, vehicle.id)))
+    .toMatchObject([{ amountMinor: local.quotedPriceMinor }])
 }, 15_000)
 
 it('confirms eligible customer-specific imports and guards cash advance recording and verification', async ({ onTestFinished }) => {
