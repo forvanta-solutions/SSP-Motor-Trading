@@ -148,6 +148,9 @@ async function submit() {
           <UButton class="mt-4" type="submit" :loading="saving" :disabled="saving">Create draft</UButton>
         </form>
       </div>
+      <template v-if="reference" #footer>
+        <UButton to="/quotations" variant="outline">View quotations</UButton>
+      </template>
     </UCard>
   </UContainer>
 </template>

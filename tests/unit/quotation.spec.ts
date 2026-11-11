@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createQuotationDraftSchema } from '../../shared/validation/quotation'
+import { createQuotationDraftSchema, quotationListSchema } from '../../shared/validation/quotation'
 
 const schema = createQuotationDraftSchema(Date.parse('2026-12-10T19:00:00Z'))
 const common = {
@@ -41,5 +41,16 @@ describe('quotation draft validation', () => {
     { ...imported, vehicleId: local.vehicleId },
   ])('rejects an invalid draft %j', (input) => {
     expect(schema.safeParse(input).success).toBe(false)
+  })
+})
+
+describe('quotation list filters', () => {
+  it('defaults to page one and normalizes reference search', () => {
+    expect(quotationListSchema.parse({ search: ' quo-2026 ' })).toEqual({ page: 1, search: 'QUO-2026', type: 'all' })
+  })
+
+  it('rejects invalid filters and repeated page parameters', () => {
+    expect(quotationListSchema.safeParse({ type: 'other' }).success).toBe(false)
+    expect(quotationListSchema.safeParse({ page: ['1', '2'] }).success).toBe(false)
   })
 })
