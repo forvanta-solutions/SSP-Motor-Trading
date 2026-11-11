@@ -110,7 +110,10 @@ async function submitDecision() {
         </dl>
       </UCard>
       <p v-if="quote.canReview && quote.requiresCeoPriceApproval" class="text-sm">CEO approval is required for this local offer price.</p>
-      <UButton v-if="quote.canReview && !review" @click="openReview">Review quotation</UButton>
+      <div v-if="!review" class="flex flex-wrap gap-2">
+        <UButton :to="{ path: '/quotations/new', query: { revise: quote.id } }" variant="outline">Create revision</UButton>
+        <UButton v-if="quote.canReview" @click="openReview">Review quotation</UButton>
+      </div>
       <UCard v-if="review && quote.canReview">
         <template #header><h2 class="font-semibold">Review revision {{ review.revision }}</h2></template>
         <form class="space-y-4" @submit.prevent="submitDecision">
