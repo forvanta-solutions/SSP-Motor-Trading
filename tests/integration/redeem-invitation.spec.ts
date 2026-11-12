@@ -13,8 +13,10 @@ import { businessAuditEvents } from '../../database/schema/business-audit-events
 import { customers } from '../../database/schema/customers'
 import { quotationRevisions } from '../../database/schema/quotation-revisions'
 import { quotationDecisions } from '../../database/schema/quotation-decisions'
+import { quotationDocumentSnapshots } from '../../database/schema/quotation-document-snapshots'
 import { quotations } from '../../database/schema/quotations'
 import { createQuotationDraft } from '../../server/services/quotations/create-quotation-draft'
+import { captureQuotationDocument } from '../../server/services/quotations/capture-quotation-document'
 import { createQuotationRevision } from '../../server/services/quotations/create-quotation-revision'
 import { decideQuotation } from '../../server/services/quotations/decide-quotation'
 import { createQuotationDraftSchema } from '../../shared/validation/quotation'
@@ -260,6 +262,23 @@ it('saves local and import quotations and guards revision creation and decisions
     decideQuotation(db, sessionId, localQuote.id, approval),
   ])
   expect(decisions.filter(Boolean)).toMatchObject([{ id: localQuote.id, decision: 'approve', revision: 1 }])
+  expect(await captureQuotationDocument(db, sessionId, importQuote.id, 1)).toBeNull()
+  const snapshots = await Promise.all([
+    captureQuotationDocument(db, sessionId, localQuote.id, 1),
+    captureQuotationDocument(db, sessionId, localQuote.id, 1),
+  ])
+  const snapshot = snapshots.find(result => result !== null)
+  if (!snapshot) throw new Error('Expected an approved quotation snapshot')
+  expect(snapshots.filter(Boolean)).toHaveLength(1)
+  await db.update(customers).set({ name: 'Updated synthetic name' }).where(eq(customers.id, customer.id))
+  const storedSnapshot = await db.select().from(quotationDocumentSnapshots)
+    .where(eq(quotationDocumentSnapshots.id, snapshot.id)).get()
+  if (!storedSnapshot) throw new Error('Expected a preserved snapshot')
+  expect(JSON.parse(storedSnapshot.payload)).toMatchObject({
+    reference: localQuote.reference, revision: 1, customerName: 'Synthetic quotation customer',
+    vehicleReference: vehicle.reference, quotedPriceMinor: local.quotedPriceMinor,
+  })
+  expect(JSON.parse(storedSnapshot.payload)).not.toHaveProperty('identityNumber')
   expect(await decideQuotation(db, sessionId, importQuote.id, {
     revision: 1, decision: 'reject', reason: 'Review the import terms',
   })).toMatchObject({ decision: 'reject' })

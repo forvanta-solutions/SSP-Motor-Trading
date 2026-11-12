@@ -407,6 +407,13 @@
       "when": 1796860158312,
       "tag": "0057_quotation_decisions",
       "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "6",
+      "when": 1796878911218,
+      "tag": "0058_quotation_document_snapshots",
+      "breakpoints": true
     }
   ]
 }
