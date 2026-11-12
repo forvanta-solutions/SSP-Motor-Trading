@@ -19,6 +19,7 @@ const review = ref<{ id: string, revision: number, decision: 'approve' | 'reject
 const saving = ref(false)
 const reloadRequired = ref(false)
 const actionError = ref('')
+const snapshotError = ref('')
 const notice = ref('')
 const decisionLabels = { approve: 'Approved', reject: 'Rejected' }
 const dateFormatter = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeZone: businessTimeZone })
@@ -38,6 +39,36 @@ function viewRevision(revision?: number) {
   if (review.value || saving.value) return
   selectedRevision.value = revision
   notice.value = ''
+  snapshotError.value = ''
+}
+
+async function prepareDocument() {
+  const current = quote.value
+  if (!current?.canPrepareDocument || saving.value) return
+  if (!window.confirm(`Prepare the quotation document from revision ${current.revision} of ${current.reference}?`)) return
+
+  saving.value = true
+  snapshotError.value = ''
+  notice.value = ''
+  try {
+    await $fetch(`/api/quotations/${current.id}/document-snapshot`, {
+      method: 'POST',
+      body: { revision: current.revision },
+      retry: 0,
+    })
+    notice.value = 'Quotation document snapshot prepared.'
+    await refresh()
+  } catch (error: unknown) {
+    const code = error instanceof Error && 'statusCode' in error ? error.statusCode : undefined
+    if (code === 401 || code === 403) {
+      snapshotError.value = 'Sign in as CEO or Manager to prepare the quotation document.'
+    } else {
+      snapshotError.value = 'Could not confirm preparation. Check the current revision and document status before trying again.'
+      await refresh()
+    }
+  } finally {
+    saving.value = false
+  }
 }
 
 function canLeave() {
@@ -88,6 +119,7 @@ async function submitDecision() {
   <main class="mx-auto max-w-3xl space-y-5 px-4 py-10">
     <UButton to="/quotations" color="neutral" variant="ghost">Back to quotations</UButton>
     <p v-if="notice" role="status">{{ notice }}</p>
+    <p v-if="snapshotError" role="alert" class="text-error">{{ snapshotError }}</p>
     <p v-if="status === 'idle' || status === 'pending'" role="status">Loading quotation…</p>
     <div v-else-if="error" class="space-y-3">
       <p role="alert" class="text-error">Quotation unavailable. Check the reference and your permissions.</p>
@@ -121,12 +153,19 @@ async function submitDecision() {
             <dt class="font-medium">Decision recorded {{ dateFormatter.format(quote.decidedAt) }}</dt>
             <dd class="whitespace-pre-wrap break-words">{{ quote.decisionReason }}</dd>
           </div>
+          <div v-if="quote.snapshotCapturedAt !== null">
+            <dt class="font-medium">Document snapshot</dt>
+            <dd>Prepared {{ dateFormatter.format(quote.snapshotCapturedAt) }}</dd>
+          </div>
         </dl>
       </UCard>
       <p v-if="quote.canReview && quote.requiresCeoPriceApproval" class="text-sm">CEO approval is required for this local offer price.</p>
       <div v-if="quote.isCurrentRevision && !review" class="flex flex-wrap gap-2">
-        <UButton :to="{ path: '/quotations/new', query: { revise: quote.id } }" variant="outline">Create revision</UButton>
-        <UButton v-if="quote.canReview" @click="openReview">Review quotation</UButton>
+        <UButton :to="{ path: '/quotations/new', query: { revise: quote.id } }" variant="outline" :disabled="saving">Create revision</UButton>
+        <UButton v-if="quote.canReview" :disabled="saving" @click="openReview">Review quotation</UButton>
+        <UButton v-if="quote.canPrepareDocument" :loading="saving" :disabled="saving" @click="prepareDocument">
+          Prepare quotation document
+        </UButton>
       </div>
       <UCard v-if="review && quote.canReview">
         <template #header><h2 class="font-semibold">Review revision {{ review.revision }}</h2></template>
@@ -151,7 +190,7 @@ async function submitDecision() {
         <template #header>
           <div class="flex flex-wrap items-center justify-between gap-2">
             <h2 class="font-semibold">Revision history</h2>
-            <UButton v-if="selectedRevision !== undefined" variant="ghost" :disabled="!!review" @click="viewRevision()">
+            <UButton v-if="selectedRevision !== undefined" variant="ghost" :disabled="!!review || saving" @click="viewRevision()">
               View latest revision
             </UButton>
           </div>
@@ -162,16 +201,16 @@ async function submitDecision() {
               <p>Revision {{ entry.revision }} · {{ entry.decision ? decisionLabels[entry.decision] : 'Draft' }}</p>
               <p class="text-sm text-muted">{{ dateFormatter.format(entry.createdAt) }}</p>
             </div>
-            <UButton v-if="entry.revision !== quote.revision" variant="outline" :disabled="!!review" @click="viewRevision(entry.revision)">
+            <UButton v-if="entry.revision !== quote.revision" variant="outline" :disabled="!!review || saving" @click="viewRevision(entry.revision)">
               View revision {{ entry.revision }}
             </UButton>
             <span v-else class="text-sm text-muted">Viewing</span>
           </li>
         </ul>
         <nav v-if="historyPage > 1 || quote.hasMoreHistory" aria-label="Quotation history pages" class="flex items-center gap-3">
-          <UButton variant="outline" :disabled="historyPage === 1 || !!review" @click="historyPage--">Previous</UButton>
+          <UButton variant="outline" :disabled="historyPage === 1 || !!review || saving" @click="historyPage--">Previous</UButton>
           <span>Page {{ historyPage }}</span>
-          <UButton variant="outline" :disabled="!quote.hasMoreHistory || historyPage >= 100_000 || !!review" @click="historyPage++">Next</UButton>
+          <UButton variant="outline" :disabled="!quote.hasMoreHistory || historyPage >= 100_000 || !!review || saving" @click="historyPage++">Next</UButton>
         </nav>
       </UCard>
     </template>

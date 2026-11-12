@@ -2,6 +2,7 @@ import { and, desc, eq, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { customers } from '../../../database/schema/customers'
 import { quotationDecisions } from '../../../database/schema/quotation-decisions'
+import { quotationDocumentSnapshots } from '../../../database/schema/quotation-document-snapshots'
 import { quotationRevisions } from '../../../database/schema/quotation-revisions'
 import { quotations } from '../../../database/schema/quotations'
 import { vehicleApprovedPrices } from '../../../database/schema/vehicle-approved-prices'
@@ -52,6 +53,8 @@ export default defineEventHandler(async (event) => {
     decision: quotationDecisions.decision,
     decisionReason: quotationDecisions.reason,
     decidedAt: quotationDecisions.decidedAt,
+    snapshotCapturedAt: quotationDocumentSnapshots.capturedAt,
+    customerArchivedAt: customers.archivedAt,
     requiresCeoPriceApproval: session.role === 'manager' ? sql<boolean>`
       ${quotations.type} = 'local' AND ${quotationRevisions.quotedPriceMinor} IS NOT (
         SELECT amount_minor FROM ${vehicleApprovedPrices}
@@ -63,6 +66,7 @@ export default defineEventHandler(async (event) => {
     .innerJoin(customers, eq(customers.id, quotations.customerId))
     .innerJoin(quotationRevisions, eq(quotationRevisions.quotationId, quotations.id))
     .leftJoin(quotationDecisions, eq(quotationDecisions.revisionId, quotationRevisions.id))
+    .leftJoin(quotationDocumentSnapshots, eq(quotationDocumentSnapshots.revisionId, quotationRevisions.id))
     .leftJoin(vehicles, eq(vehicles.id, quotationRevisions.vehicleId))
     .where(and(
       eq(quotations.id, id.data),
@@ -85,11 +89,15 @@ export default defineEventHandler(async (event) => {
     .limit(historyPageSize + 1)
     .offset((historyPage - 1) * historyPageSize)
 
+  const { customerArchivedAt, ...details } = quote
   return {
-    ...quote,
+    ...details,
     finalBalanceMinor: quote.quotedPriceMinor - quote.advanceMinor - quote.downPaymentMinor,
     canReview: quote.isCurrentRevision && ['ceo', 'manager'].includes(session.role)
       && quote.decision === null && quote.expiresAt > Date.now(),
+    canPrepareDocument: quote.isCurrentRevision && ['ceo', 'manager'].includes(session.role)
+      && quote.decision === 'approve' && quote.expiresAt > Date.now()
+      && quote.snapshotCapturedAt === null && customerArchivedAt === null,
     history: history.slice(0, historyPageSize),
     hasMoreHistory: history.length > historyPageSize,
   }
