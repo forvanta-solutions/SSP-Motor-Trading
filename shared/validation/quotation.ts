@@ -22,6 +22,11 @@ export const quotationListSchema = z.object({
   type: z.enum(['all', 'local', 'import']).default('all'),
 })
 
+export const quotationHistoryQuerySchema = z.object({
+  revision: z.string().regex(/^[1-9]\d*$/).transform(Number).pipe(z.number().int().positive()).optional(),
+  historyPage: quotationListSchema.shape.page,
+})
+
 export const decideQuotationSchema = z.strictObject({
   revision: z.number().int().positive(),
   decision: z.enum(['approve', 'reject']),

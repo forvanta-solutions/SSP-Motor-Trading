@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createQuotationDraftSchema, quotationListSchema } from '../../shared/validation/quotation'
+import { createQuotationDraftSchema, quotationHistoryQuerySchema, quotationListSchema } from '../../shared/validation/quotation'
 
 const schema = createQuotationDraftSchema(Date.parse('2026-12-10T19:00:00Z'))
 const common = {
@@ -52,5 +52,17 @@ describe('quotation list filters', () => {
   it('rejects invalid filters and repeated page parameters', () => {
     expect(quotationListSchema.safeParse({ type: 'other' }).success).toBe(false)
     expect(quotationListSchema.safeParse({ page: ['1', '2'] }).success).toBe(false)
+  })
+})
+
+describe('quotation history query', () => {
+  it('uses the latest revision by default and accepts a specific revision', () => {
+    expect(quotationHistoryQuerySchema.parse({})).toEqual({ historyPage: 1 })
+    expect(quotationHistoryQuerySchema.parse({ revision: '2', historyPage: '3' })).toEqual({ revision: 2, historyPage: 3 })
+  })
+
+  it('rejects invalid revision and page values', () => {
+    expect(quotationHistoryQuerySchema.safeParse({ revision: '0' }).success).toBe(false)
+    expect(quotationHistoryQuerySchema.safeParse({ historyPage: ['1', '2'] }).success).toBe(false)
   })
 })
