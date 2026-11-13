@@ -20,6 +20,7 @@ export const quotationListSchema = z.object({
   page: z.string().regex(/^[1-9]\d{0,5}$/).transform(Number).pipe(z.number().max(100_000)).prefault('1'),
   search: z.string().trim().toUpperCase().max(32).default(''),
   type: z.enum(['all', 'local', 'import']).default('all'),
+  status: z.enum(['all', 'draft', 'approved', 'rejected', 'expired']).default('all'),
 })
 
 export const quotationHistoryQuerySchema = z.object({

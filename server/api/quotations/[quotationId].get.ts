@@ -8,6 +8,7 @@ import { quotations } from '../../../database/schema/quotations'
 import { vehicleApprovedPrices } from '../../../database/schema/vehicle-approved-prices'
 import { vehicles } from '../../../database/schema/vehicles'
 import { quotationHistoryQuerySchema } from '../../../shared/validation/quotation'
+import { quotationStatusAt } from '../../services/quotations/quotation-status'
 import { requireLocalRole } from '../../utils/local-role-guard'
 
 const historyPageSize = 10
@@ -23,6 +24,7 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, statusMessage: 'Invalid quotation history parameters' })
   }
   const { revision, historyPage } = query.data
+  const now = Date.now()
   setResponseHeader(event, 'Cache-Control', 'private, no-store')
 
   const quote = await db.select({
@@ -51,6 +53,7 @@ export default defineEventHandler(async (event) => {
     deliveryEstimate: quotationRevisions.deliveryEstimate,
     terms: quotationRevisions.terms,
     decision: quotationDecisions.decision,
+    status: quotationStatusAt(now),
     decisionReason: quotationDecisions.reason,
     decidedAt: quotationDecisions.decidedAt,
     snapshotCapturedAt: quotationDocumentSnapshots.capturedAt,
@@ -94,9 +97,9 @@ export default defineEventHandler(async (event) => {
     ...details,
     finalBalanceMinor: quote.quotedPriceMinor - quote.advanceMinor - quote.downPaymentMinor,
     canReview: quote.isCurrentRevision && ['ceo', 'manager'].includes(session.role)
-      && quote.decision === null && quote.expiresAt > Date.now(),
+      && quote.status === 'draft',
     canPrepareDocument: quote.isCurrentRevision && ['ceo', 'manager'].includes(session.role)
-      && quote.decision === 'approve' && quote.expiresAt > Date.now()
+      && quote.status === 'approved'
       && quote.snapshotCapturedAt === null && customerArchivedAt === null,
     canDownloadPreview: quote.snapshotCapturedAt !== null && ['ceo', 'manager'].includes(session.role),
     history: history.slice(0, historyPageSize),

@@ -5,6 +5,7 @@ import { quotationRevisions } from '../../../database/schema/quotation-revisions
 import { quotations } from '../../../database/schema/quotations'
 import { vehicles } from '../../../database/schema/vehicles'
 import { quotationListSchema } from '../../../shared/validation/quotation'
+import { quotationStatusAt } from '../../services/quotations/quotation-status'
 import { requireLocalRole } from '../../utils/local-role-guard'
 
 const pageSize = 25
@@ -17,7 +18,8 @@ export default defineEventHandler(async (event) => {
   }
   setResponseHeader(event, 'Cache-Control', 'private, no-store')
 
-  const { page, search, type } = query.data
+  const { page, search, type, status } = query.data
+  const currentStatus = quotationStatusAt(Date.now())
   const rows = await db.select({
     id: quotations.id,
     reference: quotations.reference,
@@ -25,6 +27,7 @@ export default defineEventHandler(async (event) => {
     type: quotations.type,
     revision: quotationRevisions.revision,
     decision: quotationDecisions.decision,
+    status: currentStatus,
     vehicleReference: vehicles.reference,
     vehicleRequirements: quotationRevisions.vehicleRequirements,
     expiresAt: quotationRevisions.expiresAt,
@@ -41,6 +44,7 @@ export default defineEventHandler(async (event) => {
     .leftJoin(vehicles, eq(vehicles.id, quotationRevisions.vehicleId))
     .where(and(
       type === 'all' ? undefined : eq(quotations.type, type),
+      status === 'all' ? undefined : eq(currentStatus, status),
       search ? sql`(instr(${quotations.reference}, ${search}) > 0 OR instr(${customers.reference}, ${search}) > 0)` : undefined,
     ))
     .orderBy(desc(quotations.createdAt), desc(quotations.id))

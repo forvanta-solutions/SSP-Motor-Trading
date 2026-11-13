@@ -8,15 +8,23 @@ const page = ref(1)
 const searchInput = ref('')
 const search = ref('')
 const type = ref<'all' | 'local' | 'import'>('all')
+const statusFilter = ref<'all' | 'draft' | 'approved' | 'rejected' | 'expired'>('all')
 const typeOptions: { label: string, value: typeof type.value }[] = [
   { label: 'All types', value: 'all' },
   { label: 'Local', value: 'local' },
   { label: 'Import', value: 'import' },
 ]
-watch(type, () => { page.value = 1 }, { flush: 'sync' })
+const statusOptions: { label: string, value: typeof statusFilter.value }[] = [
+  { label: 'All statuses', value: 'all' },
+  { label: 'Draft', value: 'draft' },
+  { label: 'Approved', value: 'approved' },
+  { label: 'Rejected', value: 'rejected' },
+  { label: 'Expired', value: 'expired' },
+]
+watch([type, statusFilter], () => { page.value = 1 }, { flush: 'sync' })
 const { data, status, error, refresh } = await useFetch('/api/quotations', {
   method: 'GET',
-  query: { page, search, type },
+  query: { page, search, type, status: statusFilter },
   server: false,
 })
 
@@ -49,6 +57,9 @@ const validityFormatter = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium'
     <UFormField v-if="data && !error" label="Quotation type">
       <USelect v-model="type" :items="typeOptions" :disabled="status === 'pending'" />
     </UFormField>
+    <UFormField v-if="data && !error" label="Quotation status">
+      <USelect v-model="statusFilter" :items="statusOptions" :disabled="status === 'pending'" />
+    </UFormField>
     <p v-if="status === 'idle' || status === 'pending'" role="status">Loading quotations…</p>
     <div v-else-if="error" class="space-y-3">
       <p role="alert">Quotations could not be loaded. Check your session and permissions.</p>
@@ -57,7 +68,7 @@ const validityFormatter = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium'
     </div>
     <template v-else-if="data">
       <p v-if="!data.quotations.length" role="status">
-        {{ search || type !== 'all' ? 'No quotations match your filters.' : 'No quotations on this page.' }}
+        {{ search || type !== 'all' || statusFilter !== 'all' ? 'No quotations match your filters.' : 'No quotations on this page.' }}
       </p>
       <ul v-else class="divide-y divide-default">
         <li v-for="quotation in data.quotations" :key="quotation.id" class="flex flex-wrap justify-between gap-2 py-3">
@@ -68,7 +79,7 @@ const validityFormatter = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium'
             </p>
             <p class="text-sm">
               {{ quotation.customerReference }} · Revision {{ quotation.revision }}
-              · {{ quotation.decision === 'approve' ? 'Approved' : quotation.decision === 'reject' ? 'Rejected' : 'Draft' }}
+              · <span class="capitalize">{{ quotation.status }}</span>
             </p>
             <p v-if="quotation.vehicleReference" class="text-sm">{{ quotation.vehicleReference }}</p>
             <p v-else class="whitespace-pre-wrap break-words text-sm">{{ quotation.vehicleRequirements }}</p>

@@ -46,11 +46,13 @@ describe('quotation draft validation', () => {
 
 describe('quotation list filters', () => {
   it('defaults to page one and normalizes reference search', () => {
-    expect(quotationListSchema.parse({ search: ' quo-2026 ' })).toEqual({ page: 1, search: 'QUO-2026', type: 'all' })
+    expect(quotationListSchema.parse({ search: ' quo-2026 ' })).toEqual({ page: 1, search: 'QUO-2026', type: 'all', status: 'all' })
   })
 
   it('rejects invalid filters and repeated page parameters', () => {
     expect(quotationListSchema.safeParse({ type: 'other' }).success).toBe(false)
+    expect(quotationListSchema.safeParse({ status: 'expired' }).success).toBe(true)
+    expect(quotationListSchema.safeParse({ status: 'issued' }).success).toBe(false)
     expect(quotationListSchema.safeParse({ page: ['1', '2'] }).success).toBe(false)
   })
 })

@@ -131,7 +131,7 @@ async function submitDecision() {
           <h1 class="text-xl font-semibold">{{ quote.reference }}</h1>
           <p class="text-sm">
             <span class="capitalize">{{ quote.type }}</span> · Revision {{ quote.revision }}
-            · {{ quote.decision ? decisionLabels[quote.decision] : 'Draft' }}
+            · <span class="capitalize">{{ quote.status }}</span>
             <template v-if="!quote.isCurrentRevision"> · Earlier revision</template>
           </p>
         </template>
@@ -150,7 +150,7 @@ async function submitDecision() {
           <div v-if="quote.deliveryEstimate"><dt class="font-medium">Delivery estimate</dt><dd class="whitespace-pre-wrap break-words">{{ quote.deliveryEstimate }}</dd></div>
           <div v-if="quote.terms" class="sm:col-span-2"><dt class="font-medium">Terms</dt><dd class="whitespace-pre-wrap break-words">{{ quote.terms }}</dd></div>
           <div v-if="quote.decidedAt !== null" class="sm:col-span-2">
-            <dt class="font-medium">Decision recorded {{ dateFormatter.format(quote.decidedAt) }}</dt>
+            <dt class="font-medium">{{ quote.decision ? decisionLabels[quote.decision] : 'Decision recorded' }} on {{ dateFormatter.format(quote.decidedAt) }}</dt>
             <dd class="whitespace-pre-wrap break-words">{{ quote.decisionReason }}</dd>
           </div>
           <div v-if="quote.snapshotCapturedAt !== null">

@@ -17,6 +17,7 @@ import { quotationDocumentSnapshots } from '../../database/schema/quotation-docu
 import { quotations } from '../../database/schema/quotations'
 import { createQuotationDraft } from '../../server/services/quotations/create-quotation-draft'
 import { captureQuotationDocument } from '../../server/services/quotations/capture-quotation-document'
+import { quotationStatusAt } from '../../server/services/quotations/quotation-status'
 import { createQuotationRevision } from '../../server/services/quotations/create-quotation-revision'
 import { decideQuotation } from '../../server/services/quotations/decide-quotation'
 import { createQuotationDraftSchema } from '../../shared/validation/quotation'
@@ -262,6 +263,14 @@ it('saves local and import quotations and guards revision creation and decisions
     decideQuotation(db, sessionId, localQuote.id, approval),
   ])
   expect(decisions.filter(Boolean)).toMatchObject([{ id: localQuote.id, decision: 'approve', revision: 1 }])
+  expect(await db.select({
+    beforeExpiry: quotationStatusAt(local.expiresAt - 1),
+    atExpiry: quotationStatusAt(local.expiresAt),
+    decision: quotationDecisions.decision,
+  }).from(quotationRevisions)
+    .leftJoin(quotationDecisions, eq(quotationDecisions.revisionId, quotationRevisions.id))
+    .where(eq(quotationRevisions.quotationId, localQuote.id)).get())
+    .toEqual({ beforeExpiry: 'approved', atExpiry: 'expired', decision: 'approve' })
   expect(await captureQuotationDocument(db, sessionId, importQuote.id, 1)).toBeNull()
   const snapshots = await Promise.all([
     captureQuotationDocument(db, sessionId, localQuote.id, 1),
