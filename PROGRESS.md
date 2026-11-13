@@ -66,7 +66,7 @@ Status: Phases 1–5 complete. The implemented Phase 6 inventory flows passed lo
 - [ ] Phase 10: Quotations
   - [ ] Acceptance: approved dynamic variants, expiry/acceptance/revision, no allocation
   - Local and import quotation drafts, review, revision history, expiry, cancellation, renewal, and internal PDF previews are in Git through `547e37d`.
-  - [ ] Record automated and browser results from the [Phase 10 verification checklist](README.md#phase-10-quotation-verification).
+  - [x] The project owner reported that the [Phase 10 verification checklist](README.md#phase-10-quotation-verification) passed on the branch containing `ab703db`. An exact test count and individual browser results were not supplied.
   - [ ] Complete customer-facing PDF generation and private immutable storage with approved letterhead, fonts, and company details. Record manual issuance before allowing customer acceptance and require acceptance before expiry.
   - [ ] Convert an accepted import quotation to an eligible customer import draft. Complete local quotation conversion when the Phase 11 sale draft and allocation workflow exists.
 - [ ] Phase 11: Sales and invoices
