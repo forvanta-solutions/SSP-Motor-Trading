@@ -182,3 +182,35 @@ Open `https://127.0.0.1:8787` and use synthetic CEO, Manager, Staff, and Admin a
 - **Populated migration upgrade.** On an isolated local database at migration `0047` with a synthetic shipment and Bill of Lading decision, apply the remaining migrations. Verify both records still appear on their import after `0048`, and confirm `PRAGMA foreign_key_check;` returns no violations. A database that already recorded `0048` will skip it.
 
 Record the tested commit, automated test count, populated migration result, and browser checklist outcomes in [PROGRESS.md](PROGRESS.md).
+
+### Phase 10 quotation verification
+
+From the repository root in PowerShell, install the locked dependencies and verify the local database and Workers build.
+
+```powershell
+git rev-parse --short HEAD
+git status --short
+npm.cmd ci
+npm.cmd exec -- wrangler d1 migrations apply DB --config wrangler.local.jsonc --local
+npm.cmd exec -- wrangler d1 migrations list DB --config wrangler.local.jsonc --local
+npm.cmd run lint
+npm.cmd run typecheck
+npm.cmd test
+npm.cmd run build
+```
+
+After the build passes, start the local Worker and open `https://127.0.0.1:8787`.
+
+```powershell
+npm.cmd exec -- wrangler dev --config wrangler.local.jsonc --local --local-protocol https --ip 127.0.0.1 --port 8787
+```
+
+Use synthetic employee accounts, customers and vehicles.
+
+- **Drafts and search.** As Staff, create a local draft and an import draft. Check that each gets a different `QUO` reference. For the import, confirm the separate advance and down payment, and check that the form rejects a plan above the quoted price. Search by `QUO` and `CUS` references and combine search with type and status filters. Confirm the local quotation leaves its vehicle unreserved.
+- **Review and revision history.** As Manager, approve a local offer at the current approved vehicle price. Check that a local offer at a different price requires CEO approval and that CEO approval leaves the inventory price unchanged. Revise an approved offer, confirm the new revision starts as Draft, and check that the original decision remains visible. Open the same revision in two tabs and confirm a stale save or decision prompts a reload.
+- **PDF preview.** As CEO or Manager, prepare and download an approved local and import quotation. Check the reference, Sri Lanka validity date, payment plan, page breaks, and internal-preview label. Create a new revision and confirm the earlier preview still shows the saved terms. As Staff, confirm the preview link is hidden and the direct URL returns `403`.
+- **Cancellation and expiry.** Cancel a current offer as CEO or Manager and check the reason and original decision in history. Renew it under the same reference and confirm it needs fresh approval. On an expired fixture, check the Expired filter and confirm review and document preparation are unavailable. The automated suite checks the exact Sri Lanka expiry boundary.
+- **Role boundaries.** As Staff, check that quotation preparation is available and approval, cancellation, and document snapshot actions are unavailable. As Admin, check that both list and detail APIs return `403`.
+
+Record the tested commit, automated results, and browser results in [PROGRESS.md](PROGRESS.md).
