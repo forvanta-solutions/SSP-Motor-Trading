@@ -156,6 +156,14 @@ async function submitDecision() {
           <div v-if="quote.snapshotCapturedAt !== null">
             <dt class="font-medium">Document snapshot</dt>
             <dd>Prepared {{ dateFormatter.format(quote.snapshotCapturedAt) }}</dd>
+            <a
+              v-if="quote.canDownloadPreview"
+              :href="`/api/quotations/${quote.id}/preview.pdf?revision=${quote.revision}`"
+              class="text-sm text-primary underline"
+              download
+            >
+              Download internal PDF preview
+            </a>
           </div>
         </dl>
       </UCard>

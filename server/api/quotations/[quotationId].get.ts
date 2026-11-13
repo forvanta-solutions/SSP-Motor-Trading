@@ -98,6 +98,7 @@ export default defineEventHandler(async (event) => {
     canPrepareDocument: quote.isCurrentRevision && ['ceo', 'manager'].includes(session.role)
       && quote.decision === 'approve' && quote.expiresAt > Date.now()
       && quote.snapshotCapturedAt === null && customerArchivedAt === null,
+    canDownloadPreview: quote.snapshotCapturedAt !== null && ['ceo', 'manager'].includes(session.role),
     history: history.slice(0, historyPageSize),
     hasMoreHistory: history.length > historyPageSize,
   }
