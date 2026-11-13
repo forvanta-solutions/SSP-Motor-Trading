@@ -32,6 +32,7 @@ export async function captureQuotationDocument(db: Database, sessionId: string, 
       JOIN user_sessions ON user_sessions.id = ?
       JOIN users ON users.id = user_sessions.user_id
       WHERE quotations.id = ? AND offer.revision = ? AND offer.expires_at > ?
+        AND offer.cancelled_at IS NULL
         AND customers.archived_at IS NULL
         AND NOT EXISTS (SELECT 1 FROM quotation_revisions WHERE quotation_id = quotations.id AND revision > offer.revision)
         AND NOT EXISTS (SELECT 1 FROM quotation_document_snapshots WHERE revision_id = offer.id)

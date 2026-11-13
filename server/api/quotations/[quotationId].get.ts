@@ -49,6 +49,7 @@ export default defineEventHandler(async (event) => {
     downPaymentTiming: quotationRevisions.downPaymentTiming,
     finalSettlementSource: quotationRevisions.finalSettlementSource,
     expiresAt: quotationRevisions.expiresAt,
+    cancelledAt: quotationRevisions.cancelledAt,
     warranty: quotationRevisions.warranty,
     deliveryEstimate: quotationRevisions.deliveryEstimate,
     terms: quotationRevisions.terms,
@@ -85,6 +86,7 @@ export default defineEventHandler(async (event) => {
     revision: quotationRevisions.revision,
     createdAt: quotationRevisions.createdAt,
     decision: quotationDecisions.decision,
+    cancelledAt: quotationRevisions.cancelledAt,
   }).from(quotationRevisions)
     .leftJoin(quotationDecisions, eq(quotationDecisions.revisionId, quotationRevisions.id))
     .where(eq(quotationRevisions.quotationId, quote.id))

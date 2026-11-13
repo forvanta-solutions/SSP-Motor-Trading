@@ -8,7 +8,7 @@ const page = ref(1)
 const searchInput = ref('')
 const search = ref('')
 const type = ref<'all' | 'local' | 'import'>('all')
-const statusFilter = ref<'all' | 'draft' | 'approved' | 'rejected' | 'expired'>('all')
+const statusFilter = ref<'all' | 'draft' | 'approved' | 'rejected' | 'expired' | 'cancelled'>('all')
 const typeOptions: { label: string, value: typeof type.value }[] = [
   { label: 'All types', value: 'all' },
   { label: 'Local', value: 'local' },
@@ -20,6 +20,7 @@ const statusOptions: { label: string, value: typeof statusFilter.value }[] = [
   { label: 'Approved', value: 'approved' },
   { label: 'Rejected', value: 'rejected' },
   { label: 'Expired', value: 'expired' },
+  { label: 'Cancelled', value: 'cancelled' },
 ]
 watch([type, statusFilter], () => { page.value = 1 }, { flush: 'sync' })
 const { data, status, error, refresh } = await useFetch('/api/quotations', {

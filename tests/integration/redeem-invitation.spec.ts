@@ -17,6 +17,7 @@ import { quotationDocumentSnapshots } from '../../database/schema/quotation-docu
 import { quotations } from '../../database/schema/quotations'
 import { createQuotationDraft } from '../../server/services/quotations/create-quotation-draft'
 import { captureQuotationDocument } from '../../server/services/quotations/capture-quotation-document'
+import { cancelQuotation } from '../../server/services/quotations/cancel-quotation'
 import { quotationStatusAt } from '../../server/services/quotations/quotation-status'
 import { createQuotationRevision } from '../../server/services/quotations/create-quotation-revision'
 import { decideQuotation } from '../../server/services/quotations/decide-quotation'
@@ -288,6 +289,17 @@ it('saves local and import quotations and guards revision creation and decisions
     vehicleReference: vehicle.reference, quotedPriceMinor: local.quotedPriceMinor,
   })
   expect(JSON.parse(storedSnapshot.payload)).not.toHaveProperty('identityNumber')
+  const cancellation = { revision: 1, reason: 'Synthetic cancellation' }
+  const cancellations = await Promise.all([
+    cancelQuotation(db, sessionId, localQuote.id, cancellation),
+    cancelQuotation(db, sessionId, localQuote.id, cancellation),
+  ])
+  expect(cancellations.filter(Boolean)).toHaveLength(1)
+  expect(await db.select({ status: quotationStatusAt(now), decision: quotationDecisions.decision })
+    .from(quotationRevisions)
+    .leftJoin(quotationDecisions, eq(quotationDecisions.revisionId, quotationRevisions.id))
+    .where(eq(quotationRevisions.quotationId, localQuote.id)).get())
+    .toEqual({ status: 'cancelled', decision: 'approve' })
   expect(await decideQuotation(db, sessionId, importQuote.id, {
     revision: 1, decision: 'reject', reason: 'Review the import terms',
   })).toMatchObject({ decision: 'reject' })
@@ -312,6 +324,11 @@ it('saves local and import quotations and guards revision creation and decisions
     .where(eq(quotationRevisions.quotationId, importQuote.id))
     .orderBy(quotationRevisions.revision)).toEqual([{ decision: 'reject' }, { decision: null }])
   expect(await decideQuotation(db, sessionId, importQuote.id, approval)).toBeNull()
+  expect(await cancelQuotation(db, sessionId, importQuote.id, { ...cancellation, revision: 2 }))
+    .toMatchObject({ revision: 2 })
+  expect(await decideQuotation(db, sessionId, importQuote.id, { ...approval, revision: 2 })).toBeNull()
+  expect(await createQuotationRevision(db, sessionId, importQuote.id, 2, revised))
+    .toEqual({ id: importQuote.id, revision: 3 })
   expect(await db.select().from(quotationDecisions)
     .innerJoin(quotationRevisions, eq(quotationRevisions.id, quotationDecisions.revisionId))
     .where(eq(quotationRevisions.quotationId, localQuote.id))).toHaveLength(1)

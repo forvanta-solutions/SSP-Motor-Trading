@@ -19,6 +19,7 @@ export async function decideQuotation(db: Database, sessionId: string, quotation
       JOIN user_sessions ON user_sessions.id = ?
       JOIN users ON users.id = user_sessions.user_id
       WHERE quotations.id = ? AND revision.revision = ? AND revision.expires_at > ?
+        AND revision.cancelled_at IS NULL
         AND NOT EXISTS (SELECT 1 FROM quotation_revisions WHERE quotation_id = quotations.id AND revision > ?)
         AND NOT EXISTS (SELECT 1 FROM quotation_decisions WHERE revision_id = revision.id)
         AND users.role IN ('ceo', 'manager')

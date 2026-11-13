@@ -165,6 +165,10 @@ async function submitDecision() {
               Download internal PDF preview
             </a>
           </div>
+          <div v-if="quote.cancelledAt !== null">
+            <dt class="font-medium">Cancellation</dt>
+            <dd>Cancelled {{ dateFormatter.format(quote.cancelledAt) }}</dd>
+          </div>
         </dl>
       </UCard>
       <p v-if="quote.canReview && quote.requiresCeoPriceApproval" class="text-sm">CEO approval is required for this local offer price.</p>
@@ -206,7 +210,7 @@ async function submitDecision() {
         <ul class="divide-y divide-default">
           <li v-for="entry in quote.history" :key="entry.revision" class="flex flex-wrap items-center justify-between gap-2 py-3">
             <div>
-              <p>Revision {{ entry.revision }} · {{ entry.decision ? decisionLabels[entry.decision] : 'Draft' }}</p>
+              <p>Revision {{ entry.revision }} · {{ entry.cancelledAt !== null ? 'Cancelled' : entry.decision ? decisionLabels[entry.decision] : 'Draft' }}</p>
               <p class="text-sm text-muted">{{ dateFormatter.format(entry.createdAt) }}</p>
             </div>
             <UButton v-if="entry.revision !== quote.revision" variant="outline" :disabled="!!review || saving" @click="viewRevision(entry.revision)">

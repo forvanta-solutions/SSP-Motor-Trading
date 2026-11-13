@@ -17,6 +17,7 @@ export const quotationRevisions = sqliteTable('quotation_revisions', {
   downPaymentTiming: text('down_payment_timing').notNull(),
   finalSettlementSource: text('final_settlement_source', { enum: ['customer', 'finance_company', 'both'] }).notNull(),
   expiresAt: integer('expires_at').notNull(),
+  cancelledAt: integer('cancelled_at'),
   warranty: text('warranty'),
   deliveryEstimate: text('delivery_estimate'),
   terms: text('terms'),
