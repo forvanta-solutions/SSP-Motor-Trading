@@ -1,5 +1,6 @@
 import { and, desc, eq, sql } from 'drizzle-orm'
 import { z } from 'zod'
+import { businessAuditEvents } from '../../../database/schema/business-audit-events'
 import { customers } from '../../../database/schema/customers'
 import { quotationDecisions } from '../../../database/schema/quotation-decisions'
 import { quotationDocumentSnapshots } from '../../../database/schema/quotation-document-snapshots'
@@ -50,6 +51,12 @@ export default defineEventHandler(async (event) => {
     finalSettlementSource: quotationRevisions.finalSettlementSource,
     expiresAt: quotationRevisions.expiresAt,
     cancelledAt: quotationRevisions.cancelledAt,
+    cancellationReason: sql<string | null>`(
+      SELECT reason FROM ${businessAuditEvents} AS cancellation
+      WHERE cancellation.entity_type = 'quotation' AND cancellation.entity_id = ${quotations.id}
+        AND cancellation.action = 'cancel_revision' AND cancellation.resulting_version = ${quotationRevisions.revision}
+      ORDER BY cancellation.occurred_at DESC LIMIT 1
+    )`,
     warranty: quotationRevisions.warranty,
     deliveryEstimate: quotationRevisions.deliveryEstimate,
     terms: quotationRevisions.terms,
@@ -95,12 +102,13 @@ export default defineEventHandler(async (event) => {
     .offset((historyPage - 1) * historyPageSize)
 
   const { customerArchivedAt, ...details } = quote
+  const canDecide = quote.isCurrentRevision && ['ceo', 'manager'].includes(session.role)
   return {
     ...details,
     finalBalanceMinor: quote.quotedPriceMinor - quote.advanceMinor - quote.downPaymentMinor,
-    canReview: quote.isCurrentRevision && ['ceo', 'manager'].includes(session.role)
-      && quote.status === 'draft',
-    canPrepareDocument: quote.isCurrentRevision && ['ceo', 'manager'].includes(session.role)
+    canReview: canDecide && quote.status === 'draft',
+    canCancel: canDecide && (quote.status === 'draft' || quote.status === 'approved'),
+    canPrepareDocument: canDecide
       && quote.status === 'approved'
       && quote.snapshotCapturedAt === null && customerArchivedAt === null,
     canDownloadPreview: quote.snapshotCapturedAt !== null && ['ceo', 'manager'].includes(session.role),

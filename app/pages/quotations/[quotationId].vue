@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { formatLkrMinorUnits } from '../../../shared/money/lkr'
 import { businessTimeZone } from '../../../shared/time/colombo'
-import { decideQuotationSchema } from '../../../shared/validation/quotation'
+import { cancelQuotationSchema, decideQuotationSchema } from '../../../shared/validation/quotation'
 
 definePageMeta({ layout: 'account' })
 useSeoMeta({ title: 'Quotation details', robots: 'noindex, nofollow' })
@@ -15,7 +15,13 @@ const { data: quote, status, error, refresh } = await useFetch(() => `/api/quota
   server: false,
   query: { revision: selectedRevision, historyPage },
 })
-const review = ref<{ id: string, revision: number, decision: 'approve' | 'reject' | undefined, reason: string } | null>(null)
+const review = ref<{
+  id: string
+  revision: number
+  mode: 'review' | 'cancel'
+  decision: 'approve' | 'reject' | undefined
+  reason: string
+} | null>(null)
 const saving = ref(false)
 const reloadRequired = ref(false)
 const actionError = ref('')
@@ -29,9 +35,10 @@ const decisionOptions = computed<{ label: string, value: 'approve' | 'reject' }[
   return quote.value?.requiresCeoPriceApproval ? [rejection] : [{ label: 'Approve revision', value: 'approve' }, rejection]
 })
 
-function openReview() {
-  if (!quote.value?.canReview) return
-  review.value = { id: quote.value.id, revision: quote.value.revision, decision: undefined, reason: '' }
+function openReview(mode: 'review' | 'cancel') {
+  const current = quote.value
+  if (!current || !(mode === 'cancel' ? current.canCancel : current.canReview)) return
+  review.value = { id: current.id, revision: current.revision, mode, decision: undefined, reason: '' }
   actionError.value = ''
 }
 
@@ -86,28 +93,35 @@ async function reloadQuotation() {
 
 async function submitDecision() {
   const current = review.value
-  if (!current || !quote.value?.canReview || saving.value || reloadRequired.value) return
-  const input = decideQuotationSchema.safeParse({
-    revision: current.revision, decision: current.decision, reason: current.reason,
-  })
+  const offer = quote.value
+  if (!current || !offer || saving.value || reloadRequired.value) return
+  const cancelling = current.mode === 'cancel'
+  if (!(cancelling ? offer.canCancel : offer.canReview)) return
+  const body = { revision: current.revision, reason: current.reason }
+  const input = cancelling
+    ? cancelQuotationSchema.safeParse(body)
+    : decideQuotationSchema.safeParse({ ...body, decision: current.decision })
   if (!input.success) {
-    actionError.value = 'Select a decision and enter a reason of up to 500 characters.'
+    actionError.value = cancelling ? 'Enter a cancellation reason of up to 500 characters.'
+      : 'Select a decision and enter a reason of up to 500 characters.'
     return
   }
-  const action = input.data.decision === 'approve' ? 'Approve' : 'Reject'
-  if (!window.confirm(`${action} revision ${current.revision} of ${quote.value.reference}?`)) return
+  const action = cancelling ? 'Cancel' : current.decision === 'approve' ? 'Approve' : 'Reject'
+  if (!window.confirm(`${action} revision ${current.revision} of ${offer.reference}?`)) return
 
   saving.value = true
   actionError.value = ''
   try {
-    await $fetch(`/api/quotations/${current.id}/decision`, { method: 'POST', body: input.data, retry: 0 })
-    notice.value = input.data.decision === 'approve' ? 'Quotation revision approved.' : 'Quotation revision rejected.'
+    const endpoint = cancelling ? 'cancel' : 'decision'
+    await $fetch(`/api/quotations/${current.id}/${endpoint}`, { method: 'POST', body: input.data, retry: 0 })
+    notice.value = cancelling ? 'Quotation revision cancelled.'
+      : current.decision === 'approve' ? 'Quotation revision approved.' : 'Quotation revision rejected.'
     await reloadQuotation()
   } catch (error: unknown) {
     const code = error instanceof Error && 'statusCode' in error ? error.statusCode : undefined
     reloadRequired.value = true
     actionError.value = code === 401 || code === 403
-      ? 'Sign in as CEO or Manager to record this decision.'
+      ? 'Sign in as CEO or Manager to change the quotation status.'
       : 'Reload the quotation and check its current revision, validity, and price before trying again.'
   } finally {
     saving.value = false
@@ -168,22 +182,28 @@ async function submitDecision() {
           <div v-if="quote.cancelledAt !== null">
             <dt class="font-medium">Cancellation</dt>
             <dd>Cancelled {{ dateFormatter.format(quote.cancelledAt) }}</dd>
+            <dd v-if="quote.cancellationReason" class="whitespace-pre-wrap break-words">{{ quote.cancellationReason }}</dd>
           </div>
         </dl>
       </UCard>
       <p v-if="quote.canReview && quote.requiresCeoPriceApproval" class="text-sm">CEO approval is required for this local offer price.</p>
       <div v-if="quote.isCurrentRevision && !review" class="flex flex-wrap gap-2">
-        <UButton :to="{ path: '/quotations/new', query: { revise: quote.id } }" variant="outline" :disabled="saving">Create revision</UButton>
-        <UButton v-if="quote.canReview" :disabled="saving" @click="openReview">Review quotation</UButton>
+        <UButton :to="{ path: '/quotations/new', query: { revise: quote.id } }" variant="outline" :disabled="saving">
+          {{ quote.status === 'cancelled' || quote.status === 'expired' ? 'Renew quotation' : 'Create revision' }}
+        </UButton>
+        <UButton v-if="quote.canReview" :disabled="saving" @click="openReview('review')">Review quotation</UButton>
+        <UButton v-if="quote.canCancel" color="error" variant="outline" :disabled="saving" @click="openReview('cancel')">
+          Cancel quotation
+        </UButton>
         <UButton v-if="quote.canPrepareDocument" :loading="saving" :disabled="saving" @click="prepareDocument">
           Prepare quotation document
         </UButton>
       </div>
-      <UCard v-if="review && quote.canReview">
-        <template #header><h2 class="font-semibold">Review revision {{ review.revision }}</h2></template>
+      <UCard v-if="review">
+        <template #header><h2 class="font-semibold">{{ review.mode === 'cancel' ? 'Cancel' : 'Review' }} revision {{ review.revision }}</h2></template>
         <form class="space-y-4" @submit.prevent="submitDecision">
           <fieldset class="space-y-4" :disabled="saving || reloadRequired">
-            <UFormField label="Decision" required>
+            <UFormField v-if="review.mode === 'review'" label="Decision" required>
               <USelect v-model="review.decision" :items="decisionOptions" placeholder="Select a decision" />
             </UFormField>
             <UFormField label="Reason" required>
@@ -192,7 +212,9 @@ async function submitDecision() {
           </fieldset>
           <p v-if="actionError" role="alert" class="text-error">{{ actionError }}</p>
           <UButton v-if="reloadRequired" type="button" variant="outline" @click="reloadQuotation">Reload quotation</UButton>
-          <UButton v-else type="submit" :loading="saving" :disabled="saving">Record decision</UButton>
+          <UButton v-else type="submit" :color="review.mode === 'cancel' ? 'error' : 'primary'" :loading="saving" :disabled="saving">
+            {{ review.mode === 'cancel' ? 'Confirm cancellation' : 'Record decision' }}
+          </UButton>
         </form>
         <template #footer>
           <UButton type="button" variant="ghost" :disabled="saving" @click="canLeave() && (review = null)">Close review</UButton>
