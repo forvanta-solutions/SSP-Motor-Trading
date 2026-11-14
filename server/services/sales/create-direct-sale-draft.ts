@@ -1,17 +1,16 @@
 import type { drizzle } from 'drizzle-orm/d1'
 import type { z } from 'zod'
-import type { createDirectSaleDraftSchema } from '../../../shared/validation/sale'
+import { type createDirectSaleDraftSchema, saleDraftLifetimeMs } from '../../../shared/validation/sale'
 import { allocateReference } from '../references/allocate-reference'
 
 type Database = ReturnType<typeof drizzle>
 type DirectSale = z.output<typeof createDirectSaleDraftSchema>
-const draftLifetimeMs = 24 * 60 * 60 * 1000
 
 export async function createDirectSaleDraft(db: Database, sessionId: string, input: DirectSale) {
   const id = crypto.randomUUID()
   const reference = await allocateReference(db, 'SAL')
   const now = Date.now()
-  const expiresAt = now + draftLifetimeMs
+  const expiresAt = now + saleDraftLifetimeMs
   const representativeId = input.representativeId ?? null
   const binding = db.$client
 

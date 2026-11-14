@@ -15,6 +15,7 @@ import { sales } from '../../database/schema/sales'
 import { createDirectSaleDraft } from '../../server/services/sales/create-direct-sale-draft'
 import { expireSaleDrafts } from '../../server/services/sales/expire-sale-drafts'
 import { cancelSaleDraft } from '../../server/services/sales/cancel-sale-draft'
+import { convertReservationToSale } from '../../server/services/sales/convert-reservation-to-sale'
 import { createDirectSaleDraftSchema } from '../../shared/validation/sale'
 import { quotationRevisions } from '../../database/schema/quotation-revisions'
 import { quotationDecisions } from '../../database/schema/quotation-decisions'
@@ -861,7 +862,7 @@ it('records company-stock milestones in order and releases stock only once', asy
   ))).toMatchObject([{ reason: release.reason, previousVersion: 7, resultingVersion: 8 }])
 }, 15_000)
 
-it('creates only one reservation and audit entry for competing requests', async () => {
+it('enforces exclusive reservation creation and conversion at the latest approved price', async () => {
   const { userId } = await createFixture('valid')
   const now = Date.now()
   const sessionId = crypto.randomUUID()
@@ -930,7 +931,31 @@ it('creates only one reservation and audit entry for competing requests', async 
   expect(await db.select().from(businessAuditEvents)
     .where(and(eq(businessAuditEvents.entityId, winner.id), eq(businessAuditEvents.action, 'cancel'))))
     .toMatchObject([{ actorId: userId, reason }])
-})
+
+  const reservation = await createReservation(db, sessionId, { ...input, expiresAt: Date.now() + 60_000 })
+  if (!reservation) throw new Error('Expected a reservation to convert')
+  const newPriceId = crypto.randomUUID()
+  const newPriceMinor = 4_200_000_000
+  await db.insert(vehicleApprovedPrices).values({
+    id: newPriceId, vehicleId: vehicle.id, vehicleVersion: 2, amountMinor: newPriceMinor,
+    approvedBy: userId, approvedAt: Date.now(), reason: 'Synthetic updated price',
+  })
+  const plan = { downPaymentMinor: 3_500_000_000, finalSettlementSource: 'both' } as const
+  expect(await convertReservationToSale(db, sessionId, reservation.id, { ...plan, downPaymentMinor: newPriceMinor + 1 })).toBeNull()
+  const conversions = await Promise.all([
+    convertReservationToSale(db, sessionId, reservation.id, plan),
+    convertReservationToSale(db, sessionId, reservation.id, plan),
+  ])
+  const converted = conversions.find(result => result !== null)
+  if (!converted) throw new Error('Expected one conversion')
+  expect(conversions.filter(Boolean)).toHaveLength(1)
+  expect(await db.select().from(sales).where(eq(sales.reservationId, reservation.id)))
+    .toMatchObject([{ id: converted.id, approvedVehiclePriceId: newPriceId, sellingPriceMinor: newPriceMinor }])
+  expect(await db.select().from(reservations).where(eq(reservations.id, reservation.id)).get())
+    .toMatchObject({ status: 'converted' })
+  expect(await db.select().from(vehicleAllocations).where(eq(vehicleAllocations.vehicleId, vehicle.id)))
+    .toMatchObject([{ ownerType: 'sale', ownerId: converted.id }])
+}, 15_000)
 
 it('expires reservations at the cutoff and only releases their own claims', async () => {
   const { userId } = await createFixture('valid')

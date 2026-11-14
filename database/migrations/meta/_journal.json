@@ -428,6 +428,13 @@
       "when": 1796894346178,
       "tag": "0060_sale_drafts",
       "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "6",
+      "when": 1796895432722,
+      "tag": "0061_sale_reservation_conversion",
+      "breakpoints": true
     }
   ]
 }

@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm'
 import { check, index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
 import { customers } from './customers'
+import { reservations } from './reservations'
 import { users } from './users'
 import { vehicleApprovedPrices } from './vehicle-approved-prices'
 import { vehicles } from './vehicles'
@@ -10,6 +11,7 @@ export const sales = sqliteTable('sales', {
   reference: text('reference').notNull(),
   customerId: text('customer_id').notNull().references(() => customers.id),
   vehicleId: text('vehicle_id').notNull().references(() => vehicles.id),
+  reservationId: text('reservation_id').references(() => reservations.id),
   representativeId: text('representative_id').references(() => users.id),
   approvedVehiclePriceId: text('approved_vehicle_price_id').notNull().references(() => vehicleApprovedPrices.id),
   sellingPriceMinor: integer('selling_price_minor').notNull(),
@@ -22,6 +24,7 @@ export const sales = sqliteTable('sales', {
   expiresAt: integer('expires_at').notNull(),
 }, table => [
   uniqueIndex('sales_reference_unique').on(table.reference),
+  uniqueIndex('sales_reservation_unique').on(table.reservationId),
   index('sales_status_expiry_idx').on(table.status, table.expiresAt),
   check('sales_status_valid', sql`${table.status} IN ('draft', 'expired', 'cancelled')`),
   check('sales_creator_role_valid', sql`${table.createdByRole} IN ('ceo', 'manager')`),

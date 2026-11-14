@@ -2,13 +2,22 @@ import { z } from 'zod'
 import { defaultDownPaymentLkr } from '../money/lkr'
 import { positiveLkrAmountSchema } from './lkr-amount'
 
+export const saleDraftLifetimeMs = 24 * 60 * 60 * 1000
+
+const salePaymentFields = {
+  downPayment: positiveLkrAmountSchema.prefault(defaultDownPaymentLkr),
+  finalSettlementSource: z.enum(['customer', 'finance_company', 'both']),
+}
+
+export const convertReservationToSaleSchema = z.strictObject(salePaymentFields)
+  .transform(({ downPayment, ...details }) => ({ ...details, downPaymentMinor: downPayment }))
+
 export const createDirectSaleDraftSchema = z.strictObject({
   customerId: z.uuid(),
   vehicleId: z.uuid(),
   representativeId: z.uuid().nullish(),
   sellingPrice: positiveLkrAmountSchema,
-  downPayment: positiveLkrAmountSchema.prefault(defaultDownPaymentLkr),
-  finalSettlementSource: z.enum(['customer', 'finance_company', 'both']),
+  ...salePaymentFields,
 }).refine(input => input.downPayment <= input.sellingPrice, {
   path: ['downPayment'],
   message: 'Enter a down payment within the selling price.',
