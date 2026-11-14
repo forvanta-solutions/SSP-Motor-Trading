@@ -3,6 +3,7 @@ import { customers } from '../../../database/schema/customers'
 import { sales } from '../../../database/schema/sales'
 import { vehicles } from '../../../database/schema/vehicles'
 import { saleDraftListSchema } from '../../../shared/validation/sale'
+import { saleDraftStatusAt } from '../../services/sales/sale-draft-status'
 import { requireLocalRole } from '../../utils/local-role-guard'
 
 const pageSize = 25
@@ -16,10 +17,7 @@ export default defineEventHandler(async (event) => {
   setResponseHeader(event, 'Cache-Control', 'private, no-store')
 
   const { page, search, status } = query.data
-  const currentStatus = sql<typeof sales.$inferSelect.status>`CASE
-    WHEN ${sales.status} = 'draft' AND ${sales.expiresAt} <= ${Date.now()} THEN 'expired'
-    ELSE ${sales.status}
-  END`
+  const currentStatus = saleDraftStatusAt(Date.now())
   const rows = await db.select({
     id: sales.id,
     reference: sales.reference,

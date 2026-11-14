@@ -29,7 +29,7 @@ const settlementOptions: { label: string, value: NonNullable<typeof finalSettlem
   { label: 'Both', value: 'both' },
 ]
 const saving = ref(false)
-const saved = ref<{ reference: string, expiresAt: number } | null>(null)
+const saved = ref<{ id: string, reference: string, expiresAt: number } | null>(null)
 const errorMessage = ref('')
 const expiryFormatter = new Intl.DateTimeFormat('en-GB', {
   dateStyle: 'medium', timeStyle: 'short', timeZone: businessTimeZone,
@@ -124,7 +124,7 @@ async function submit() {
         </form>
       </div>
       <template v-if="saved" #footer>
-        <UButton to="/sales" variant="outline">View sales</UButton>
+        <UButton :to="`/sales/${saved.id}`" variant="outline">View sale draft</UButton>
       </template>
     </UCard>
   </UContainer>
