@@ -941,10 +941,11 @@ it('enforces exclusive reservation creation and conversion at the latest approve
     approvedBy: userId, approvedAt: Date.now(), reason: 'Synthetic updated price',
   })
   const plan = { downPaymentMinor: 3_500_000_000, finalSettlementSource: 'both' } as const
+  expect(await convertReservationToSale(db, sessionId, reservation.id, { ...plan, expectedApprovedPriceId: crypto.randomUUID() })).toBeNull()
   expect(await convertReservationToSale(db, sessionId, reservation.id, { ...plan, downPaymentMinor: newPriceMinor + 1 })).toBeNull()
   const conversions = await Promise.all([
-    convertReservationToSale(db, sessionId, reservation.id, plan),
-    convertReservationToSale(db, sessionId, reservation.id, plan),
+    convertReservationToSale(db, sessionId, reservation.id, { ...plan, expectedApprovedPriceId: newPriceId }),
+    convertReservationToSale(db, sessionId, reservation.id, { ...plan, expectedApprovedPriceId: newPriceId }),
   ])
   const converted = conversions.find(result => result !== null)
   if (!converted) throw new Error('Expected one conversion')

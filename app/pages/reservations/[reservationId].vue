@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import { defaultDownPaymentLkr, formatLkrMinorUnits } from '../../../shared/money/lkr'
 import { businessTimeZone } from '../../../shared/time/colombo'
 import { extendReservationSchema } from '../../../shared/validation/reservation'
+import { convertReservationToSaleSchema } from '../../../shared/validation/sale'
 
 definePageMeta({ layout: 'account' })
 useSeoMeta({ title: 'Reservation details', robots: 'noindex, nofollow' })
@@ -19,6 +21,18 @@ const feedback = ref('')
 const cancellationError = ref('')
 const extension = ref<{ expectedExpiry: number, expiryDate: string, expiryTime: string, reason: string } | null>(null)
 const extensionError = ref('')
+const conversion = ref<{
+  priceId: string
+  priceMinor: number
+  downPayment: string
+  finalSettlementSource: 'customer' | 'finance_company' | 'both' | undefined
+} | null>(null)
+const conversionError = ref('')
+const settlementOptions: { label: string, value: 'customer' | 'finance_company' | 'both' }[] = [
+  { label: 'Customer', value: 'customer' },
+  { label: 'Finance company', value: 'finance_company' },
+  { label: 'Both', value: 'both' },
+]
 const canCancel = computed(() => status.value === 'success'
   && (session.value?.role === 'ceo' || session.value?.role === 'manager')
   && reservation.value?.status === 'active'
@@ -26,6 +40,63 @@ const canCancel = computed(() => status.value === 'success'
 
 const staleExtension = computed(() => extension.value !== null
   && extension.value.expectedExpiry !== reservation.value?.expiresAt)
+const canConvert = computed(() => canCancel.value && Boolean(reservation.value?.approvedPriceId))
+
+function closeConversion() {
+  conversion.value = null
+  conversionError.value = ''
+}
+
+function startConversion() {
+  const current = reservation.value
+  if (!canConvert.value || saving.value || !current?.approvedPriceId || current.approvedPriceMinor === null) return
+
+  conversion.value = {
+    priceId: current.approvedPriceId,
+    priceMinor: current.approvedPriceMinor,
+    downPayment: defaultDownPaymentLkr,
+    finalSettlementSource: undefined,
+  }
+  feedback.value = ''
+  conversionError.value = ''
+}
+
+async function saveConversion() {
+  const draft = conversion.value
+  if (!draft || !canConvert.value || saving.value) return
+
+  const body = {
+    expectedApprovedPriceId: draft.priceId,
+    downPayment: draft.downPayment,
+    finalSettlementSource: draft.finalSettlementSource,
+  }
+  const input = convertReservationToSaleSchema.safeParse(body)
+  if (!input.success || input.data.downPaymentMinor > draft.priceMinor) {
+    conversionError.value = 'Enter a down payment within the approved price and select a final settlement source.'
+    return
+  }
+  if (!window.confirm('Convert this reservation and transfer its vehicle allocation to a sale draft?')) return
+
+  const currentEndpoint = endpoint.value
+  saving.value = true
+  conversionError.value = ''
+  try {
+    const sale = await $fetch(`${currentEndpoint}/convert`, { method: 'POST', body, retry: 0 })
+    if (currentEndpoint !== endpoint.value) return
+
+    closeConversion()
+    feedback.value = `Reservation converted to sale draft ${sale.reference}.`
+    clearNuxtData('internal-sale-list')
+    await refresh()
+  } catch {
+    if (currentEndpoint !== endpoint.value) return
+    closeConversion()
+    conversionError.value = 'Could not confirm conversion. Review the current reservation status and approved price before trying again.'
+    await refresh()
+  } finally {
+    saving.value = false
+  }
+}
 
 function closeExtension() {
   extension.value = null
@@ -83,6 +154,7 @@ function closeCancellation() {
 watch(endpoint, () => {
   closeCancellation()
   closeExtension()
+  closeConversion()
   feedback.value = ''
 })
 
@@ -155,14 +227,39 @@ const formatter = new Intl.DateTimeFormat('en-GB', {
         <dd>{{ formatter.format(reservation.expiresAt) }} (Sri Lanka time)</dd>
         <dt>Notes</dt>
         <dd class="whitespace-pre-wrap">{{ reservation.notes ?? 'No notes' }}</dd>
+        <template v-if="reservation.saleId && reservation.saleReference">
+          <dt>Converted sale</dt>
+          <dd><NuxtLink :to="`/sales/${reservation.saleId}`" class="text-primary underline">{{ reservation.saleReference }}</NuxtLink></dd>
+        </template>
       </dl>
     </UCard>
-    <UButton v-if="canCancel && !confirming && !extension" variant="outline" :disabled="saving" @click="startExtension">
+    <UButton v-if="canCancel && !confirming && !extension && !conversion" variant="outline" :disabled="saving" @click="startExtension">
       Extend reservation
     </UButton>
-    <UButton v-if="canCancel && !confirming && !extension" color="error" variant="outline" :disabled="saving" @click="confirming = true">
+    <UButton v-if="canCancel && !confirming && !extension && !conversion" color="error" variant="outline" :disabled="saving" @click="confirming = true">
       Cancel reservation
     </UButton>
+    <UButton v-if="canConvert && !confirming && !extension && !conversion" :disabled="saving" @click="startConversion">
+      Convert to sale draft
+    </UButton>
+    <UCard v-if="conversion">
+      <template #header><h2 class="text-lg font-semibold">Convert to sale draft</h2></template>
+      <form class="space-y-4" @submit.prevent="saveConversion">
+        <p>Latest approved selling price LKR {{ formatLkrMinorUnits(conversion.priceMinor) }}</p>
+        <fieldset class="space-y-4" :disabled="saving">
+          <UFormField label="Down payment (LKR)" required>
+            <UInput v-model="conversion.downPayment" inputmode="decimal" :maxlength="17" required />
+          </UFormField>
+          <UFormField label="Final settlement source" required>
+            <USelect v-model="conversion.finalSettlementSource" :items="settlementOptions" placeholder="Select a source" />
+          </UFormField>
+        </fieldset>
+        <div class="flex flex-wrap gap-2">
+          <UButton type="submit" :loading="saving" :disabled="saving || !canConvert">Confirm conversion</UButton>
+          <UButton type="button" variant="outline" :disabled="saving" @click="closeConversion">Close form</UButton>
+        </div>
+      </form>
+    </UCard>
     <UCard v-if="canCancel && confirming">
       <template #header>
         <h2 class="text-lg font-semibold">Cancel reservation</h2>
@@ -207,5 +304,6 @@ const formatter = new Intl.DateTimeFormat('en-GB', {
     </UCard>
     <p v-if="feedback" role="status">{{ feedback }}</p>
     <p v-if="cancellationError" role="alert" class="text-error">{{ cancellationError }}</p>
+    <p v-if="conversionError" role="alert" class="text-error">{{ conversionError }}</p>
   </main>
 </template>

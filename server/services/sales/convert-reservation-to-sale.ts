@@ -32,12 +32,14 @@ export async function convertReservationToSale(db: Database, sessionId: string, 
       JOIN users ON users.id = user_sessions.user_id
       WHERE reservations.id = ? AND reservations.status = 'active' AND reservations.expires_at > ?
         AND price.amount_minor >= ?
+        AND (? IS NULL OR price.id = ?)
         AND users.role IN ('ceo', 'manager')
         AND (users.role <> 'ceo' OR user_sessions.mfa_verified_at IS NOT NULL)
         AND users.activated_at IS NOT NULL AND users.disabled_at IS NULL
         AND user_sessions.revoked_at IS NULL AND user_sessions.created_at <= ? AND user_sessions.expires_at > ?
     `).bind(id, reference, input.downPaymentMinor, input.finalSettlementSource, now, expiresAt,
-      sessionId, reservationId, now, input.downPaymentMinor, now, now),
+      sessionId, reservationId, now, input.downPaymentMinor, input.expectedApprovedPriceId ?? null,
+      input.expectedApprovedPriceId ?? null, now, now),
     binding.prepare(`
       UPDATE vehicle_allocations SET owner_type = 'sale', owner_id = ?
       WHERE owner_type = 'reservation' AND (vehicle_id, owner_id) IN (

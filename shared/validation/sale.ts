@@ -9,7 +9,10 @@ const salePaymentFields = {
   finalSettlementSource: z.enum(['customer', 'finance_company', 'both']),
 }
 
-export const convertReservationToSaleSchema = z.strictObject(salePaymentFields)
+export const convertReservationToSaleSchema = z.strictObject({
+  ...salePaymentFields,
+  expectedApprovedPriceId: z.uuid().optional(),
+})
   .transform(({ downPayment, ...details }) => ({ ...details, downPaymentMinor: downPayment }))
 
 export const createDirectSaleDraftSchema = z.strictObject({
