@@ -1,6 +1,18 @@
 import { drizzle } from 'drizzle-orm/d1'
 import { expireReservations } from '../services/reservations/expire-reservations'
 import { queueExpiryReminders } from '../services/reservations/queue-expiry-reminders'
+import { expireSaleDrafts } from '../services/sales/expire-sale-drafts'
+
+async function runReservationExpiry(db: ReturnType<typeof drizzle>, cutoff: number) {
+  const result = await expireReservations(db, cutoff)
+  const remindersQueued = await queueExpiryReminders(db)
+  console.info('Reservation expiry check completed', { ...result, remindersQueued })
+}
+
+async function runSaleDraftExpiry(db: ReturnType<typeof drizzle>, cutoff: number) {
+  const result = await expireSaleDrafts(db, cutoff)
+  console.info('Sale draft expiry check completed', result)
+}
 
 export default defineNitroPlugin((nitroApp) => {
   nitroApp.hooks.hook('cloudflare:scheduled', async ({ controller, env }) => {
@@ -8,12 +20,17 @@ export default defineNitroPlugin((nitroApp) => {
 
     const binding = (env as { DB?: Parameters<typeof drizzle>[0] } | undefined)?.DB
     if (!binding) {
-      throw new Error('Reservation expiry requires the DB binding')
+      throw new Error('Scheduled expiry requires the DB binding')
     }
 
     const db = drizzle(binding)
-    const result = await expireReservations(db, controller.scheduledTime)
-    const remindersQueued = await queueExpiryReminders(db)
-    console.info('Reservation expiry check completed', { ...result, remindersQueued })
+    const results = await Promise.allSettled([
+      runReservationExpiry(db, controller.scheduledTime),
+      runSaleDraftExpiry(db, controller.scheduledTime),
+    ])
+    const failures = results.filter(result => result.status === 'rejected')
+    if (failures.length) {
+      throw new AggregateError(failures.map(failure => failure.reason), 'Scheduled expiry failed')
+    }
   })
 })

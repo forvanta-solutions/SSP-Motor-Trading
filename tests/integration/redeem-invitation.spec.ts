@@ -13,6 +13,7 @@ import { businessAuditEvents } from '../../database/schema/business-audit-events
 import { customers } from '../../database/schema/customers'
 import { sales } from '../../database/schema/sales'
 import { createDirectSaleDraft } from '../../server/services/sales/create-direct-sale-draft'
+import { expireSaleDrafts } from '../../server/services/sales/expire-sale-drafts'
 import { createDirectSaleDraftSchema } from '../../shared/validation/sale'
 import { quotationRevisions } from '../../database/schema/quotation-revisions'
 import { quotationDecisions } from '../../database/schema/quotation-decisions'
@@ -259,6 +260,18 @@ it('creates one direct sale and allocation for competing draft requests', async 
     .toMatchObject([{ ownerType: 'sale', ownerId: winner.id }])
   expect(await db.select().from(businessAuditEvents).where(eq(businessAuditEvents.entityId, winner.id)))
     .toMatchObject([{ action: 'create_direct_draft', actorId: userId }])
+  expect(await expireSaleDrafts(db, winner.expiresAt - 1)).toEqual({ expired: 0, released: 0 })
+  expect(await expireSaleDrafts(db, winner.expiresAt)).toEqual({ expired: 1, released: 1 })
+  expect(await db.select().from(sales).where(eq(sales.id, winner.id)).get()).toMatchObject({ status: 'expired' })
+  expect(await db.select().from(vehicleAllocations).where(eq(vehicleAllocations.vehicleId, vehicle.id))).toHaveLength(0)
+
+  const replacementOwnerId = crypto.randomUUID()
+  await db.insert(vehicleAllocations).values({
+    vehicleId: vehicle.id, ownerType: 'sale', ownerId: replacementOwnerId, acquiredAt: winner.expiresAt,
+  })
+  expect(await expireSaleDrafts(db, winner.expiresAt)).toEqual({ expired: 0, released: 0 })
+  expect(await db.select().from(vehicleAllocations).where(eq(vehicleAllocations.vehicleId, vehicle.id)).get())
+    .toMatchObject({ ownerType: 'sale', ownerId: replacementOwnerId })
 }, 15_000)
 
 it('saves local and import quotations and guards revision creation and decisions', async () => {
