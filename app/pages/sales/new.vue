@@ -123,6 +123,9 @@ async function submit() {
           <UButton type="submit" :loading="saving" :disabled="saving">Create sale draft</UButton>
         </form>
       </div>
+      <template v-if="saved" #footer>
+        <UButton to="/sales" variant="outline">View sales</UButton>
+      </template>
     </UCard>
   </UContainer>
 </template>

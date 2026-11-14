@@ -15,7 +15,7 @@ async function signOut() {
   signOutError.value = ''
   try {
     await $fetch('/api/auth/logout', { method: 'POST' })
-    clearNuxtData(['account-layout-session', 'admin-account-list', 'own-account-profile', 'vehicle-registration-branches', 'operational-vehicle-list', 'operational-vehicle-details', 'internal-customer-details', 'internal-enquiry-inbox', 'internal-enquiry-details', 'internal-import-advances'])
+    clearNuxtData(['account-layout-session', 'admin-account-list', 'own-account-profile', 'vehicle-registration-branches', 'operational-vehicle-list', 'operational-vehicle-details', 'internal-customer-details', 'internal-enquiry-inbox', 'internal-enquiry-details', 'internal-import-advances', 'internal-sale-list'])
     await navigateTo('/sign-in', { replace: true })
   } catch {
     signOutError.value = 'Sign-out failed. Try again.'
@@ -38,8 +38,8 @@ async function signOut() {
           <UButton v-if="['ceo', 'manager', 'staff'].includes(session.role)" to="/quotations" color="neutral" variant="ghost">
             Quotations
           </UButton>
-          <UButton v-if="['ceo', 'manager'].includes(session.role)" to="/sales/new" color="neutral" variant="ghost">
-            New sale
+          <UButton v-if="['ceo', 'manager'].includes(session.role)" to="/sales" color="neutral" variant="ghost">
+            Sales
           </UButton>
           <UButton v-if="['ceo', 'staff'].includes(session.role)" to="/imports" color="neutral" variant="ghost">
             Imports
