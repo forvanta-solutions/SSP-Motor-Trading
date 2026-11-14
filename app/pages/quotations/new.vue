@@ -29,7 +29,7 @@ const settlementOptions: { label: string, value: 'customer' | 'finance_company' 
   { label: 'Customer', value: 'customer' }, { label: 'Finance company', value: 'finance_company' }, { label: 'Both', value: 'both' },
 ]
 const customer = ref<{ id: string, name: string, reference: string } | null>(null)
-const vehicle = ref<{ id: string, reference: string, make: string, model: string, grade: string | null } | null>(null)
+const vehicle = ref<{ id: string, reference: string, make: string, model: string, grade: string | null, approvedPriceMinor: number | null } | null>(null)
 const initialFields = {
   priceBasis: 'fixed' as 'fixed' | 'estimated',
   vehicleRequirements: '',
@@ -157,7 +157,7 @@ async function submit() {
             <USelect v-model="type" :items="typeOptions" />
           </UFormField>
           <ActiveCustomerPicker v-model="customer" />
-          <QuotationVehiclePicker v-if="type === 'local'" v-model="vehicle" />
+          <TransactionVehiclePicker v-if="type === 'local'" v-model="vehicle" purpose="quotation" />
         </fieldset>
         <form v-if="baseQuote || (customer && (type === 'import' || vehicle))" @submit.prevent="submit">
           <fieldset class="grid gap-4 sm:grid-cols-2" :disabled="saving || reloadRequired">

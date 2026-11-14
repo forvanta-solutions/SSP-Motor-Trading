@@ -1,5 +1,6 @@
 <script setup lang="ts">
-type VehicleOption = { id: string, reference: string, make: string, model: string, grade: string | null }
+const props = defineProps<{ purpose: 'quotation' | 'sale' }>()
+type VehicleOption = { id: string, reference: string, make: string, model: string, grade: string | null, approvedPriceMinor: number | null }
 const selected = defineModel<VehicleOption | null>({ required: true })
 const term = ref('')
 const query = ref('')
@@ -16,7 +17,7 @@ async function search(value: string, nextPage: number) {
   results.value = null
   try {
     results.value = await $fetch('/api/inventory/vehicles', {
-      query: { search: value.trim(), page: nextPage, purpose: 'quotation' },
+      query: { search: value.trim(), page: nextPage, purpose: props.purpose },
     })
     query.value = value.trim()
     page.value = nextPage

@@ -1,6 +1,8 @@
 import { and, asc, desc, eq, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { branches } from '../../../../database/schema/branches'
+import { vehicleAllocations } from '../../../../database/schema/vehicle-allocations'
+import { vehicleApprovedPrices } from '../../../../database/schema/vehicle-approved-prices'
 import { vehicleImports } from '../../../../database/schema/vehicle-imports'
 import { vehicles } from '../../../../database/schema/vehicles'
 import { requireLocalRole } from '../../../utils/local-role-guard'
@@ -9,7 +11,7 @@ const pageSize = 25
 const pageSchema = z.string().regex(/^[1-9]\d{0,5}$/).transform(Number).pipe(z.number().max(100_000))
 const searchSchema = z.string().trim().max(100)
 const branchSchema = z.uuid().optional()
-const purposeSchema = z.literal('quotation').optional()
+const purposeSchema = z.enum(['quotation', 'sale']).optional()
 const sortSchema = z.enum(['reference-asc', 'reference-desc', 'vehicle-asc'])
 const sortOrders = {
   'reference-asc': [asc(vehicles.reference)],
@@ -18,7 +20,7 @@ const sortOrders = {
 }
 
 export default defineEventHandler(async (event) => {
-  const { db } = await requireLocalRole(event, ['ceo', 'manager', 'staff'])
+  const { db, session } = await requireLocalRole(event, ['ceo', 'manager', 'staff'])
   const query = getQuery(event)
   const page = pageSchema.safeParse(query.page ?? '1')
   const search = searchSchema.safeParse(query.search ?? '')
@@ -30,6 +32,16 @@ export default defineEventHandler(async (event) => {
   }
 
   const term = search.data.toLowerCase()
+  const forSale = purpose.data === 'sale'
+  if (forSale && session.role === 'staff') {
+    throw createError({ statusCode: 403, statusMessage: 'Sale vehicle lookup requires CEO or Manager access' })
+  }
+  if (forSale) setResponseHeader(event, 'Cache-Control', 'private, no-store')
+  const latestPrice = sql<number | null>`(
+    SELECT amount_minor FROM ${vehicleApprovedPrices}
+    WHERE vehicle_id = ${vehicles.id}
+    ORDER BY vehicle_version DESC LIMIT 1
+  )`
 
   const rows = await db.select({
     id: vehicles.id,
@@ -38,6 +50,7 @@ export default defineEventHandler(async (event) => {
     model: vehicles.model,
     grade: vehicles.grade,
     branch: branches.name,
+    approvedPriceMinor: forSale ? latestPrice : sql<null>`NULL`,
   }).from(vehicles)
     .innerJoin(branches, eq(vehicles.branchId, branches.id))
     .where(and(branch.data ? eq(vehicles.branchId, branch.data) : undefined, term ? sql`
@@ -49,6 +62,9 @@ export default defineEventHandler(async (event) => {
         SELECT 1 FROM ${vehicleImports} WHERE ${vehicleImports.vehicleId} = ${vehicles.id}
           AND ${vehicleImports.type} = 'customer_specific' AND ${vehicleImports.releasedAt} IS NULL
       )
+    ` : undefined, forSale ? sql`
+      ${vehicles.availabilityRestriction} IS NULL AND ${latestPrice} IS NOT NULL
+      AND NOT EXISTS (SELECT 1 FROM ${vehicleAllocations} WHERE ${vehicleAllocations.vehicleId} = ${vehicles.id})
     ` : undefined))
     .orderBy(...sortOrders[sort.data])
     .limit(pageSize + 1)
