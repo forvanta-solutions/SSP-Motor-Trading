@@ -74,7 +74,7 @@ const expiryFormatter = new Intl.DateTimeFormat('en-GB', {
             <p class="text-sm">{{ sale.vehicleMake }} {{ sale.vehicleModel }} · {{ sale.vehicleReference }}</p>
             <p class="text-sm">Customer {{ sale.customerReference }}</p>
           </div>
-          <p class="text-sm">Draft expiry {{ expiryFormatter.format(sale.expiresAt) }} (Sri Lanka time)</p>
+          <p v-if="sale.expiresAt !== null" class="text-sm">Draft expiry {{ expiryFormatter.format(sale.expiresAt) }} (Sri Lanka time)</p>
         </li>
       </ul>
       <nav v-if="page > 1 || data.hasNextPage" aria-label="Sales pages" class="flex items-center gap-3">

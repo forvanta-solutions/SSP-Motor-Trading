@@ -2,9 +2,11 @@ import { eq, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { businessAuditEvents } from '../../../database/schema/business-audit-events'
 import { customers } from '../../../database/schema/customers'
+import { customerImportFinalPrices } from '../../../database/schema/customer-import-final-prices'
 import { sales } from '../../../database/schema/sales'
 import { users } from '../../../database/schema/users'
 import { vehicleApprovedPrices } from '../../../database/schema/vehicle-approved-prices'
+import { vehicleImports } from '../../../database/schema/vehicle-imports'
 import { vehicles } from '../../../database/schema/vehicles'
 import { saleDraftStatusAt } from '../../services/sales/sale-draft-status'
 import { requireLocalRole } from '../../utils/local-role-guard'
@@ -27,9 +29,11 @@ export default defineEventHandler(async (event) => {
     vehicleMake: vehicles.make,
     vehicleModel: vehicles.model,
     representativeName: users.name,
-    approvedVehiclePriceMinor: vehicleApprovedPrices.amountMinor,
+    approvedPriceBasisMinor: sql<number>`COALESCE(${vehicleApprovedPrices.amountMinor}, ${customerImportFinalPrices.amountMinor})`.mapWith(Number),
+    importReference: vehicleImports.reference,
     sellingPriceMinor: sales.sellingPriceMinor,
     downPaymentMinor: sales.downPaymentMinor,
+    advanceMinor: sql<number>`COALESCE(${sales.advanceMinor}, 0)`.mapWith(Number),
     finalSettlementSource: sales.finalSettlementSource,
     cancellationReason: sql<string | null>`(
       SELECT reason FROM ${businessAuditEvents} AS cancellation
@@ -40,7 +44,9 @@ export default defineEventHandler(async (event) => {
   }).from(sales)
     .innerJoin(customers, eq(customers.id, sales.customerId))
     .innerJoin(vehicles, eq(vehicles.id, sales.vehicleId))
-    .innerJoin(vehicleApprovedPrices, eq(vehicleApprovedPrices.id, sales.approvedVehiclePriceId))
+    .leftJoin(vehicleApprovedPrices, eq(vehicleApprovedPrices.id, sales.approvedVehiclePriceId))
+    .leftJoin(customerImportFinalPrices, eq(customerImportFinalPrices.id, sales.approvedImportPriceId))
+    .leftJoin(vehicleImports, eq(vehicleImports.id, sales.importId))
     .leftJoin(users, eq(users.id, sales.representativeId))
     .where(eq(sales.id, id.data))
     .get()
@@ -48,7 +54,7 @@ export default defineEventHandler(async (event) => {
 
   return {
     ...sale,
-    finalBalanceMinor: sale.sellingPriceMinor - sale.downPaymentMinor,
-    requiresNegotiatedPriceApproval: sale.sellingPriceMinor !== sale.approvedVehiclePriceMinor,
+    finalBalanceMinor: sale.sellingPriceMinor - sale.advanceMinor - sale.downPaymentMinor,
+    requiresNegotiatedPriceApproval: sale.sellingPriceMinor !== sale.approvedPriceBasisMinor,
   }
 })

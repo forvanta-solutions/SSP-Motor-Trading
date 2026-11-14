@@ -13,6 +13,7 @@ import { businessAuditEvents } from '../../database/schema/business-audit-events
 import { customers } from '../../database/schema/customers'
 import { sales } from '../../database/schema/sales'
 import { createDirectSaleDraft } from '../../server/services/sales/create-direct-sale-draft'
+import { createLinkedImportSaleDraft } from '../../server/services/sales/create-linked-import-sale-draft'
 import { expireSaleDrafts } from '../../server/services/sales/expire-sale-drafts'
 import { cancelSaleDraft } from '../../server/services/sales/cancel-sale-draft'
 import { convertReservationToSale } from '../../server/services/sales/convert-reservation-to-sale'
@@ -643,7 +644,27 @@ it('confirms eligible customer-specific imports and guards cash advance recordin
     .toMatchObject({ sellingPriceMinor: input.sellingPriceMinor })
   expect(await db.select().from(vehicleApprovedPrices).where(eq(vehicleApprovedPrices.vehicleId, purchased.vehicleId)))
     .toHaveLength(0)
-  const revocation = { version: clearance.version + 1, reason: 'Synthetic tracking revocation' }
+  const finalPriceVersion = clearance.version + 1
+  const linkedDrafts = await Promise.all([
+    createLinkedImportSaleDraft(db, sessionId, draft.id, finalPriceVersion),
+    createLinkedImportSaleDraft(db, sessionId, draft.id, finalPriceVersion),
+  ])
+  const linked = linkedDrafts.find(result => result !== null)
+  if (!linked) throw new Error('Expected a linked import sale')
+  expect(linkedDrafts.filter(Boolean)).toHaveLength(1)
+  expect(await db.select().from(sales).where(eq(sales.id, linked.id)).get())
+    .toMatchObject({ importId: draft.id, sellingPriceMinor: finalPrice.amount, advanceMinor: input.advanceMinor,
+      downPaymentMinor: input.downPaymentMinor, expiresAt: null })
+  expect(await db.select().from(vehicleAllocations).where(eq(vehicleAllocations.vehicleId, purchased.vehicleId)).get())
+    .toMatchObject({ ownerType: 'sale', ownerId: linked.id })
+  expect(await cancelImport(db, sessionId, draft.id, {
+    version: finalPriceVersion + 1, reason: 'Import still has a linked draft',
+  })).toBeNull()
+  expect(await cancelSaleDraft(db, sessionId, linked.id, 'Synthetic linked draft cancellation'))
+    .toMatchObject({ status: 'cancelled' })
+  expect(await db.select().from(vehicleAllocations).where(eq(vehicleAllocations.vehicleId, purchased.vehicleId)).get())
+    .toMatchObject({ ownerType: 'customer-import', ownerId: draft.id })
+  const revocation = { version: finalPriceVersion + 2, reason: 'Synthetic tracking revocation' }
   const revocations = await Promise.all([
     revokeImportTracking(db, sessionId, draft.id, revocation),
     revokeImportTracking(db, sessionId, draft.id, revocation),

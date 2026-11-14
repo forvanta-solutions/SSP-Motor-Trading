@@ -50,13 +50,16 @@ async function cancelDraft() {
     actionError.value = 'Enter a cancellation reason of up to 500 characters.'
     return
   }
-  if (!window.confirm(`Cancel draft ${current.reference} and release its vehicle allocation?`)) return
+  const outcome = current.importReference ? 'return its vehicle allocation to the import' : 'release its vehicle allocation'
+  if (!window.confirm(`Cancel draft ${current.reference} and ${outcome}?`)) return
 
   saving.value = true
   actionError.value = ''
   try {
     await $fetch(`/api/sales/${current.id}/cancel`, { method: 'POST', body: input.data, retry: 0 })
-    notice.value = 'Sale draft cancelled and vehicle allocation released.'
+    notice.value = current.importReference
+      ? 'Sale draft cancelled. The vehicle allocation returned to the import.'
+      : 'Sale draft cancelled and vehicle allocation released.'
     clearNuxtData('internal-sale-list')
     await reloadSale()
   } catch (error: unknown) {
@@ -86,12 +89,14 @@ async function cancelDraft() {
         <dl class="grid gap-4 sm:grid-cols-2">
           <div><dt class="font-medium">Customer</dt><dd>{{ sale.customerName }} · {{ sale.customerReference }}</dd></div>
           <div><dt class="font-medium">Vehicle</dt><dd>{{ sale.vehicleMake }} {{ sale.vehicleModel }} · {{ sale.vehicleReference }}</dd></div>
-          <div><dt class="font-medium">Approved vehicle price basis</dt><dd>LKR {{ formatLkrMinorUnits(sale.approvedVehiclePriceMinor) }}</dd></div>
+          <div><dt class="font-medium">{{ sale.importReference ? 'Approved import price' : 'Approved vehicle price basis' }}</dt><dd>LKR {{ formatLkrMinorUnits(sale.approvedPriceBasisMinor) }}</dd></div>
+          <div v-if="sale.importReference"><dt class="font-medium">Linked import</dt><dd>{{ sale.importReference }}</dd></div>
           <div><dt class="font-medium">Proposed selling price</dt><dd>LKR {{ formatLkrMinorUnits(sale.sellingPriceMinor) }}</dd></div>
           <div><dt class="font-medium">Down payment</dt><dd>LKR {{ formatLkrMinorUnits(sale.downPaymentMinor) }}</dd></div>
+          <div v-if="sale.importReference"><dt class="font-medium">Agreed advance</dt><dd>LKR {{ formatLkrMinorUnits(sale.advanceMinor) }}</dd></div>
           <div><dt class="font-medium">Planned final balance</dt><dd>LKR {{ formatLkrMinorUnits(sale.finalBalanceMinor) }} · {{ settlementLabels[sale.finalSettlementSource] }}</dd></div>
           <div><dt class="font-medium">Created by role</dt><dd>{{ roleLabels[sale.createdByRole] }}</dd></div>
-          <div><dt class="font-medium">Draft expiry</dt><dd>{{ dateFormatter.format(sale.expiresAt) }} (Sri Lanka time)</dd></div>
+          <div><dt class="font-medium">Draft expiry</dt><dd>{{ sale.expiresAt === null ? 'No expiry for linked import' : `${dateFormatter.format(sale.expiresAt)} (Sri Lanka time)` }}</dd></div>
           <div v-if="sale.representativeName"><dt class="font-medium">Representative</dt><dd>{{ sale.representativeName }}</dd></div>
           <div v-if="sale.cancellationReason" class="sm:col-span-2">
             <dt class="font-medium">Cancellation reason</dt>

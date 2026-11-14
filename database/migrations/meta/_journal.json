@@ -435,6 +435,13 @@
       "when": 1796895432722,
       "tag": "0061_sale_reservation_conversion",
       "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "6",
+      "when": 1796895841165,
+      "tag": "0062_linked_import_sale_drafts",
+      "breakpoints": true
     }
   ]
 }
