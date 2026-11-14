@@ -1,0 +1,34 @@
+import { sql } from 'drizzle-orm'
+import { check, index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
+import { customers } from './customers'
+import { users } from './users'
+import { vehicleApprovedPrices } from './vehicle-approved-prices'
+import { vehicles } from './vehicles'
+
+export const sales = sqliteTable('sales', {
+  id: text('id').primaryKey().notNull(),
+  reference: text('reference').notNull(),
+  customerId: text('customer_id').notNull().references(() => customers.id),
+  vehicleId: text('vehicle_id').notNull().references(() => vehicles.id),
+  representativeId: text('representative_id').references(() => users.id),
+  approvedVehiclePriceId: text('approved_vehicle_price_id').notNull().references(() => vehicleApprovedPrices.id),
+  sellingPriceMinor: integer('selling_price_minor').notNull(),
+  downPaymentMinor: integer('down_payment_minor').notNull(),
+  finalSettlementSource: text('final_settlement_source', { enum: ['customer', 'finance_company', 'both'] }).notNull(),
+  status: text('status', { enum: ['draft', 'expired', 'cancelled'] }).notNull().default('draft'),
+  createdBy: text('created_by').notNull().references(() => users.id),
+  createdByRole: text('created_by_role', { enum: ['ceo', 'manager'] }).notNull(),
+  createdAt: integer('created_at').notNull(),
+  expiresAt: integer('expires_at').notNull(),
+}, table => [
+  uniqueIndex('sales_reference_unique').on(table.reference),
+  index('sales_status_expiry_idx').on(table.status, table.expiresAt),
+  check('sales_status_valid', sql`${table.status} IN ('draft', 'expired', 'cancelled')`),
+  check('sales_creator_role_valid', sql`${table.createdByRole} IN ('ceo', 'manager')`),
+  check('sales_source_valid', sql`${table.finalSettlementSource} IN ('customer', 'finance_company', 'both')`),
+  check('sales_amounts_valid', sql`
+    typeof(${table.sellingPriceMinor}) = 'integer' AND ${table.sellingPriceMinor} BETWEEN 1 AND 9007199254740991
+    AND typeof(${table.downPaymentMinor}) = 'integer' AND ${table.downPaymentMinor} BETWEEN 1 AND ${table.sellingPriceMinor}
+  `),
+  check('sales_expiry_valid', sql`typeof(${table.expiresAt}) = 'integer' AND ${table.expiresAt} > ${table.createdAt}`),
+])

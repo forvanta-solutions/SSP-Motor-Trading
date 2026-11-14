@@ -11,6 +11,9 @@ import { accountPhoneChanges } from '../../database/schema/account-phone-changes
 import { branches } from '../../database/schema/branches'
 import { businessAuditEvents } from '../../database/schema/business-audit-events'
 import { customers } from '../../database/schema/customers'
+import { sales } from '../../database/schema/sales'
+import { createDirectSaleDraft } from '../../server/services/sales/create-direct-sale-draft'
+import { createDirectSaleDraftSchema } from '../../shared/validation/sale'
 import { quotationRevisions } from '../../database/schema/quotation-revisions'
 import { quotationDecisions } from '../../database/schema/quotation-decisions'
 import { quotationDocumentSnapshots } from '../../database/schema/quotation-document-snapshots'
@@ -208,6 +211,55 @@ it('registers one customer and one audit event for competing normalized phone nu
   expect(await db.select().from(businessAuditEvents).where(eq(businessAuditEvents.actorId, actorId)))
     .toMatchObject([{ entityType: 'customer', entityId: winner?.id, action: 'register' }])
 })
+
+it('creates one direct sale and allocation for competing draft requests', async () => {
+  const { userId } = await createFixture('valid')
+  const now = Date.now()
+  const sessionId = crypto.randomUUID()
+  const branchId = crypto.randomUUID()
+  await db.update(users).set({ activatedAt: now, passwordHash: 'synthetic fixture' }).where(eq(users.id, userId))
+  await db.insert(userSessions).values({
+    id: sessionId, userId, tokenDigest: await digestOpaqueToken(generateOpaqueToken()),
+    createdAt: now, expiresAt: now + sessionLifetimeMs,
+  })
+  await db.insert(branches).values({ id: branchId, name: 'Synthetic sales branch' })
+  const vehicle = await registerVehicle(db, userId, { branchId, make: 'Synthetic', model: 'Sale fixture' })
+  const customer = await registerCustomer(db, userId, {
+    name: 'Synthetic sale customer', phone: '+94771234081',
+    email: 'sale-fixture@example.test', identityType: 'passport', identityNumber: 'TEST-SALE-DRAFT',
+  })
+  const draft = {
+    customerId: customer.id, vehicleId: vehicle.id, sellingPrice: '40000000', finalSettlementSource: 'both',
+  }
+  expect(createDirectSaleDraftSchema.safeParse({ ...draft, sellingPrice: '30000000' }).success).toBe(false)
+  const input = createDirectSaleDraftSchema.parse(draft)
+  const priceId = crypto.randomUUID()
+  await db.insert(vehicleApprovedPrices).values({
+    id: priceId, vehicleId: vehicle.id, vehicleVersion: 1, amountMinor: 4_100_000_000,
+    approvedBy: userId, approvedAt: now, reason: 'Synthetic approved price',
+  })
+  expect(await createDirectSaleDraft(db, sessionId, input)).toBeNull()
+  await db.update(users).set({ role: 'manager' }).where(eq(users.id, userId))
+
+  const attempts = await Promise.all([
+    createDirectSaleDraft(db, sessionId, input),
+    createDirectSaleDraft(db, sessionId, input),
+  ])
+  const winner = attempts.find(result => result !== null)
+  if (!winner) throw new Error('Expected one direct sale draft')
+  expect(attempts.filter(Boolean)).toHaveLength(1)
+  expect(winner.reference).toMatch(/^SAL-\d{4}-\d{6}$/)
+  const rows = await db.select().from(sales).where(eq(sales.vehicleId, vehicle.id))
+  expect(rows).toMatchObject([{
+    id: winner.id, status: 'draft', createdByRole: 'manager', approvedVehiclePriceId: priceId,
+    sellingPriceMinor: 4_000_000_000, downPaymentMinor: 3_500_000_000,
+  }])
+  expect(rows[0]?.createdAt).toBe(winner.expiresAt - 24 * 60 * 60 * 1000)
+  expect(await db.select().from(vehicleAllocations).where(eq(vehicleAllocations.vehicleId, vehicle.id)))
+    .toMatchObject([{ ownerType: 'sale', ownerId: winner.id }])
+  expect(await db.select().from(businessAuditEvents).where(eq(businessAuditEvents.entityId, winner.id)))
+    .toMatchObject([{ action: 'create_direct_draft', actorId: userId }])
+}, 15_000)
 
 it('saves local and import quotations and guards revision creation and decisions', async () => {
   const { userId } = await createFixture('valid')
