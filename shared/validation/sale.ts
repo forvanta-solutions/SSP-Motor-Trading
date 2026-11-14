@@ -17,3 +17,7 @@ export const createDirectSaleDraftSchema = z.strictObject({
   sellingPriceMinor: sellingPrice,
   downPaymentMinor: downPayment,
 }))
+
+export const cancelSaleDraftSchema = z.strictObject({
+  reason: z.string().trim().min(1).max(500),
+})

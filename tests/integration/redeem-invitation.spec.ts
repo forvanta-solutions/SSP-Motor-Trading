@@ -14,6 +14,7 @@ import { customers } from '../../database/schema/customers'
 import { sales } from '../../database/schema/sales'
 import { createDirectSaleDraft } from '../../server/services/sales/create-direct-sale-draft'
 import { expireSaleDrafts } from '../../server/services/sales/expire-sale-drafts'
+import { cancelSaleDraft } from '../../server/services/sales/cancel-sale-draft'
 import { createDirectSaleDraftSchema } from '../../shared/validation/sale'
 import { quotationRevisions } from '../../database/schema/quotation-revisions'
 import { quotationDecisions } from '../../database/schema/quotation-decisions'
@@ -272,6 +273,26 @@ it('creates one direct sale and allocation for competing draft requests', async 
   expect(await expireSaleDrafts(db, winner.expiresAt)).toEqual({ expired: 0, released: 0 })
   expect(await db.select().from(vehicleAllocations).where(eq(vehicleAllocations.vehicleId, vehicle.id)).get())
     .toMatchObject({ ownerType: 'sale', ownerId: replacementOwnerId })
+
+  await db.delete(vehicleAllocations).where(eq(vehicleAllocations.vehicleId, vehicle.id))
+  const nextDraft = await createDirectSaleDraft(db, sessionId, input)
+  if (!nextDraft) throw new Error('Expected a new sale draft after expiry')
+  const cancellations = await Promise.all([
+    cancelSaleDraft(db, sessionId, nextDraft.id, 'Synthetic cancellation'),
+    cancelSaleDraft(db, sessionId, nextDraft.id, 'Synthetic cancellation'),
+  ])
+  expect(cancellations.filter(Boolean)).toEqual([{ id: nextDraft.id, status: 'cancelled' }])
+  expect(await db.select().from(sales).where(eq(sales.id, nextDraft.id)).get()).toMatchObject({ status: 'cancelled' })
+  expect(await db.select().from(vehicleAllocations).where(eq(vehicleAllocations.vehicleId, vehicle.id))).toHaveLength(0)
+  expect(await db.select().from(businessAuditEvents).where(and(
+    eq(businessAuditEvents.entityId, nextDraft.id),
+    eq(businessAuditEvents.action, 'cancel_draft'),
+  ))).toMatchObject([{ reason: 'Synthetic cancellation', actorId: userId }])
+  const finalDraft = await createDirectSaleDraft(db, sessionId, input)
+  if (!finalDraft) throw new Error('Expected a new sale draft after cancellation')
+  expect(await cancelSaleDraft(db, sessionId, nextDraft.id, 'Repeated cancellation')).toBeNull()
+  expect(await db.select().from(vehicleAllocations).where(eq(vehicleAllocations.vehicleId, vehicle.id)).get())
+    .toMatchObject({ ownerType: 'sale', ownerId: finalDraft.id })
 }, 15_000)
 
 it('saves local and import quotations and guards revision creation and decisions', async () => {
