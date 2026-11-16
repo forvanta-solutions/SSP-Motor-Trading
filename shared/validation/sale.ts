@@ -39,3 +39,7 @@ export const saleDraftListSchema = z.object({
   search: z.string().trim().toUpperCase().max(32).default(''),
   status: z.enum(['all', 'draft', 'expired', 'cancelled']).default('all'),
 })
+
+export const linkedImportSaleLookupSchema = z.object({
+  reference: z.string().trim().toUpperCase().regex(/^IMP-[1-9]\d{3}-\d{6}$/),
+})

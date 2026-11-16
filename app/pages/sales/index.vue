@@ -42,7 +42,10 @@ const expiryFormatter = new Intl.DateTimeFormat('en-GB', {
   <main class="mx-auto max-w-4xl space-y-5 px-4 py-10">
     <div class="flex flex-wrap items-center justify-between gap-3">
       <h1 class="text-2xl font-semibold">Sales</h1>
-      <UButton v-if="data && !error" to="/sales/new">New sale</UButton>
+      <div v-if="data && !error" class="flex flex-wrap gap-2">
+        <UButton to="/sales/new">New sale</UButton>
+        <UButton to="/sales/from-import" variant="outline">New import-linked sale</UButton>
+      </div>
     </div>
     <form v-if="data && !error" class="flex flex-wrap items-end gap-3" @submit.prevent="applySearch">
       <UFormField label="Sale, customer, or vehicle reference">
