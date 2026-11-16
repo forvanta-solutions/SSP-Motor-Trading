@@ -34,6 +34,13 @@ export const cancelSaleDraftSchema = z.strictObject({
   reason: z.string().trim().min(1).max(500),
 })
 
+export const decideSaleDraftSchema = z.strictObject({
+  version: z.number().int().positive(),
+  kind: z.enum(['manager_draft', 'negotiated_price']),
+  decision: z.enum(['approve', 'reject']),
+  reason: z.string().trim().min(1).max(500),
+})
+
 export const saleDraftListSchema = z.object({
   page: z.string().regex(/^[1-9]\d{0,5}$/).transform(Number).pipe(z.number().max(100_000)).prefault('1'),
   search: z.string().trim().toUpperCase().max(32).default(''),

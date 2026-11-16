@@ -23,6 +23,7 @@ export const sales = sqliteTable('sales', {
   advanceMinor: integer('advance_minor'),
   finalSettlementSource: text('final_settlement_source', { enum: ['customer', 'finance_company', 'both'] }).notNull(),
   status: text('status', { enum: ['draft', 'expired', 'cancelled'] }).notNull().default('draft'),
+  version: integer('version').notNull().default(1),
   createdBy: text('created_by').notNull().references(() => users.id),
   createdByRole: text('created_by_role', { enum: ['ceo', 'manager'] }).notNull(),
   createdAt: integer('created_at').notNull(),

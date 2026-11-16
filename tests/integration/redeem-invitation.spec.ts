@@ -12,6 +12,8 @@ import { branches } from '../../database/schema/branches'
 import { businessAuditEvents } from '../../database/schema/business-audit-events'
 import { customers } from '../../database/schema/customers'
 import { sales } from '../../database/schema/sales'
+import { saleDraftDecisions } from '../../database/schema/sale-draft-decisions'
+import { decideSaleDraft } from '../../server/services/sales/decide-sale-draft'
 import { createDirectSaleDraft } from '../../server/services/sales/create-direct-sale-draft'
 import { createLinkedImportSaleDraft } from '../../server/services/sales/create-linked-import-sale-draft'
 import { expireSaleDrafts } from '../../server/services/sales/expire-sale-drafts'
@@ -216,7 +218,7 @@ it('registers one customer and one audit event for competing normalized phone nu
     .toMatchObject([{ entityType: 'customer', entityId: winner?.id, action: 'register' }])
 })
 
-it('creates one direct sale and allocation for competing draft requests', async () => {
+it('creates one direct sale and allocation for competing draft requests and records required CEO decisions', async ({ onTestFinished }) => {
   const { userId } = await createFixture('valid')
   const now = Date.now()
   const sessionId = crypto.randomUUID()
@@ -295,6 +297,25 @@ it('creates one direct sale and allocation for competing draft requests', async 
   expect(await cancelSaleDraft(db, sessionId, nextDraft.id, 'Repeated cancellation')).toBeNull()
   expect(await db.select().from(vehicleAllocations).where(eq(vehicleAllocations.vehicleId, vehicle.id)).get())
     .toMatchObject({ ownerType: 'sale', ownerId: finalDraft.id })
+  const managerDecision = { version: 1, kind: 'manager_draft', decision: 'approve', reason: 'Synthetic review' } as const
+  expect(await decideSaleDraft(db, sessionId, finalDraft.id, managerDecision)).toBeNull()
+  onTestFinished(async () => {
+    await db.update(users).set({ role: 'staff' }).where(eq(users.id, userId))
+  })
+  await db.update(users).set({ role: 'ceo' }).where(eq(users.id, userId))
+  await db.update(userSessions).set({ mfaVerifiedAt: now }).where(eq(userSessions.id, sessionId))
+  expect(await decideSaleDraft(db, sessionId, finalDraft.id, { ...managerDecision, version: 2 })).toBeNull()
+  const approvals = await Promise.all([
+    decideSaleDraft(db, sessionId, finalDraft.id, managerDecision),
+    decideSaleDraft(db, sessionId, finalDraft.id, managerDecision),
+  ])
+  expect(approvals.filter(Boolean)).toHaveLength(1)
+  const priceDecision = { ...managerDecision, kind: 'negotiated_price' } as const
+  expect(await decideSaleDraft(db, sessionId, finalDraft.id, priceDecision)).toMatchObject({ kind: 'negotiated_price', decision: 'approve' })
+  expect(await db.select().from(saleDraftDecisions).where(eq(saleDraftDecisions.saleId, finalDraft.id))).toHaveLength(2)
+  expect(await db.select().from(sales).where(eq(sales.id, finalDraft.id)).get()).toMatchObject({ status: 'draft', version: 1 })
+  expect(await db.select().from(vehicleApprovedPrices).where(eq(vehicleApprovedPrices.id, priceId)).get())
+    .toMatchObject({ amountMinor: 4_100_000_000 })
 }, 15_000)
 
 it('saves local and import quotations and guards revision creation and decisions', async () => {
