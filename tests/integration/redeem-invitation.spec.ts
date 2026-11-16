@@ -13,7 +13,9 @@ import { businessAuditEvents } from '../../database/schema/business-audit-events
 import { customers } from '../../database/schema/customers'
 import { sales } from '../../database/schema/sales'
 import { saleDraftDecisions } from '../../database/schema/sale-draft-decisions'
+import { saleAgreements } from '../../database/schema/sale-agreements'
 import { decideSaleDraft } from '../../server/services/sales/decide-sale-draft'
+import { recordSaleAgreement } from '../../server/services/sales/record-sale-agreement'
 import { createDirectSaleDraft } from '../../server/services/sales/create-direct-sale-draft'
 import { createLinkedImportSaleDraft } from '../../server/services/sales/create-linked-import-sale-draft'
 import { expireSaleDrafts } from '../../server/services/sales/expire-sale-drafts'
@@ -298,6 +300,23 @@ it('creates one direct sale and allocation for competing draft requests and reco
   expect(await db.select().from(vehicleAllocations).where(eq(vehicleAllocations.vehicleId, vehicle.id)).get())
     .toMatchObject({ ownerType: 'sale', ownerId: finalDraft.id })
   const managerDecision = { version: 1, kind: 'manager_draft', decision: 'approve', reason: 'Synthetic review' } as const
+  const agreement = {
+    id: crypto.randomUUID(), saleId: finalDraft.id, saleVersion: 1, previousUploadVersion: 0,
+    signedAt: now, objectKey: 'sale-agreements/synthetic-first.pdf', sizeBytes: 100,
+  }
+  const uploads = await Promise.all([
+    recordSaleAgreement(db, sessionId, agreement),
+    recordSaleAgreement(db, sessionId, {
+      ...agreement, id: crypto.randomUUID(), objectKey: 'sale-agreements/synthetic-competing.pdf',
+    }),
+  ])
+  expect(uploads.filter(Boolean)).toEqual([{ uploadVersion: 1, signedAt: now }])
+  expect(await recordSaleAgreement(db, sessionId, {
+    ...agreement, id: crypto.randomUUID(), previousUploadVersion: 1, objectKey: 'sale-agreements/synthetic-second.pdf',
+  })).toEqual({ uploadVersion: 2, signedAt: now })
+  expect(await db.select().from(saleAgreements).where(eq(saleAgreements.saleId, finalDraft.id))
+    .orderBy(saleAgreements.uploadVersion))
+    .toMatchObject([{ saleVersion: 1, uploadVersion: 1 }, { saleVersion: 1, uploadVersion: 2 }])
   expect(await decideSaleDraft(db, sessionId, finalDraft.id, managerDecision)).toBeNull()
   onTestFinished(async () => {
     await db.update(users).set({ role: 'staff' }).where(eq(users.id, userId))

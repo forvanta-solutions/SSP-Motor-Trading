@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { recordCustomerImportAgreement } from '../../../services/imports/record-customer-import-agreement'
+import { readPrivatePdf } from '../../../utils/read-private-pdf'
 import { requireLocalRole } from '../../../utils/local-role-guard'
 
 interface PrivateBucket {
@@ -7,7 +8,6 @@ interface PrivateBucket {
   delete: (key: string) => Promise<void>
 }
 
-const maxBytes = 5_000_000
 const importVersionSchema = z.string().regex(/^[1-9]\d*$/).transform(Number)
   .pipe(z.number().int().positive().max(Number.MAX_SAFE_INTEGER - 1))
 
@@ -22,21 +22,7 @@ export default defineEventHandler(async (event) => {
   const bucket = (event.context.cloudflare?.env as { PRIVATE_FILES?: PrivateBucket } | undefined)?.PRIVATE_FILES
   if (!bucket) throw createError({ statusCode: 503, statusMessage: 'Private storage unavailable' })
 
-  if (getHeader(event, 'content-type')?.split(';')[0]?.trim().toLowerCase() !== 'application/pdf') {
-    throw createError({ statusCode: 415, statusMessage: 'Expected an application/pdf body' })
-  }
-  const length = getHeader(event, 'content-length')
-  if (length === undefined) {
-    throw createError({ statusCode: 411, statusMessage: 'Content-Length required' })
-  }
-  if (!/^\d+$/.test(length) || Number(length) > maxBytes) {
-    throw createError({ statusCode: 413, statusMessage: 'Agreement exceeds 5 MB' })
-  }
-
-  const bytes = await readRawBody(event, false)
-  if (!bytes || bytes.length > maxBytes || bytes.subarray(0, 5).toString('latin1') !== '%PDF-') {
-    throw createError({ statusCode: 400, statusMessage: 'Provide a PDF of up to 5 MB' })
-  }
+  const bytes = await readPrivatePdf(event)
 
   const id = crypto.randomUUID()
   const objectKey = `customer-import-agreements/${id}.pdf`
