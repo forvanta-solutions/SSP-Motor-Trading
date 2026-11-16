@@ -1,4 +1,3 @@
-PRAGMA foreign_keys=OFF;--> statement-breakpoint
 CREATE TABLE `__new_sales` (
 	`id` text PRIMARY KEY NOT NULL,
 	`reference` text NOT NULL,
@@ -43,10 +42,16 @@ CREATE TABLE `__new_sales` (
   )
 );
 --> statement-breakpoint
-INSERT INTO `__new_sales`("id", "reference", "customer_id", "vehicle_id", "reservation_id", "import_id", "representative_id", "approved_vehicle_price_id", "approved_import_price_id", "selling_price_minor", "down_payment_minor", "advance_minor", "final_settlement_source", "status", "created_by", "created_by_role", "created_at", "expires_at") SELECT "id", "reference", "customer_id", "vehicle_id", "reservation_id", "import_id", "representative_id", "approved_vehicle_price_id", "approved_import_price_id", "selling_price_minor", "down_payment_minor", "advance_minor", "final_settlement_source", "status", "created_by", "created_by_role", "created_at", "expires_at" FROM `sales`;--> statement-breakpoint
+INSERT INTO `__new_sales` (
+  id, reference, customer_id, vehicle_id, reservation_id, representative_id, approved_vehicle_price_id,
+  selling_price_minor, down_payment_minor, final_settlement_source, status, created_by, created_by_role, created_at, expires_at
+)
+SELECT
+  id, reference, customer_id, vehicle_id, reservation_id, representative_id, approved_vehicle_price_id,
+  selling_price_minor, down_payment_minor, final_settlement_source, status, created_by, created_by_role, created_at, expires_at
+FROM `sales`;--> statement-breakpoint
 DROP TABLE `sales`;--> statement-breakpoint
 ALTER TABLE `__new_sales` RENAME TO `sales`;--> statement-breakpoint
-PRAGMA foreign_keys=ON;--> statement-breakpoint
 CREATE UNIQUE INDEX `sales_reference_unique` ON `sales` (`reference`);--> statement-breakpoint
 CREATE UNIQUE INDEX `sales_reservation_unique` ON `sales` (`reservation_id`);--> statement-breakpoint
 CREATE UNIQUE INDEX `sales_active_import_unique` ON `sales` (`import_id`) WHERE "sales"."status" = 'draft';--> statement-breakpoint
