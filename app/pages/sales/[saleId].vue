@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { formatLkrMinorUnits } from '../../../shared/money/lkr'
 import { businessTimeZone } from '../../../shared/time/colombo'
-import { cancelSaleDraftSchema } from '../../../shared/validation/sale'
+import { cancelSaleDraftSchema, decideSaleDraftSchema } from '../../../shared/validation/sale'
 
 definePageMeta({ layout: 'account' })
 useSeoMeta({ title: 'Sale details', robots: 'noindex, nofollow' })
@@ -13,6 +13,14 @@ const { data: sale, status, error, refresh } = await useFetch(
   { method: 'GET', server: false },
 )
 const cancelling = ref(false)
+type ApprovalKind = 'manager_draft' | 'negotiated_price'
+const approval = ref<{
+  id: string
+  version: number
+  kind: ApprovalKind
+  decision: 'approve' | 'reject' | undefined
+  reason: string
+} | null>(null)
 const reason = ref('')
 const saving = ref(false)
 const reloadRequired = ref(false)
@@ -20,12 +28,27 @@ const actionError = ref('')
 const notice = ref('')
 const settlementLabels = { customer: 'Customer', finance_company: 'Finance company', both: 'Customer and finance company' }
 const roleLabels = { ceo: 'CEO', manager: 'Manager' }
+const approvalLabels = { manager_draft: 'Manager-created draft', negotiated_price: 'Negotiated price' }
+const decisionOptions: { label: string, value: 'approve' | 'reject' }[] = [
+  { label: 'Approve', value: 'approve' }, { label: 'Reject', value: 'reject' },
+]
+const requiredApprovals = computed<ApprovalKind[]>(() => {
+  const kinds: ApprovalKind[] = []
+  if (sale.value?.createdByRole === 'manager') kinds.push('manager_draft')
+  if (sale.value?.requiresNegotiatedPriceApproval) kinds.push('negotiated_price')
+  return kinds
+})
+const approvalRows = computed(() => requiredApprovals.value.map(kind => ({
+  kind,
+  result: sale.value?.decisions.find(decision => decision.kind === kind),
+})))
 const dateFormatter = new Intl.DateTimeFormat('en-GB', {
   dateStyle: 'medium', timeStyle: 'short', timeZone: businessTimeZone,
 })
 
 function canLeave() {
-  return !saving.value && (!reason.value.trim() || window.confirm('Discard the unsaved cancellation reason?'))
+  const hasReason = reason.value.trim() || approval.value?.reason.trim()
+  return !saving.value && (!hasReason || window.confirm('Discard the unsaved reason?'))
 }
 
 onBeforeRouteLeave(canLeave)
@@ -37,9 +60,54 @@ function closeCancellation() {
   actionError.value = ''
 }
 
+function closeApproval() {
+  approval.value = null
+  reloadRequired.value = false
+  actionError.value = ''
+}
+
 async function reloadSale() {
   closeCancellation()
+  closeApproval()
   await refresh()
+}
+
+function openApproval(kind: ApprovalKind) {
+  const current = sale.value
+  if (!current?.canReviewDraft || saving.value || cancelling.value || approval.value) return
+  approval.value = { id: current.id, version: current.version, kind, decision: undefined, reason: '' }
+  actionError.value = ''
+  notice.value = ''
+}
+
+async function recordApproval() {
+  const draft = approval.value
+  if (!draft || !sale.value?.canReviewDraft || saving.value || reloadRequired.value) return
+  const input = decideSaleDraftSchema.safeParse({
+    version: draft.version, kind: draft.kind, decision: draft.decision, reason: draft.reason,
+  })
+  if (!input.success) {
+    actionError.value = 'Select a decision and enter a reason of up to 500 characters.'
+    return
+  }
+  const action = input.data.decision === 'approve' ? 'Approve' : 'Reject'
+  if (!window.confirm(`${action} this sale draft's ${approvalLabels[draft.kind].toLowerCase()} review?`)) return
+
+  saving.value = true
+  actionError.value = ''
+  try {
+    await $fetch(`/api/sales/${draft.id}/decision`, { method: 'POST', body: input.data, retry: 0 })
+    notice.value = 'CEO decision recorded.'
+    await reloadSale()
+  } catch (error: unknown) {
+    const code = error instanceof Error && 'statusCode' in error ? error.statusCode : undefined
+    reloadRequired.value = true
+    actionError.value = code === 401 || code === 403
+      ? 'Sign in as CEO to record this decision.'
+      : 'Reload the sale and check the current draft and existing decisions before trying again.'
+  } finally {
+    saving.value = false
+  }
 }
 
 async function cancelDraft() {
@@ -104,8 +172,41 @@ async function cancelDraft() {
           </div>
         </dl>
       </UCard>
-      <p v-if="sale.status === 'draft' && sale.requiresNegotiatedPriceApproval">The proposed selling price requires CEO approval.</p>
-      <UButton v-if="sale.status === 'draft' && !cancelling" color="error" variant="outline" @click="cancelling = true">
+      <UCard v-if="approvalRows.length">
+        <template #header><h2 class="font-semibold">CEO approvals</h2></template>
+        <ul class="divide-y divide-default">
+          <li v-for="{ kind, result } in approvalRows" :key="kind" class="flex flex-wrap items-start justify-between gap-3 py-3">
+            <div>
+              <p class="font-medium">{{ approvalLabels[kind] }}</p>
+              <p class="text-sm">{{ result ? result.decision === 'approve' ? 'Approved' : 'Rejected' : 'Pending' }}</p>
+              <p v-if="result" class="whitespace-pre-wrap break-words text-sm">{{ result.reason }}</p>
+            </div>
+            <UButton v-if="sale.canReviewDraft && !result" variant="outline" :disabled="!!approval || cancelling || saving" @click="openApproval(kind)">
+              Review {{ approvalLabels[kind].toLowerCase() }}
+            </UButton>
+          </li>
+        </ul>
+      </UCard>
+      <UCard v-if="approval">
+        <template #header><h2 class="font-semibold">Review {{ approvalLabels[approval.kind].toLowerCase() }}</h2></template>
+        <form class="space-y-4" @submit.prevent="recordApproval">
+          <fieldset class="space-y-4" :disabled="saving || reloadRequired">
+            <UFormField label="Decision" required>
+              <USelect v-model="approval.decision" :items="decisionOptions" placeholder="Select a decision" />
+            </UFormField>
+            <UFormField label="Reason" required>
+              <UTextarea v-model="approval.reason" class="w-full" :maxlength="500" required />
+            </UFormField>
+          </fieldset>
+          <p v-if="actionError" role="alert" class="text-error">{{ actionError }}</p>
+          <UButton v-if="reloadRequired" type="button" variant="outline" @click="reloadSale">Reload sale</UButton>
+          <UButton v-else type="submit" :loading="saving" :disabled="saving">Record decision</UButton>
+        </form>
+        <template #footer>
+          <UButton type="button" variant="ghost" :disabled="saving" @click="canLeave() && closeApproval()">Close form</UButton>
+        </template>
+      </UCard>
+      <UButton v-if="sale.status === 'draft' && !cancelling && !approval" color="error" variant="outline" @click="cancelling = true">
         Cancel draft
       </UButton>
       <UCard v-if="cancelling">
