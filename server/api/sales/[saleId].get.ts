@@ -4,8 +4,10 @@ import { businessAuditEvents } from '../../../database/schema/business-audit-eve
 import { customers } from '../../../database/schema/customers'
 import { customerIdDocuments } from '../../../database/schema/customer-id-documents'
 import { customerImportFinalPrices } from '../../../database/schema/customer-import-final-prices'
+import { importPayments } from '../../../database/schema/import-payments'
 import { saleDraftDecisions } from '../../../database/schema/sale-draft-decisions'
 import { saleAgreements } from '../../../database/schema/sale-agreements'
+import { saleImportPaymentTransfers } from '../../../database/schema/sale-import-payment-transfers'
 import { sales } from '../../../database/schema/sales'
 import { users } from '../../../database/schema/users'
 import { vehicleApprovedPrices } from '../../../database/schema/vehicle-approved-prices'
@@ -60,6 +62,12 @@ export default defineEventHandler(async (event) => {
     sellingPriceMinor: sales.sellingPriceMinor,
     downPaymentMinor: sales.downPaymentMinor,
     advanceMinor: sql<number>`COALESCE(${sales.advanceMinor}, 0)`.mapWith(Number),
+    transferredAdvanceMinor: sql<number>`COALESCE((
+      SELECT SUM(${importPayments.amountMinor}) FROM ${saleImportPaymentTransfers}
+      JOIN ${importPayments} ON ${importPayments.id} = ${saleImportPaymentTransfers.paymentId}
+      WHERE ${saleImportPaymentTransfers.saleId} = ${sales.id}
+        AND ${importPayments.stage} = 'advance' AND ${importPayments.status} = 'verified'
+    ), 0)`.mapWith(Number),
     finalSettlementSource: sales.finalSettlementSource,
     cancellationReason: sql<string | null>`(
       SELECT reason FROM ${businessAuditEvents} AS cancellation
@@ -107,6 +115,8 @@ export default defineEventHandler(async (event) => {
   return {
     ...sale,
     canReviewDraft: session.role === 'ceo' && sale.status === 'draft' && sale.canReviewDraft,
+    canTransferAdvance: session.role === 'ceo' && sale.status === 'draft' && sale.canReviewDraft
+      && sale.importReference !== null && sale.transferredAdvanceMinor < sale.advanceMinor,
     decisions,
     agreement: agreement ?? null,
     finalBalanceMinor: sale.sellingPriceMinor - sale.advanceMinor - sale.downPaymentMinor,
@@ -122,7 +132,7 @@ export default defineEventHandler(async (event) => {
       { label: 'Signed agreement for the current sale version', met: agreement?.saleVersion === sale.version },
       ...(sale.createdByRole === 'manager' ? [{ label: 'CEO approval of Manager-created draft', met: managerDraftApproved }] : []),
       ...(requiresNegotiatedPriceApproval ? [{ label: 'CEO negotiated price approval', met: negotiatedPriceApproved }] : []),
-      ...(sale.importReference ? [{ label: 'CEO-approved import payment transfer', met: false }] : []),
+      ...(sale.importReference ? [{ label: 'CEO-approved import payment transfer', met: sale.transferredAdvanceMinor === sale.advanceMinor }] : []),
       ...(sale.hasRepresentative ? [{ label: 'Applicable commission policy', met: false }] : []),
     ],
   }

@@ -14,6 +14,7 @@ const { data: sale, status, error, refresh } = await useFetch(
 )
 const cancelling = ref(false)
 const agreementOpen = ref(false)
+const transferOpen = ref(false)
 type ApprovalKind = 'manager_draft' | 'negotiated_price'
 const approval = ref<{
   id: string
@@ -69,9 +70,15 @@ function closeApproval() {
 
 async function reloadSale() {
   agreementOpen.value = false
+  transferOpen.value = false
   closeCancellation()
   closeApproval()
   await refresh()
+}
+
+async function advanceTransferred() {
+  notice.value = 'Import advances transferred to the sale.'
+  await reloadSale()
 }
 
 async function agreementUploaded() {
@@ -192,7 +199,7 @@ async function cancelDraft() {
         <template #footer>
           <div class="flex flex-wrap items-center gap-3">
             <a v-if="sale.agreement" :href="`/api/sales/${sale.id}/agreement`" download class="text-primary underline">Download latest agreement</a>
-            <UButton v-if="sale.status === 'draft' && !agreementOpen" variant="outline" :disabled="!!approval || cancelling || saving" @click="agreementOpen = true">
+            <UButton v-if="sale.status === 'draft' && !agreementOpen" variant="outline" :disabled="!!approval || cancelling || saving || transferOpen" @click="agreementOpen = true">
               {{ sale.agreement ? 'Upload new agreement version' : 'Upload signed agreement' }}
             </UButton>
           </div>
@@ -206,6 +213,22 @@ async function cancelDraft() {
         @uploaded="agreementUploaded"
         @reload="reloadSale"
         @close="agreementOpen = false"
+      />
+      <UCard v-if="sale.importReference">
+        <template #header><h2 class="font-semibold">Import advance transfer</h2></template>
+        <p>LKR {{ formatLkrMinorUnits(sale.transferredAdvanceMinor) }} transferred of LKR {{ formatLkrMinorUnits(sale.advanceMinor) }} required.</p>
+        <UButton v-if="sale.canTransferAdvance && !transferOpen" class="mt-3" variant="outline" :disabled="!!approval || cancelling || saving || agreementOpen" @click="transferOpen = true">
+          Select verified advances
+        </UButton>
+      </UCard>
+      <ImportAdvanceTransferForm
+        v-if="transferOpen"
+        :sale-id="sale.id"
+        :version="sale.version"
+        :remaining-minor="sale.advanceMinor - sale.transferredAdvanceMinor"
+        @close="transferOpen = false"
+        @reload="reloadSale"
+        @transferred="advanceTransferred"
       />
       <UCard v-if="sale.status === 'draft'">
         <template #header><h2 class="font-semibold">Confirmation checklist</h2></template>
@@ -225,7 +248,7 @@ async function cancelDraft() {
               <p class="text-sm">{{ result ? result.decision === 'approve' ? 'Approved' : 'Rejected' : 'Pending' }}</p>
               <p v-if="result" class="whitespace-pre-wrap break-words text-sm">{{ result.reason }}</p>
             </div>
-            <UButton v-if="sale.canReviewDraft && !result" variant="outline" :disabled="!!approval || cancelling || saving || agreementOpen" @click="openApproval(kind)">
+            <UButton v-if="sale.canReviewDraft && !result" variant="outline" :disabled="!!approval || cancelling || saving || agreementOpen || transferOpen" @click="openApproval(kind)">
               Review {{ approvalLabels[kind].toLowerCase() }}
             </UButton>
           </li>
@@ -250,7 +273,7 @@ async function cancelDraft() {
           <UButton type="button" variant="ghost" :disabled="saving" @click="canLeave() && closeApproval()">Close form</UButton>
         </template>
       </UCard>
-      <UButton v-if="sale.status === 'draft' && !cancelling && !approval && !agreementOpen" color="error" variant="outline" @click="cancelling = true">
+      <UButton v-if="sale.status === 'draft' && sale.transferredAdvanceMinor === 0 && !cancelling && !approval && !agreementOpen && !transferOpen" color="error" variant="outline" @click="cancelling = true">
         Cancel draft
       </UButton>
       <UCard v-if="cancelling">
