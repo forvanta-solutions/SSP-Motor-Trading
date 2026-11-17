@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { formatLkrMinorUnits } from '../../../shared/money/lkr'
-import { businessTimeZone } from '../../../shared/time/colombo'
+import { businessTimeZone, formatColomboDateInput } from '../../../shared/time/colombo'
 import { cancelSaleDraftSchema, decideSaleDraftSchema } from '../../../shared/validation/sale'
 
 definePageMeta({ layout: 'account' })
@@ -13,6 +13,7 @@ const { data: sale, status, error, refresh } = await useFetch(
   { method: 'GET', server: false },
 )
 const cancelling = ref(false)
+const agreementOpen = ref(false)
 type ApprovalKind = 'manager_draft' | 'negotiated_price'
 const approval = ref<{
   id: string
@@ -67,9 +68,15 @@ function closeApproval() {
 }
 
 async function reloadSale() {
+  agreementOpen.value = false
   closeCancellation()
   closeApproval()
   await refresh()
+}
+
+async function agreementUploaded() {
+  notice.value = 'Signed sale agreement uploaded.'
+  await reloadSale()
 }
 
 function openApproval(kind: ApprovalKind) {
@@ -172,6 +179,34 @@ async function cancelDraft() {
           </div>
         </dl>
       </UCard>
+      <UCard>
+        <template #header><h2 class="font-semibold">Signed sale agreement</h2></template>
+        <p v-if="sale.agreement">
+          Upload {{ sale.agreement.uploadVersion }} · Sale version {{ sale.agreement.saleVersion }}
+          · Signed {{ formatColomboDateInput(sale.agreement.signedAt) }}
+        </p>
+        <p v-else>No signed sale agreement uploaded.</p>
+        <p v-if="sale.agreement && sale.agreement.saleVersion !== sale.version" class="text-sm text-muted">
+          The uploaded agreement belongs to an earlier sale version.
+        </p>
+        <template #footer>
+          <div class="flex flex-wrap items-center gap-3">
+            <a v-if="sale.agreement" :href="`/api/sales/${sale.id}/agreement`" download class="text-primary underline">Download latest agreement</a>
+            <UButton v-if="sale.status === 'draft' && !agreementOpen" variant="outline" :disabled="!!approval || cancelling || saving" @click="agreementOpen = true">
+              {{ sale.agreement ? 'Upload new agreement version' : 'Upload signed agreement' }}
+            </UButton>
+          </div>
+        </template>
+      </UCard>
+      <SaleAgreementUploadForm
+        v-if="agreementOpen"
+        :sale-id="sale.id"
+        :sale-version="sale.version"
+        :previous-upload-version="sale.agreement?.uploadVersion ?? 0"
+        @uploaded="agreementUploaded"
+        @reload="reloadSale"
+        @close="agreementOpen = false"
+      />
       <UCard v-if="approvalRows.length">
         <template #header><h2 class="font-semibold">CEO approvals</h2></template>
         <ul class="divide-y divide-default">
@@ -181,7 +216,7 @@ async function cancelDraft() {
               <p class="text-sm">{{ result ? result.decision === 'approve' ? 'Approved' : 'Rejected' : 'Pending' }}</p>
               <p v-if="result" class="whitespace-pre-wrap break-words text-sm">{{ result.reason }}</p>
             </div>
-            <UButton v-if="sale.canReviewDraft && !result" variant="outline" :disabled="!!approval || cancelling || saving" @click="openApproval(kind)">
+            <UButton v-if="sale.canReviewDraft && !result" variant="outline" :disabled="!!approval || cancelling || saving || agreementOpen" @click="openApproval(kind)">
               Review {{ approvalLabels[kind].toLowerCase() }}
             </UButton>
           </li>
@@ -206,7 +241,7 @@ async function cancelDraft() {
           <UButton type="button" variant="ghost" :disabled="saving" @click="canLeave() && closeApproval()">Close form</UButton>
         </template>
       </UCard>
-      <UButton v-if="sale.status === 'draft' && !cancelling && !approval" color="error" variant="outline" @click="cancelling = true">
+      <UButton v-if="sale.status === 'draft' && !cancelling && !approval && !agreementOpen" color="error" variant="outline" @click="cancelling = true">
         Cancel draft
       </UButton>
       <UCard v-if="cancelling">

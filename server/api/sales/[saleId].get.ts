@@ -1,9 +1,10 @@
-import { and, eq, sql } from 'drizzle-orm'
+import { and, desc, eq, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { businessAuditEvents } from '../../../database/schema/business-audit-events'
 import { customers } from '../../../database/schema/customers'
 import { customerImportFinalPrices } from '../../../database/schema/customer-import-final-prices'
 import { saleDraftDecisions } from '../../../database/schema/sale-draft-decisions'
+import { saleAgreements } from '../../../database/schema/sale-agreements'
 import { sales } from '../../../database/schema/sales'
 import { users } from '../../../database/schema/users'
 import { vehicleApprovedPrices } from '../../../database/schema/vehicle-approved-prices'
@@ -71,11 +72,20 @@ export default defineEventHandler(async (event) => {
     decidedAt: saleDraftDecisions.decidedAt,
   }).from(saleDraftDecisions)
     .where(and(eq(saleDraftDecisions.saleId, sale.id), eq(saleDraftDecisions.saleVersion, sale.version)))
+  const agreement = await db.select({
+    saleVersion: saleAgreements.saleVersion,
+    uploadVersion: saleAgreements.uploadVersion,
+    signedAt: saleAgreements.signedAt,
+  }).from(saleAgreements)
+    .where(eq(saleAgreements.saleId, sale.id))
+    .orderBy(desc(saleAgreements.uploadVersion))
+    .get()
 
   return {
     ...sale,
     canReviewDraft: session.role === 'ceo' && sale.status === 'draft' && sale.canReviewDraft,
     decisions,
+    agreement: agreement ?? null,
     finalBalanceMinor: sale.sellingPriceMinor - sale.advanceMinor - sale.downPaymentMinor,
     requiresNegotiatedPriceApproval: sale.sellingPriceMinor !== sale.approvedPriceBasisMinor,
   }
