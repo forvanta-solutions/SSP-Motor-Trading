@@ -22,7 +22,8 @@ import { createDirectSaleDraft } from '../../server/services/sales/create-direct
 import { createLinkedImportSaleDraft } from '../../server/services/sales/create-linked-import-sale-draft'
 import { expireSaleDrafts } from '../../server/services/sales/expire-sale-drafts'
 import { cancelSaleDraft } from '../../server/services/sales/cancel-sale-draft'
-import { saleConfirmations } from '../../database/schema/sale-confirmations'
+import { saleInvoices, saleInvoiceVersions } from '../../database/schema/sale-invoices'
+import { confirmSale } from '../../server/services/sales/confirm-sale'
 import { saleDraftStatusAt } from '../../server/services/sales/sale-draft-status'
 import { convertReservationToSale } from '../../server/services/sales/convert-reservation-to-sale'
 import { createDirectSaleDraftSchema } from '../../shared/validation/sale'
@@ -340,7 +341,26 @@ it('creates one direct sale and allocation for competing draft requests and reco
   expect(await db.select().from(vehicleApprovedPrices).where(eq(vehicleApprovedPrices.id, priceId)).get())
     .toMatchObject({ amountMinor: 4_100_000_000 })
 
-  await db.insert(saleConfirmations).values({ saleId: finalDraft.id, confirmedBy: userId, confirmedAt: Date.now() })
+  expect(await confirmSale(db, sessionId, finalDraft.id, 1)).toBeNull()
+  expect(await db.select().from(saleInvoices).where(eq(saleInvoices.saleId, finalDraft.id))).toHaveLength(0)
+  await db.update(customers).set({ address: 'Synthetic invoice address' }).where(eq(customers.id, customer.id))
+  await db.insert(customerIdDocuments).values({
+    id: crypto.randomUUID(), customerId: customer.id, version: 1, objectKey: 'synthetic-sale-customer-id.pdf',
+    sizeBytes: 100, submittedBy: userId, submittedAt: now,
+  })
+  await db.update(vehicles).set({ chassis: 'SYNTHETIC-SALE-CHASSIS', branchArrivedAt: now }).where(eq(vehicles.id, vehicle.id))
+  const confirmations = await Promise.all([
+    confirmSale(db, sessionId, finalDraft.id, 1),
+    confirmSale(db, sessionId, finalDraft.id, 1),
+  ])
+  expect(confirmations.filter(Boolean)).toEqual([{ saleId: finalDraft.id, invoiceReference: expect.stringMatching(/^INV-\d{4}-\d{6}$/) }])
+  await db.update(customers).set({ address: 'Updated synthetic address' }).where(eq(customers.id, customer.id))
+  expect(await db.select({
+    version: saleInvoiceVersions.version, address: saleInvoiceVersions.customerAddress,
+    amount: saleInvoiceVersions.sellingPriceMinor,
+  }).from(saleInvoices).innerJoin(saleInvoiceVersions, eq(saleInvoiceVersions.invoiceId, saleInvoices.id))
+    .where(eq(saleInvoices.saleId, finalDraft.id)))
+    .toEqual([{ version: 1, address: 'Synthetic invoice address', amount: 4_000_000_000 }])
   expect(await cancelSaleDraft(db, sessionId, finalDraft.id, 'Synthetic cancellation after confirmation')).toBeNull()
   await expireSaleDrafts(db, finalDraft.expiresAt)
   expect(await db.select({ status: saleDraftStatusAt(finalDraft.expiresAt) }).from(sales)
