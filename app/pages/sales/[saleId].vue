@@ -178,7 +178,7 @@ async function cancelDraft() {
           <div v-if="sale.importReference"><dt class="font-medium">Agreed advance</dt><dd>LKR {{ formatLkrMinorUnits(sale.advanceMinor) }}</dd></div>
           <div><dt class="font-medium">Planned final balance</dt><dd>LKR {{ formatLkrMinorUnits(sale.finalBalanceMinor) }} · {{ settlementLabels[sale.finalSettlementSource] }}</dd></div>
           <div><dt class="font-medium">Created by role</dt><dd>{{ roleLabels[sale.createdByRole] }}</dd></div>
-          <div><dt class="font-medium">Draft expiry</dt><dd>{{ sale.expiresAt === null ? 'No expiry for linked import' : `${dateFormatter.format(sale.expiresAt)} (Sri Lanka time)` }}</dd></div>
+          <div v-if="sale.status !== 'confirmed'"><dt class="font-medium">Draft expiry</dt><dd>{{ sale.expiresAt === null ? 'No expiry for linked import' : `${dateFormatter.format(sale.expiresAt)} (Sri Lanka time)` }}</dd></div>
           <div v-if="sale.representativeName"><dt class="font-medium">Representative</dt><dd>{{ sale.representativeName }}</dd></div>
           <div v-if="sale.cancellationReason" class="sm:col-span-2">
             <dt class="font-medium">Cancellation reason</dt>

@@ -22,6 +22,8 @@ import { createDirectSaleDraft } from '../../server/services/sales/create-direct
 import { createLinkedImportSaleDraft } from '../../server/services/sales/create-linked-import-sale-draft'
 import { expireSaleDrafts } from '../../server/services/sales/expire-sale-drafts'
 import { cancelSaleDraft } from '../../server/services/sales/cancel-sale-draft'
+import { saleConfirmations } from '../../database/schema/sale-confirmations'
+import { saleDraftStatusAt } from '../../server/services/sales/sale-draft-status'
 import { convertReservationToSale } from '../../server/services/sales/convert-reservation-to-sale'
 import { createDirectSaleDraftSchema } from '../../shared/validation/sale'
 import { quotationRevisions } from '../../database/schema/quotation-revisions'
@@ -337,6 +339,14 @@ it('creates one direct sale and allocation for competing draft requests and reco
   expect(await db.select().from(sales).where(eq(sales.id, finalDraft.id)).get()).toMatchObject({ status: 'draft', version: 1 })
   expect(await db.select().from(vehicleApprovedPrices).where(eq(vehicleApprovedPrices.id, priceId)).get())
     .toMatchObject({ amountMinor: 4_100_000_000 })
+
+  await db.insert(saleConfirmations).values({ saleId: finalDraft.id, confirmedBy: userId, confirmedAt: Date.now() })
+  expect(await cancelSaleDraft(db, sessionId, finalDraft.id, 'Synthetic cancellation after confirmation')).toBeNull()
+  await expireSaleDrafts(db, finalDraft.expiresAt)
+  expect(await db.select({ status: saleDraftStatusAt(finalDraft.expiresAt) }).from(sales)
+    .where(eq(sales.id, finalDraft.id)).get()).toEqual({ status: 'confirmed' })
+  expect(await db.select().from(vehicleAllocations).where(eq(vehicleAllocations.vehicleId, vehicle.id)).get())
+    .toMatchObject({ ownerType: 'sale', ownerId: finalDraft.id })
 }, 15_000)
 
 it('transfers verified original import advances once and rejects mixed eligibility', async ({ onTestFinished }) => {

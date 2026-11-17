@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { importPaymentDecisions } from '../../../../database/schema/import-payment-decisions'
 import { importPayments } from '../../../../database/schema/import-payments'
 import { saleImportPaymentTransfers } from '../../../../database/schema/sale-import-payment-transfers'
+import { saleConfirmations } from '../../../../database/schema/sale-confirmations'
 import { sales } from '../../../../database/schema/sales'
 import { vehicleAllocations } from '../../../../database/schema/vehicle-allocations'
 import { vehicleImports } from '../../../../database/schema/vehicle-imports'
@@ -20,6 +21,7 @@ export default defineEventHandler(async (event) => {
 
   const sale = await db.select({ importId: sales.importId }).from(sales)
     .innerJoin(vehicleImports, eq(vehicleImports.id, sales.importId))
+    .leftJoin(saleConfirmations, eq(saleConfirmations.saleId, sales.id))
     .innerJoin(vehicleAllocations, and(
       eq(vehicleAllocations.vehicleId, sales.vehicleId),
       eq(vehicleAllocations.ownerType, 'sale'),
@@ -27,6 +29,7 @@ export default defineEventHandler(async (event) => {
     ))
     .where(and(
       eq(sales.id, id.data), eq(sales.status, 'draft'),
+      isNull(saleConfirmations.saleId),
       eq(vehicleImports.type, 'customer_specific'), eq(vehicleImports.status, 'purchased'),
       isNull(vehicleImports.heldAt), isNull(vehicleImports.cancelledAt), isNull(vehicleImports.releasedAt),
     )).get()

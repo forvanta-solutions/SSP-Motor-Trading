@@ -8,6 +8,7 @@ export async function expireSaleDrafts(db: Database, cutoff = Date.now()) {
     binding.prepare(`
       UPDATE sales SET status = 'expired'
       WHERE status = 'draft' AND expires_at <= ?
+        AND NOT EXISTS (SELECT 1 FROM sale_confirmations WHERE sale_id = sales.id)
     `).bind(cutoff),
     binding.prepare(`
       DELETE FROM vehicle_allocations

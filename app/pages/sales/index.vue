@@ -7,10 +7,11 @@ useSeoMeta({ title: 'Sales', robots: 'noindex, nofollow' })
 const page = ref(1)
 const searchInput = ref('')
 const search = ref('')
-const statusFilter = ref<'all' | 'draft' | 'expired' | 'cancelled'>('all')
+const statusFilter = ref<'all' | 'draft' | 'confirmed' | 'expired' | 'cancelled'>('all')
 const statusOptions: { label: string, value: typeof statusFilter.value }[] = [
   { label: 'All statuses', value: 'all' },
   { label: 'Draft', value: 'draft' },
+  { label: 'Confirmed', value: 'confirmed' },
   { label: 'Expired', value: 'expired' },
   { label: 'Cancelled', value: 'cancelled' },
 ]
@@ -77,7 +78,7 @@ const expiryFormatter = new Intl.DateTimeFormat('en-GB', {
             <p class="text-sm">{{ sale.vehicleMake }} {{ sale.vehicleModel }} · {{ sale.vehicleReference }}</p>
             <p class="text-sm">Customer {{ sale.customerReference }}</p>
           </div>
-          <p v-if="sale.expiresAt !== null" class="text-sm">Draft expiry {{ expiryFormatter.format(sale.expiresAt) }} (Sri Lanka time)</p>
+          <p v-if="sale.status !== 'confirmed' && sale.expiresAt !== null" class="text-sm">Draft expiry {{ expiryFormatter.format(sale.expiresAt) }} (Sri Lanka time)</p>
         </li>
       </ul>
       <nav v-if="page > 1 || data.hasNextPage" aria-label="Sales pages" class="flex items-center gap-3">

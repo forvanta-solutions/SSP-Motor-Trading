@@ -8,8 +8,12 @@ describe('sale draft list filters', () => {
   })
 
   it('rejects unsupported statuses and repeated page parameters', () => {
-    expect(saleDraftListSchema.safeParse({ status: 'confirmed' }).success).toBe(false)
+    expect(saleDraftListSchema.safeParse({ status: 'unknown' }).success).toBe(false)
     expect(saleDraftListSchema.safeParse({ page: ['1', '2'] }).success).toBe(false)
+  })
+
+  it('accepts confirmed sales as a filter', () => {
+    expect(saleDraftListSchema.parse({ status: 'confirmed' }).status).toBe('confirmed')
   })
 })
 

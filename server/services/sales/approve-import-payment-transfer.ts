@@ -31,6 +31,7 @@ export async function approveImportPaymentTransfer(db: Database, sessionId: stri
       JOIN user_sessions ON user_sessions.id = ?
       JOIN users ON users.id = user_sessions.user_id
       WHERE sales.id = ? AND sales.version = ? AND sales.status = 'draft'
+        AND NOT EXISTS (SELECT 1 FROM sale_confirmations WHERE sale_id = sales.id)
         AND vehicle_imports.type = 'customer_specific' AND vehicle_imports.status = 'purchased'
         AND vehicle_imports.held_at IS NULL AND vehicle_imports.cancelled_at IS NULL AND vehicle_imports.released_at IS NULL
         AND users.role = 'ceo' AND users.activated_at IS NOT NULL AND users.disabled_at IS NULL

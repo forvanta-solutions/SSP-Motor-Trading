@@ -470,6 +470,13 @@
       "when": 1796904510608,
       "tag": "0066_sale_invoices",
       "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "6",
+      "when": 1796904997391,
+      "tag": "0067_sale_confirmations",
+      "breakpoints": true
     }
   ]
 }

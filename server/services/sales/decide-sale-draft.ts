@@ -22,6 +22,7 @@ export async function decideSaleDraft(db: Database, sessionId: string, saleId: s
       JOIN user_sessions ON user_sessions.id = ?
       JOIN users ON users.id = user_sessions.user_id
       WHERE sales.id = ? AND sales.version = ? AND sales.status = 'draft'
+        AND NOT EXISTS (SELECT 1 FROM sale_confirmations WHERE sale_id = sales.id)
         AND (sales.expires_at IS NULL OR sales.expires_at > ?)
         AND (sales.import_id IS NULL OR (
           vehicle_imports.status = 'purchased' AND vehicle_imports.held_at IS NULL AND vehicle_imports.cancelled_at IS NULL

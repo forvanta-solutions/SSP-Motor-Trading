@@ -26,6 +26,7 @@ export async function recordSaleAgreement(db: Database, sessionId: string, uploa
       JOIN user_sessions ON user_sessions.id = ?
       JOIN users ON users.id = user_sessions.user_id
       WHERE sales.id = ? AND sales.version = ? AND sales.status = 'draft'
+        AND NOT EXISTS (SELECT 1 FROM sale_confirmations WHERE sale_id = sales.id)
         AND (sales.expires_at IS NULL OR sales.expires_at > ?) AND ? <= ?
         AND COALESCE((SELECT MAX(upload_version) FROM sale_agreements WHERE sale_id = sales.id), 0) = ?
         AND users.role IN ('ceo', 'manager')
