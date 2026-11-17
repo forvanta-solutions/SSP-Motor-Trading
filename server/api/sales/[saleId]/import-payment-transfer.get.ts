@@ -4,6 +4,8 @@ import { importPaymentDecisions } from '../../../../database/schema/import-payme
 import { importPayments } from '../../../../database/schema/import-payments'
 import { saleImportPaymentTransfers } from '../../../../database/schema/sale-import-payment-transfers'
 import { sales } from '../../../../database/schema/sales'
+import { vehicleAllocations } from '../../../../database/schema/vehicle-allocations'
+import { vehicleImports } from '../../../../database/schema/vehicle-imports'
 import { saleDraftListSchema } from '../../../../shared/validation/sale'
 import { requireLocalRole } from '../../../utils/local-role-guard'
 
@@ -17,8 +19,18 @@ export default defineEventHandler(async (event) => {
   setResponseHeader(event, 'Cache-Control', 'private, no-store')
 
   const sale = await db.select({ importId: sales.importId }).from(sales)
-    .where(and(eq(sales.id, id.data), eq(sales.status, 'draft'))).get()
-  if (!sale?.importId) throw createError({ statusCode: 404, statusMessage: 'Linked sale draft not found' })
+    .innerJoin(vehicleImports, eq(vehicleImports.id, sales.importId))
+    .innerJoin(vehicleAllocations, and(
+      eq(vehicleAllocations.vehicleId, sales.vehicleId),
+      eq(vehicleAllocations.ownerType, 'sale'),
+      eq(vehicleAllocations.ownerId, sales.id),
+    ))
+    .where(and(
+      eq(sales.id, id.data), eq(sales.status, 'draft'),
+      eq(vehicleImports.type, 'customer_specific'), eq(vehicleImports.status, 'purchased'),
+      isNull(vehicleImports.heldAt), isNull(vehicleImports.cancelledAt), isNull(vehicleImports.releasedAt),
+    )).get()
+  if (!sale?.importId) throw createError({ statusCode: 404, statusMessage: 'Eligible linked sale draft not found' })
 
   const rows = await db.select({
     id: importPayments.id,

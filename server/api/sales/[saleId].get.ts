@@ -56,7 +56,8 @@ export default defineEventHandler(async (event) => {
         WHERE ${vehicleAllocations.vehicleId} = ${sales.vehicleId}
           AND ${vehicleAllocations.ownerType} = 'sale' AND ${vehicleAllocations.ownerId} = ${sales.id}
       ) AND (${sales.importId} IS NULL OR (
-        ${vehicleImports.status} = 'purchased' AND ${vehicleImports.heldAt} IS NULL AND ${vehicleImports.cancelledAt} IS NULL
+        ${vehicleImports.type} = 'customer_specific' AND ${vehicleImports.status} = 'purchased'
+        AND ${vehicleImports.heldAt} IS NULL AND ${vehicleImports.cancelledAt} IS NULL AND ${vehicleImports.releasedAt} IS NULL
       ))
     `.mapWith(Boolean),
     sellingPriceMinor: sales.sellingPriceMinor,
@@ -68,6 +69,15 @@ export default defineEventHandler(async (event) => {
       WHERE ${saleImportPaymentTransfers.saleId} = ${sales.id}
         AND ${importPayments.stage} = 'advance' AND ${importPayments.status} = 'verified'
     ), 0)`.mapWith(Number),
+    hasUntransferredVerifiedImportPayments: sql<boolean>`EXISTS (
+      SELECT 1 FROM ${importPayments}
+      WHERE ${importPayments.importId} = ${sales.importId} AND ${importPayments.status} = 'verified'
+        AND NOT EXISTS (
+          SELECT 1 FROM ${saleImportPaymentTransfers}
+          WHERE ${saleImportPaymentTransfers.paymentId} = ${importPayments.id}
+            AND ${saleImportPaymentTransfers.saleId} = ${sales.id}
+        )
+    )`.mapWith(Boolean),
     finalSettlementSource: sales.finalSettlementSource,
     cancellationReason: sql<string | null>`(
       SELECT reason FROM ${businessAuditEvents} AS cancellation
@@ -132,7 +142,10 @@ export default defineEventHandler(async (event) => {
       { label: 'Signed agreement for the current sale version', met: agreement?.saleVersion === sale.version },
       ...(sale.createdByRole === 'manager' ? [{ label: 'CEO approval of Manager-created draft', met: managerDraftApproved }] : []),
       ...(requiresNegotiatedPriceApproval ? [{ label: 'CEO negotiated price approval', met: negotiatedPriceApproved }] : []),
-      ...(sale.importReference ? [{ label: 'CEO-approved import payment transfer', met: sale.transferredAdvanceMinor === sale.advanceMinor }] : []),
+      ...(sale.importReference ? [
+        { label: 'Required advance transferred', met: sale.transferredAdvanceMinor === sale.advanceMinor },
+        { label: 'All verified import payments transferred', met: !sale.hasUntransferredVerifiedImportPayments },
+      ] : []),
       ...(sale.hasRepresentative ? [{ label: 'Applicable commission policy', met: false }] : []),
     ],
   }
