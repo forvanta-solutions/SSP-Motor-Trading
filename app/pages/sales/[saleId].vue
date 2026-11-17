@@ -207,6 +207,15 @@ async function cancelDraft() {
         @reload="reloadSale"
         @close="agreementOpen = false"
       />
+      <UCard v-if="sale.status === 'draft'">
+        <template #header><h2 class="font-semibold">Confirmation checklist</h2></template>
+        <ul class="divide-y divide-default">
+          <li v-for="check in sale.confirmationChecks" :key="check.label" class="flex flex-wrap items-center justify-between gap-2 py-2">
+            <span>{{ check.label }}</span>
+            <UBadge :color="check.met ? 'success' : 'warning'" variant="subtle">{{ check.met ? 'Met' : 'Pending' }}</UBadge>
+          </li>
+        </ul>
+      </UCard>
       <UCard v-if="approvalRows.length">
         <template #header><h2 class="font-semibold">CEO approvals</h2></template>
         <ul class="divide-y divide-default">

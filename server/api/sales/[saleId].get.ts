@@ -2,6 +2,7 @@ import { and, desc, eq, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { businessAuditEvents } from '../../../database/schema/business-audit-events'
 import { customers } from '../../../database/schema/customers'
+import { customerIdDocuments } from '../../../database/schema/customer-id-documents'
 import { customerImportFinalPrices } from '../../../database/schema/customer-import-final-prices'
 import { saleDraftDecisions } from '../../../database/schema/sale-draft-decisions'
 import { saleAgreements } from '../../../database/schema/sale-agreements'
@@ -29,9 +30,21 @@ export default defineEventHandler(async (event) => {
     createdByRole: sales.createdByRole,
     customerName: customers.name,
     customerReference: customers.reference,
+    customerActive: sql<boolean>`${customers.archivedAt} IS NULL`.mapWith(Boolean),
+    hasCustomerAddress: sql<boolean>`COALESCE(length(trim(${customers.address})), 0) > 0`.mapWith(Boolean),
+    hasCustomerId: sql<boolean>`EXISTS (
+      SELECT 1 FROM ${customerIdDocuments} WHERE ${customerIdDocuments.customerId} = ${customers.id}
+    )`.mapWith(Boolean),
     vehicleReference: vehicles.reference,
     vehicleMake: vehicles.make,
     vehicleModel: vehicles.model,
+    hasChassis: sql<boolean>`COALESCE(length(trim(${vehicles.chassis})), 0) > 0`.mapWith(Boolean),
+    branchArrivedAt: vehicles.branchArrivedAt,
+    customsClearedAt: vehicles.customsClearedAt,
+    needsCustomsClearance: sql<boolean>`EXISTS (
+      SELECT 1 FROM ${vehicleImports} AS vehicle_import WHERE vehicle_import.vehicle_id = ${vehicles.id}
+    )`.mapWith(Boolean),
+    hasRepresentative: sql<boolean>`${sales.representativeId} IS NOT NULL`.mapWith(Boolean),
     representativeName: users.name,
     approvedPriceBasisMinor: sql<number>`COALESCE(${vehicleApprovedPrices.amountMinor}, ${customerImportFinalPrices.amountMinor})`.mapWith(Number),
     importReference: vehicleImports.reference,
@@ -81,12 +94,36 @@ export default defineEventHandler(async (event) => {
     .orderBy(desc(saleAgreements.uploadVersion))
     .get()
 
+  const requiresNegotiatedPriceApproval = sale.sellingPriceMinor !== sale.approvedPriceBasisMinor
+  const managerDraftApproved = sale.createdByRole !== 'manager'
+    || decisions.some(row => row.kind === 'manager_draft' && row.decision === 'approve')
+  const negotiatedPriceApproved = !requiresNegotiatedPriceApproval
+    || decisions.some(row => row.kind === 'negotiated_price' && row.decision === 'approve')
+  const now = Date.now()
+  const branchArrivalRecorded = sale.branchArrivedAt !== null && sale.branchArrivedAt <= now
+  const customsClearanceRecorded = sale.customsClearedAt !== null && sale.customsClearedAt <= now
+    && (sale.branchArrivedAt === null || sale.customsClearedAt <= sale.branchArrivedAt)
+
   return {
     ...sale,
     canReviewDraft: session.role === 'ceo' && sale.status === 'draft' && sale.canReviewDraft,
     decisions,
     agreement: agreement ?? null,
     finalBalanceMinor: sale.sellingPriceMinor - sale.advanceMinor - sale.downPaymentMinor,
-    requiresNegotiatedPriceApproval: sale.sellingPriceMinor !== sale.approvedPriceBasisMinor,
+    requiresNegotiatedPriceApproval,
+    confirmationChecks: [
+      { label: 'Active registered customer', met: sale.customerActive },
+      { label: 'Customer address', met: sale.hasCustomerAddress },
+      { label: 'Customer ID document', met: sale.hasCustomerId },
+      { label: 'Vehicle chassis number', met: sale.hasChassis },
+      { label: 'Branch arrival', met: branchArrivalRecorded },
+      ...(sale.needsCustomsClearance ? [{ label: 'Customs clearance', met: customsClearanceRecorded }] : []),
+      { label: 'Vehicle allocation and import eligibility', met: sale.canReviewDraft },
+      { label: 'Signed agreement for the current sale version', met: agreement?.saleVersion === sale.version },
+      ...(sale.createdByRole === 'manager' ? [{ label: 'CEO approval of Manager-created draft', met: managerDraftApproved }] : []),
+      ...(requiresNegotiatedPriceApproval ? [{ label: 'CEO negotiated price approval', met: negotiatedPriceApproved }] : []),
+      ...(sale.importReference ? [{ label: 'CEO-approved import payment transfer', met: false }] : []),
+      ...(sale.hasRepresentative ? [{ label: 'Applicable commission policy', met: false }] : []),
+    ],
   }
 })
