@@ -456,6 +456,13 @@
       "when": 1796896655321,
       "tag": "0064_sale_agreements",
       "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "6",
+      "when": 1796897284114,
+      "tag": "0065_sale_import_payment_transfers",
+      "breakpoints": true
     }
   ]
 }

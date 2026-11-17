@@ -16,6 +16,7 @@ export async function cancelSaleDraft(db: Database, sessionId: string, saleId: s
       JOIN user_sessions ON user_sessions.id = ?
       JOIN users ON users.id = user_sessions.user_id
       WHERE sales.id = ? AND sales.status = 'draft' AND (sales.expires_at IS NULL OR sales.expires_at > ?)
+        AND NOT EXISTS (SELECT 1 FROM sale_import_payment_transfers WHERE sale_id = sales.id)
         AND users.role IN ('ceo', 'manager')
         AND (users.role <> 'ceo' OR user_sessions.mfa_verified_at IS NOT NULL)
         AND users.activated_at IS NOT NULL AND users.disabled_at IS NULL

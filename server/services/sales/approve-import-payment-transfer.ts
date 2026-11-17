@@ -1,0 +1,57 @@
+import type { drizzle } from 'drizzle-orm/d1'
+import type { z } from 'zod'
+import type { approveImportPaymentTransferSchema } from '../../../shared/validation/sale'
+
+type Database = ReturnType<typeof drizzle>
+type Transfer = z.output<typeof approveImportPaymentTransferSchema>
+
+export async function approveImportPaymentTransfer(db: Database, sessionId: string, saleId: string, input: Transfer) {
+  const now = Date.now()
+  const eventId = crypto.randomUUID()
+  const selectedIds = JSON.stringify(input.paymentIds)
+  const binding = db.$client
+
+  const [approved] = await binding.batch([
+    binding.prepare(`
+      WITH eligible AS (
+        SELECT payment.id, payment.import_id, payment.amount_minor
+        FROM json_each(?) AS selected
+        JOIN import_payments AS payment ON payment.id = selected.value
+        JOIN import_payment_decisions AS decision ON decision.payment_id = payment.id
+          AND decision.decision = 'verify' AND decision.receipt_reference IS NOT NULL
+        WHERE payment.status = 'verified' AND payment.stage = 'advance' AND payment.payer = 'customer'
+          AND NOT EXISTS (SELECT 1 FROM sale_import_payment_transfers WHERE payment_id = payment.id)
+      )
+      INSERT INTO business_audit_events (id, entity_type, entity_id, action, actor_id, occurred_at, reason, resulting_version)
+      SELECT ?, 'sale', sales.id, 'approve_import_payment_transfer', users.id, ?, ?, sales.version
+      FROM sales
+      JOIN vehicle_imports ON vehicle_imports.id = sales.import_id
+      JOIN vehicle_allocations ON vehicle_allocations.vehicle_id = sales.vehicle_id
+        AND vehicle_allocations.owner_type = 'sale' AND vehicle_allocations.owner_id = sales.id
+      JOIN user_sessions ON user_sessions.id = ?
+      JOIN users ON users.id = user_sessions.user_id
+      WHERE sales.id = ? AND sales.version = ? AND sales.status = 'draft'
+        AND vehicle_imports.type = 'customer_specific' AND vehicle_imports.status = 'purchased'
+        AND vehicle_imports.held_at IS NULL AND vehicle_imports.cancelled_at IS NULL AND vehicle_imports.released_at IS NULL
+        AND users.role = 'ceo' AND users.activated_at IS NOT NULL AND users.disabled_at IS NULL
+        AND user_sessions.mfa_verified_at IS NOT NULL AND user_sessions.revoked_at IS NULL
+        AND user_sessions.created_at <= ? AND user_sessions.expires_at > ?
+        AND ? > 0
+        AND (SELECT COUNT(DISTINCT id) FROM eligible WHERE import_id = sales.import_id) = ?
+        AND (SELECT SUM(amount_minor) FROM eligible WHERE import_id = sales.import_id)
+          <= sales.advance_minor - COALESCE((
+            SELECT SUM(payment.amount_minor) FROM sale_import_payment_transfers AS transfer
+            JOIN import_payments AS payment ON payment.id = transfer.payment_id
+            WHERE transfer.sale_id = sales.id AND payment.stage = 'advance'
+          ), 0)
+    `).bind(selectedIds, eventId, now, input.reason, sessionId, saleId, input.version, now, now,
+      input.paymentIds.length, input.paymentIds.length),
+    binding.prepare(`
+      INSERT INTO sale_import_payment_transfers (payment_id, sale_id, approval_event_id)
+      SELECT selected.value, audit.entity_id, audit.id
+      FROM json_each(?) AS selected CROSS JOIN business_audit_events AS audit WHERE audit.id = ?
+    `).bind(selectedIds, eventId),
+  ])
+
+  return approved.meta.changes === 1 ? { saleId, transferred: input.paymentIds.length } : null
+}

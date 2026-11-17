@@ -14,6 +14,8 @@ import { customers } from '../../database/schema/customers'
 import { sales } from '../../database/schema/sales'
 import { saleDraftDecisions } from '../../database/schema/sale-draft-decisions'
 import { saleAgreements } from '../../database/schema/sale-agreements'
+import { saleImportPaymentTransfers } from '../../database/schema/sale-import-payment-transfers'
+import { approveImportPaymentTransfer } from '../../server/services/sales/approve-import-payment-transfer'
 import { decideSaleDraft } from '../../server/services/sales/decide-sale-draft'
 import { recordSaleAgreement } from '../../server/services/sales/record-sale-agreement'
 import { createDirectSaleDraft } from '../../server/services/sales/create-direct-sale-draft'
@@ -335,6 +337,72 @@ it('creates one direct sale and allocation for competing draft requests and reco
   expect(await db.select().from(sales).where(eq(sales.id, finalDraft.id)).get()).toMatchObject({ status: 'draft', version: 1 })
   expect(await db.select().from(vehicleApprovedPrices).where(eq(vehicleApprovedPrices.id, priceId)).get())
     .toMatchObject({ amountMinor: 4_100_000_000 })
+}, 15_000)
+
+it('transfers verified original import advances once and rejects mixed eligibility', async ({ onTestFinished }) => {
+  const { userId } = await createFixture('valid')
+  const now = Date.now()
+  const importId = crypto.randomUUID()
+  const saleId = crypto.randomUUID()
+  const sessionId = crypto.randomUUID()
+  const branchId = crypto.randomUUID()
+  const approvedPriceId = crypto.randomUUID()
+  onTestFinished(async () => {
+    await db.update(users).set({ role: 'staff' }).where(eq(users.id, userId))
+  })
+  await db.update(users).set({ role: 'ceo', activatedAt: now, passwordHash: 'synthetic fixture' }).where(eq(users.id, userId))
+  await db.insert(userSessions).values({
+    id: sessionId, userId, tokenDigest: await digestOpaqueToken(generateOpaqueToken()),
+    createdAt: now, expiresAt: now + sessionLifetimeMs, mfaVerifiedAt: now,
+  })
+  await db.insert(branches).values({ id: branchId, name: 'Synthetic transfer branch' })
+  const vehicle = await registerVehicle(db, userId, { branchId, make: 'Synthetic', model: 'Transfer fixture' })
+  const customer = await registerCustomer(db, userId, {
+    name: 'Synthetic transfer customer', phone: '+94771234093',
+    email: 'transfer-fixture@example.test', identityType: 'passport', identityNumber: 'TEST-TRANSFER',
+  })
+  await db.insert(vehicleImports).values({
+    id: importId, reference: 'IMP-2025-999996', type: 'customer_specific', status: 'purchased',
+    vehicleId: vehicle.id, purchasedAt: now, vehicleRequirements: 'Synthetic transfer vehicle', createdBy: userId, createdAt: now,
+  })
+  await db.insert(customerImportTerms).values({
+    importId, customerId: customer.id, priceBasis: 'fixed', sellingPriceMinor: 100, advanceMinor: 30,
+    downPaymentMinor: 30, downPaymentTiming: 'Before delivery', finalSettlementSource: 'customer',
+  })
+  await db.insert(customerImportFinalPrices).values({
+    id: approvedPriceId, importId, amountMinor: 100, approvedBy: userId, approvedAt: now, reason: 'Synthetic final price',
+  })
+  await db.insert(sales).values({
+    id: saleId, reference: 'SAL-2025-999996', importId, customerId: customer.id, vehicleId: vehicle.id,
+    approvedImportPriceId: approvedPriceId, sellingPriceMinor: 100, advanceMinor: 30, downPaymentMinor: 30,
+    finalSettlementSource: 'customer', createdBy: userId, createdByRole: 'ceo', createdAt: now,
+  })
+  await db.insert(vehicleAllocations).values({ vehicleId: vehicle.id, ownerType: 'sale', ownerId: saleId, acquiredAt: now })
+
+  const verifiedId = crypto.randomUUID()
+  const pendingId = crypto.randomUUID()
+  const payment = { importId, stage: 'advance', payer: 'customer', method: 'cash', paidAt: now, recordedBy: userId, recordedAt: now } as const
+  await db.insert(importPayments).values([
+    { ...payment, id: verifiedId, reference: 'PAY-2025-999996', amountMinor: 20, status: 'verified' },
+    { ...payment, id: pendingId, reference: 'PAY-2025-999997', amountMinor: 10, status: 'pending' },
+  ])
+  await db.insert(importPaymentDecisions).values({
+    id: crypto.randomUUID(), paymentId: verifiedId, decision: 'verify', reason: 'Synthetic verification',
+    receiptReference: 'REC-2025-999996', decidedBy: userId, decidedAt: now,
+  })
+  const transfer = { version: 1, reason: 'Synthetic transfer approval', paymentIds: [verifiedId] }
+  expect(await approveImportPaymentTransfer(db, sessionId, saleId, { ...transfer, paymentIds: [verifiedId, pendingId] })).toBeNull()
+  expect(await db.select().from(saleImportPaymentTransfers).where(eq(saleImportPaymentTransfers.saleId, saleId))).toHaveLength(0)
+  const results = await Promise.all([
+    approveImportPaymentTransfer(db, sessionId, saleId, transfer),
+    approveImportPaymentTransfer(db, sessionId, saleId, transfer),
+  ])
+  expect(results.filter(Boolean)).toEqual([{ saleId, transferred: 1 }])
+  expect(await db.select().from(saleImportPaymentTransfers).where(eq(saleImportPaymentTransfers.saleId, saleId)))
+    .toMatchObject([{ paymentId: verifiedId }])
+  expect(await db.select().from(importPayments).where(eq(importPayments.id, verifiedId)).get())
+    .toMatchObject({ importId, reference: 'PAY-2025-999996', stage: 'advance', payer: 'customer', amountMinor: 20 })
+  expect(await cancelSaleDraft(db, sessionId, saleId, 'Transferred advance is unresolved')).toBeNull()
 }, 15_000)
 
 it('saves local and import quotations and guards revision creation and decisions', async () => {
