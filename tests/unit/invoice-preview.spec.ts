@@ -8,7 +8,7 @@ const snapshot = {
   issuedAt: Date.parse('2026-12-10T12:00:00Z'), customerName: 'Synthetic Customer',
   customerAddress: 'Synthetic address', vehicleMake: 'Synthetic', vehicleModel: 'Test vehicle',
   vehicleChassis: 'TEST-CHASSIS', vehicleRegistration: null, sellingPriceMinor: 4_000_000_000,
-  revisionReason: null,
+  previousSellingPriceMinor: null, revisionReason: null,
 }
 
 it('renders a versioned A4 invoice preview and paginates long addresses', async () => {

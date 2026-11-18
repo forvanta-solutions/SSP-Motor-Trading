@@ -1,7 +1,6 @@
-import { and, desc, eq } from 'drizzle-orm'
 import { z } from 'zod'
-import { saleInvoices, saleInvoiceVersions } from '../../../../database/schema/sale-invoices'
 import { DocumentPreviewFontError } from '../../../services/documents/create-document-preview'
+import { findSaleInvoiceVersion } from '../../../services/sales/find-sale-invoice-version'
 import { renderInvoicePreview } from '../../../services/sales/render-invoice-preview'
 import { requireLocalRole } from '../../../utils/local-role-guard'
 
@@ -19,28 +18,7 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, statusMessage: 'Invalid sale ID or invoice version' })
   }
 
-  const { version } = query.data
-  const invoice = await db.select({
-    reference: saleInvoices.reference,
-    saleReference: saleInvoiceVersions.saleReference,
-    version: saleInvoiceVersions.version,
-    issuedAt: saleInvoiceVersions.issuedAt,
-    customerName: saleInvoiceVersions.customerName,
-    customerAddress: saleInvoiceVersions.customerAddress,
-    vehicleMake: saleInvoiceVersions.vehicleMake,
-    vehicleModel: saleInvoiceVersions.vehicleModel,
-    vehicleChassis: saleInvoiceVersions.vehicleChassis,
-    vehicleRegistration: saleInvoiceVersions.vehicleRegistration,
-    sellingPriceMinor: saleInvoiceVersions.sellingPriceMinor,
-    revisionReason: saleInvoiceVersions.revisionReason,
-  }).from(saleInvoices)
-    .innerJoin(saleInvoiceVersions, eq(saleInvoiceVersions.invoiceId, saleInvoices.id))
-    .where(and(
-      eq(saleInvoices.saleId, id.data),
-      version === undefined ? undefined : eq(saleInvoiceVersions.version, version),
-    ))
-    .orderBy(desc(saleInvoiceVersions.version))
-    .get()
+  const invoice = await findSaleInvoiceVersion(db, id.data, query.data.version)
 
   if (!invoice) throw createError({ statusCode: 404, statusMessage: 'Issued invoice version not found' })
   if (query.data.format === 'pdf') {

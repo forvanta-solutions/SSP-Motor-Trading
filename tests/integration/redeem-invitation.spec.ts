@@ -24,6 +24,7 @@ import { expireSaleDrafts } from '../../server/services/sales/expire-sale-drafts
 import { cancelSaleDraft } from '../../server/services/sales/cancel-sale-draft'
 import { saleInvoices, saleInvoiceVersions } from '../../database/schema/sale-invoices'
 import { confirmSale } from '../../server/services/sales/confirm-sale'
+import { findSaleInvoiceVersion } from '../../server/services/sales/find-sale-invoice-version'
 import { saleDraftStatusAt } from '../../server/services/sales/sale-draft-status'
 import { convertReservationToSale } from '../../server/services/sales/convert-reservation-to-sale'
 import { createDirectSaleDraftSchema } from '../../shared/validation/sale'
@@ -361,6 +362,22 @@ it('creates one direct sale and allocation for competing draft requests and reco
   }).from(saleInvoices).innerJoin(saleInvoiceVersions, eq(saleInvoiceVersions.invoiceId, saleInvoices.id))
     .where(eq(saleInvoices.saleId, finalDraft.id)))
     .toEqual([{ version: 1, address: 'Synthetic invoice address', amount: 4_000_000_000 }])
+  const original = await db.select({ snapshot: saleInvoiceVersions }).from(saleInvoices)
+    .innerJoin(saleInvoiceVersions, eq(saleInvoiceVersions.invoiceId, saleInvoices.id))
+    .where(eq(saleInvoices.saleId, finalDraft.id)).get()
+  if (!original) throw new Error('Expected the original invoice snapshot')
+  await db.insert(saleInvoiceVersions).values({
+    ...original.snapshot, id: crypto.randomUUID(), version: 2,
+    sellingPriceMinor: 4_050_000_000, revisionReason: 'Synthetic approved revision',
+  })
+  const latestInvoice = await findSaleInvoiceVersion(db, finalDraft.id)
+  expect(latestInvoice).toMatchObject({
+    version: 2, sellingPriceMinor: 4_050_000_000, previousSellingPriceMinor: 4_000_000_000,
+  })
+  expect(await findSaleInvoiceVersion(db, finalDraft.id, 1)).toMatchObject({
+    reference: latestInvoice?.reference, version: 1, sellingPriceMinor: 4_000_000_000, previousSellingPriceMinor: null,
+  })
+  expect(await findSaleInvoiceVersion(db, finalDraft.id, 3)).toBeUndefined()
   expect(await cancelSaleDraft(db, sessionId, finalDraft.id, 'Synthetic cancellation after confirmation')).toBeNull()
   await expireSaleDrafts(db, finalDraft.expiresAt)
   expect(await db.select({ status: saleDraftStatusAt(finalDraft.expiresAt) }).from(sales)

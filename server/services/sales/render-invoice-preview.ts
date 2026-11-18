@@ -14,6 +14,7 @@ interface InvoicePreview {
   vehicleChassis: string
   vehicleRegistration: string | null
   sellingPriceMinor: number
+  previousSellingPriceMinor: number | null
   revisionReason: string | null
 }
 
@@ -26,6 +27,9 @@ export async function renderInvoicePreview(invoice: InvoicePreview) {
   write(`Vehicle: ${invoice.vehicleMake} ${invoice.vehicleModel}`)
   write(`Chassis: ${invoice.vehicleChassis}`)
   if (invoice.vehicleRegistration) write(`Registration: ${invoice.vehicleRegistration}`)
+  if (invoice.previousSellingPriceMinor !== null) {
+    write(`Previous approved selling price: LKR ${formatLkrMinorUnits(invoice.previousSellingPriceMinor)}`)
+  }
   write(`Invoice total: LKR ${formatLkrMinorUnits(invoice.sellingPriceMinor)}`)
   if (invoice.revisionReason) write(`Revision reason: ${invoice.revisionReason}`)
   return save()
