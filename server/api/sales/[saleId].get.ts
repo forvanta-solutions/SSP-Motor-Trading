@@ -8,6 +8,7 @@ import { importPayments } from '../../../database/schema/import-payments'
 import { saleDraftDecisions } from '../../../database/schema/sale-draft-decisions'
 import { saleAgreements } from '../../../database/schema/sale-agreements'
 import { saleImportPaymentTransfers } from '../../../database/schema/sale-import-payment-transfers'
+import { saleInvoices, saleInvoiceVersions } from '../../../database/schema/sale-invoices'
 import { sales } from '../../../database/schema/sales'
 import { users } from '../../../database/schema/users'
 import { vehicleApprovedPrices } from '../../../database/schema/vehicle-approved-prices'
@@ -111,6 +112,18 @@ export default defineEventHandler(async (event) => {
     .where(eq(saleAgreements.saleId, sale.id))
     .orderBy(desc(saleAgreements.uploadVersion))
     .get()
+  const invoice = sale.status === 'confirmed'
+    ? await db.select({
+      reference: saleInvoices.reference,
+      version: saleInvoiceVersions.version,
+      issuedAt: saleInvoiceVersions.issuedAt,
+      sellingPriceMinor: saleInvoiceVersions.sellingPriceMinor,
+    }).from(saleInvoices)
+      .innerJoin(saleInvoiceVersions, eq(saleInvoiceVersions.invoiceId, saleInvoices.id))
+      .where(eq(saleInvoices.saleId, sale.id))
+      .orderBy(desc(saleInvoiceVersions.version))
+      .get()
+    : null
 
   const requiresNegotiatedPriceApproval = sale.sellingPriceMinor !== sale.approvedPriceBasisMinor
   const managerDraftApproved = sale.createdByRole !== 'manager'
@@ -129,6 +142,7 @@ export default defineEventHandler(async (event) => {
       && sale.importReference !== null && sale.transferredAdvanceMinor < sale.advanceMinor,
     decisions,
     agreement: agreement ?? null,
+    invoice: invoice ?? null,
     finalBalanceMinor: sale.sellingPriceMinor - sale.advanceMinor - sale.downPaymentMinor,
     requiresNegotiatedPriceApproval,
     confirmationChecks: [
@@ -140,6 +154,7 @@ export default defineEventHandler(async (event) => {
       ...(sale.needsCustomsClearance ? [{ label: 'Customs clearance', met: customsClearanceRecorded }] : []),
       { label: 'Vehicle allocation and import eligibility', met: sale.canReviewDraft },
       { label: 'Signed agreement for the current sale version', met: agreement?.saleVersion === sale.version },
+      { label: 'Valid down payment and settlement plan', met: sale.downPaymentMinor > 0 && sale.advanceMinor + sale.downPaymentMinor <= sale.sellingPriceMinor },
       ...(sale.createdByRole === 'manager' ? [{ label: 'CEO approval of Manager-created draft', met: managerDraftApproved }] : []),
       ...(requiresNegotiatedPriceApproval ? [{ label: 'CEO negotiated price approval', met: negotiatedPriceApproved }] : []),
       ...(sale.importReference ? [
