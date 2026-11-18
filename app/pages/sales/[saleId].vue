@@ -218,6 +218,7 @@ async function confirmDraft() {
           <p>{{ sale.invoice.reference }} · Version {{ sale.invoice.version }}</p>
           <p>Issued {{ dateFormatter.format(sale.invoice.issuedAt) }} (Sri Lanka time)</p>
           <p>Invoice total LKR {{ formatLkrMinorUnits(sale.invoice.sellingPriceMinor) }}</p>
+          <a :href="`/api/sales/${sale.id}/invoice?version=${sale.invoice.version}&format=pdf`" download class="mt-2 inline-block text-primary underline">Download internal preview</a>
         </template>
         <p v-else role="alert">The issued invoice could not be found.</p>
       </UCard>
