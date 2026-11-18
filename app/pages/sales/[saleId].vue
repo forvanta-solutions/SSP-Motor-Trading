@@ -28,6 +28,14 @@ const saving = ref(false)
 const reloadRequired = ref(false)
 const actionError = ref('')
 const notice = ref('')
+const historicalInvoiceVersion = ref<number | ''>('')
+const latestInvoiceVersion = computed(() => sale.value?.invoice?.version ?? 0)
+const historicalInvoicePreview = computed(() => {
+  const version = historicalInvoiceVersion.value
+  if (typeof version !== 'number' || !Number.isSafeInteger(version) || version < 1 || version >= latestInvoiceVersion.value) return null
+  return `/api/sales/${saleId.value}/invoice?version=${version}&format=pdf`
+})
+watch([saleId, latestInvoiceVersion], () => { historicalInvoiceVersion.value = '' })
 const settlementLabels = { customer: 'Customer', finance_company: 'Finance company', both: 'Customer and finance company' }
 const roleLabels = { ceo: 'CEO', manager: 'Manager' }
 const approvalLabels = { manager_draft: 'Manager-created draft', negotiated_price: 'Negotiated price' }
@@ -218,7 +226,15 @@ async function confirmDraft() {
           <p>{{ sale.invoice.reference }} · Version {{ sale.invoice.version }}</p>
           <p>Issued {{ dateFormatter.format(sale.invoice.issuedAt) }} (Sri Lanka time)</p>
           <p>Invoice total LKR {{ formatLkrMinorUnits(sale.invoice.sellingPriceMinor) }}</p>
-          <a :href="`/api/sales/${sale.id}/invoice?version=${sale.invoice.version}&format=pdf`" download class="mt-2 inline-block text-primary underline">Download internal preview</a>
+          <a :href="`/api/sales/${sale.id}/invoice?version=${sale.invoice.version}&format=pdf`" download class="mt-2 inline-block text-primary underline">Download latest internal preview</a>
+          <div v-if="sale.invoice.version > 1" class="mt-4 space-y-2 border-t border-default pt-4">
+            <UFormField label="Earlier invoice version" :help="`Enter a version from 1 to ${sale.invoice.version - 1}.`">
+              <UInput v-model.number="historicalInvoiceVersion" type="number" :min="1" :max="sale.invoice.version - 1" :step="1" />
+            </UFormField>
+            <a v-if="historicalInvoicePreview" :href="historicalInvoicePreview" download class="inline-block text-primary underline">
+              Download version {{ historicalInvoiceVersion }} preview
+            </a>
+          </div>
         </template>
         <p v-else role="alert">The issued invoice could not be found.</p>
       </UCard>
