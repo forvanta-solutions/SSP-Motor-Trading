@@ -23,6 +23,7 @@ import { createLinkedImportSaleDraft } from '../../server/services/sales/create-
 import { expireSaleDrafts } from '../../server/services/sales/expire-sale-drafts'
 import { cancelSaleDraft } from '../../server/services/sales/cancel-sale-draft'
 import { saleInvoices, saleInvoiceVersions } from '../../database/schema/sale-invoices'
+import { saleInvoicePaymentPlans } from '../../database/schema/sale-invoice-payment-plans'
 import { confirmSale } from '../../server/services/sales/confirm-sale'
 import { findSaleInvoiceVersion } from '../../server/services/sales/find-sale-invoice-version'
 import { saleDraftStatusAt } from '../../server/services/sales/sale-draft-status'
@@ -366,6 +367,10 @@ it('creates one direct sale and allocation for competing draft requests and reco
     .innerJoin(saleInvoiceVersions, eq(saleInvoiceVersions.invoiceId, saleInvoices.id))
     .where(eq(saleInvoices.saleId, finalDraft.id)).get()
   if (!original) throw new Error('Expected the original invoice snapshot')
+  expect(await db.select().from(saleInvoicePaymentPlans)
+    .where(eq(saleInvoicePaymentPlans.invoiceVersionId, original.snapshot.id)).get()).toMatchObject({
+    advanceMinor: 0, downPaymentMinor: 3_500_000_000, finalSettlementSource: 'both',
+  })
   await db.insert(saleInvoiceVersions).values({
     ...original.snapshot, id: crypto.randomUUID(), version: 2,
     sellingPriceMinor: 4_050_000_000, revisionReason: 'Synthetic approved revision',

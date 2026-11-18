@@ -8,6 +8,7 @@ export async function confirmSale(db: Database, sessionId: string, saleId: strin
   const invoiceReference = await allocateReference(db, 'INV', now)
   const auditId = crypto.randomUUID()
   const invoiceId = crypto.randomUUID()
+  const invoiceVersionId = crypto.randomUUID()
   const binding = db.$client
   const [confirmed] = await binding.batch([
     binding.prepare(`
@@ -90,7 +91,15 @@ export async function confirmSale(db: Database, sessionId: string, saleId: strin
       JOIN customers ON customers.id = sales.customer_id
       JOIN vehicles ON vehicles.id = sales.vehicle_id
       WHERE audit.id = ?
-    `).bind(crypto.randomUUID(), auditId),
+    `).bind(invoiceVersionId, auditId),
+    binding.prepare(`
+      INSERT INTO sale_invoice_payment_plans (invoice_version_id, advance_minor, down_payment_minor, final_settlement_source)
+      SELECT version.id, COALESCE(sales.advance_minor, 0), sales.down_payment_minor, sales.final_settlement_source
+      FROM sale_invoice_versions AS version
+      JOIN sale_invoices AS invoice ON invoice.id = version.invoice_id
+      JOIN sales ON sales.id = invoice.sale_id
+      WHERE version.id = ?
+    `).bind(invoiceVersionId),
   ])
 
   return confirmed.meta.changes === 1 ? { saleId, invoiceReference } : null
