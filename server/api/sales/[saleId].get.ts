@@ -10,6 +10,7 @@ import { saleAgreements } from '../../../database/schema/sale-agreements'
 import { saleImportPaymentTransfers } from '../../../database/schema/sale-import-payment-transfers'
 import { saleInvoices, saleInvoiceVersions } from '../../../database/schema/sale-invoices'
 import { salePriceRevisionRequests } from '../../../database/schema/sale-price-revision-requests'
+import { salePriceRevisionEvidence } from '../../../database/schema/sale-price-revision-evidence'
 import { sales } from '../../../database/schema/sales'
 import { users } from '../../../database/schema/users'
 import { vehicleApprovedPrices } from '../../../database/schema/vehicle-approved-prices'
@@ -129,11 +130,19 @@ export default defineEventHandler(async (event) => {
   const canRequestPriceRevision = session.role === 'ceo' && invoice !== null && invoice !== undefined
   const latestPriceRevisionRequest = canRequestPriceRevision && invoice
     ? await db.select({
+      id: salePriceRevisionRequests.id,
       sellingPriceMinor: salePriceRevisionRequests.sellingPriceMinor,
       requestedAt: salePriceRevisionRequests.requestedAt,
     }).from(salePriceRevisionRequests)
       .where(eq(salePriceRevisionRequests.baseInvoiceVersionId, invoice.id))
       .orderBy(desc(salePriceRevisionRequests.requestedAt), desc(salePriceRevisionRequests.id))
+      .get()
+    : null
+  const latestPriceRevisionEvidence = latestPriceRevisionRequest
+    ? await db.select({ id: salePriceRevisionEvidence.id, submittedAt: salePriceRevisionEvidence.submittedAt })
+      .from(salePriceRevisionEvidence)
+      .where(eq(salePriceRevisionEvidence.requestId, latestPriceRevisionRequest.id))
+      .orderBy(desc(salePriceRevisionEvidence.submittedAt), desc(salePriceRevisionEvidence.id))
       .get()
     : null
 
@@ -159,6 +168,7 @@ export default defineEventHandler(async (event) => {
     } : null,
     canRequestPriceRevision,
     latestPriceRevisionRequest: latestPriceRevisionRequest ?? null,
+    latestPriceRevisionEvidence: latestPriceRevisionEvidence ?? null,
     finalBalanceMinor: sale.sellingPriceMinor - sale.advanceMinor - sale.downPaymentMinor,
     requiresNegotiatedPriceApproval,
     confirmationChecks: [

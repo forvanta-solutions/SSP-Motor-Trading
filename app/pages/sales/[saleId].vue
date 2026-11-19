@@ -16,6 +16,7 @@ const cancelling = ref(false)
 const agreementOpen = ref(false)
 const transferOpen = ref(false)
 const priceRevisionOpen = ref(false)
+const revisionEvidenceOpen = ref(false)
 type ApprovalKind = 'manager_draft' | 'negotiated_price'
 const approval = ref<{
   id: string
@@ -84,6 +85,7 @@ async function reloadSale() {
   agreementOpen.value = false
   transferOpen.value = false
   priceRevisionOpen.value = false
+  revisionEvidenceOpen.value = false
   closeCancellation()
   closeApproval()
   await refresh()
@@ -101,6 +103,11 @@ async function agreementUploaded() {
 
 async function priceRevisionSaved() {
   notice.value = 'Price revision request saved for approval.'
+  await reloadSale()
+}
+
+async function revisionEvidenceUploaded() {
+  notice.value = 'Customer agreement evidence uploaded.'
   await reloadSale()
 }
 
@@ -250,7 +257,14 @@ async function confirmDraft() {
               Latest proposed price LKR {{ formatLkrMinorUnits(sale.latestPriceRevisionRequest.sellingPriceMinor) }}
               · {{ dateFormatter.format(sale.latestPriceRevisionRequest.requestedAt) }} (Sri Lanka time)
             </p>
-            <UButton v-if="!priceRevisionOpen" variant="outline" @click="priceRevisionOpen = true">Request price revision</UButton>
+            <p v-if="sale.latestPriceRevisionEvidence">
+              <a :href="`/api/sales/${sale.id}/price-revision-evidence?evidenceId=${sale.latestPriceRevisionEvidence.id}`" download class="text-primary underline">Download latest agreement evidence</a>
+              · {{ dateFormatter.format(sale.latestPriceRevisionEvidence.submittedAt) }} (Sri Lanka time)
+            </p>
+            <div v-if="!priceRevisionOpen && !revisionEvidenceOpen" class="flex flex-wrap gap-2">
+              <UButton variant="outline" @click="priceRevisionOpen = true">Request price revision</UButton>
+              <UButton v-if="sale.latestPriceRevisionRequest" variant="outline" @click="revisionEvidenceOpen = true">Upload agreement evidence</UButton>
+            </div>
           </div>
         </template>
       </UCard>
@@ -266,6 +280,15 @@ async function confirmDraft() {
         @close="priceRevisionOpen = false"
         @reload="reloadSale"
         @saved="priceRevisionSaved"
+      />
+      <SalePriceRevisionEvidenceForm
+        v-if="revisionEvidenceOpen && sale.canRequestPriceRevision && sale.latestPriceRevisionRequest"
+        :key="sale.latestPriceRevisionRequest.id"
+        :sale-id="sale.id"
+        :request-id="sale.latestPriceRevisionRequest.id"
+        @close="revisionEvidenceOpen = false"
+        @reload="reloadSale"
+        @uploaded="revisionEvidenceUploaded"
       />
       <UCard>
         <template #header><h2 class="font-semibold">Signed sale agreement</h2></template>
