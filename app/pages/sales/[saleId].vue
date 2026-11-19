@@ -15,6 +15,7 @@ const { data: sale, status, error, refresh } = await useFetch(
 const cancelling = ref(false)
 const agreementOpen = ref(false)
 const transferOpen = ref(false)
+const priceRevisionOpen = ref(false)
 type ApprovalKind = 'manager_draft' | 'negotiated_price'
 const approval = ref<{
   id: string
@@ -82,6 +83,7 @@ function closeApproval() {
 async function reloadSale() {
   agreementOpen.value = false
   transferOpen.value = false
+  priceRevisionOpen.value = false
   closeCancellation()
   closeApproval()
   await refresh()
@@ -94,6 +96,11 @@ async function advanceTransferred() {
 
 async function agreementUploaded() {
   notice.value = 'Signed sale agreement uploaded.'
+  await reloadSale()
+}
+
+async function priceRevisionSaved() {
+  notice.value = 'Price revision request saved for approval.'
   await reloadSale()
 }
 
@@ -237,7 +244,29 @@ async function confirmDraft() {
           </div>
         </template>
         <p v-else role="alert">The issued invoice could not be found.</p>
+        <template v-if="sale.canRequestPriceRevision" #footer>
+          <div class="space-y-2">
+            <p v-if="sale.latestPriceRevisionRequest">
+              Latest proposed price LKR {{ formatLkrMinorUnits(sale.latestPriceRevisionRequest.sellingPriceMinor) }}
+              · {{ dateFormatter.format(sale.latestPriceRevisionRequest.requestedAt) }} (Sri Lanka time)
+            </p>
+            <UButton v-if="!priceRevisionOpen" variant="outline" @click="priceRevisionOpen = true">Request price revision</UButton>
+          </div>
+        </template>
       </UCard>
+      <SalePriceRevisionForm
+        v-if="priceRevisionOpen && sale.canRequestPriceRevision && sale.invoice"
+        :key="`${sale.id}:${sale.invoice.version}`"
+        :sale-id="sale.id"
+        :invoice-version="sale.invoice.version"
+        :current-price-minor="sale.invoice.sellingPriceMinor"
+        :advance-minor="sale.advanceMinor"
+        :down-payment-minor="sale.downPaymentMinor"
+        :final-settlement-source="sale.finalSettlementSource"
+        @close="priceRevisionOpen = false"
+        @reload="reloadSale"
+        @saved="priceRevisionSaved"
+      />
       <UCard>
         <template #header><h2 class="font-semibold">Signed sale agreement</h2></template>
         <p v-if="sale.agreement">

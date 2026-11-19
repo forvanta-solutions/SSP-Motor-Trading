@@ -9,6 +9,7 @@ import { saleDraftDecisions } from '../../../database/schema/sale-draft-decision
 import { saleAgreements } from '../../../database/schema/sale-agreements'
 import { saleImportPaymentTransfers } from '../../../database/schema/sale-import-payment-transfers'
 import { saleInvoices, saleInvoiceVersions } from '../../../database/schema/sale-invoices'
+import { salePriceRevisionRequests } from '../../../database/schema/sale-price-revision-requests'
 import { sales } from '../../../database/schema/sales'
 import { users } from '../../../database/schema/users'
 import { vehicleApprovedPrices } from '../../../database/schema/vehicle-approved-prices'
@@ -114,6 +115,7 @@ export default defineEventHandler(async (event) => {
     .get()
   const invoice = sale.status === 'confirmed'
     ? await db.select({
+      id: saleInvoiceVersions.id,
       reference: saleInvoices.reference,
       version: saleInvoiceVersions.version,
       issuedAt: saleInvoiceVersions.issuedAt,
@@ -122,6 +124,16 @@ export default defineEventHandler(async (event) => {
       .innerJoin(saleInvoiceVersions, eq(saleInvoiceVersions.invoiceId, saleInvoices.id))
       .where(eq(saleInvoices.saleId, sale.id))
       .orderBy(desc(saleInvoiceVersions.version))
+      .get()
+    : null
+  const canRequestPriceRevision = session.role === 'ceo' && invoice !== null && invoice !== undefined
+  const latestPriceRevisionRequest = canRequestPriceRevision && invoice
+    ? await db.select({
+      sellingPriceMinor: salePriceRevisionRequests.sellingPriceMinor,
+      requestedAt: salePriceRevisionRequests.requestedAt,
+    }).from(salePriceRevisionRequests)
+      .where(eq(salePriceRevisionRequests.baseInvoiceVersionId, invoice.id))
+      .orderBy(desc(salePriceRevisionRequests.requestedAt), desc(salePriceRevisionRequests.id))
       .get()
     : null
 
@@ -142,7 +154,11 @@ export default defineEventHandler(async (event) => {
       && sale.importReference !== null && sale.transferredAdvanceMinor < sale.advanceMinor,
     decisions,
     agreement: agreement ?? null,
-    invoice: invoice ?? null,
+    invoice: invoice ? {
+      reference: invoice.reference, version: invoice.version, issuedAt: invoice.issuedAt, sellingPriceMinor: invoice.sellingPriceMinor,
+    } : null,
+    canRequestPriceRevision,
+    latestPriceRevisionRequest: latestPriceRevisionRequest ?? null,
     finalBalanceMinor: sale.sellingPriceMinor - sale.advanceMinor - sale.downPaymentMinor,
     requiresNegotiatedPriceApproval,
     confirmationChecks: [
