@@ -27,6 +27,7 @@ import { saleInvoicePaymentPlans } from '../../database/schema/sale-invoice-paym
 import { confirmSale } from '../../server/services/sales/confirm-sale'
 import { findSaleInvoiceVersion } from '../../server/services/sales/find-sale-invoice-version'
 import { requestSalePriceRevision } from '../../server/services/sales/request-sale-price-revision'
+import { recordPriceRevisionEvidence } from '../../server/services/sales/record-price-revision-evidence'
 import { saleDraftStatusAt } from '../../server/services/sales/sale-draft-status'
 import { convertReservationToSale } from '../../server/services/sales/convert-reservation-to-sale'
 import { createDirectSaleDraftSchema } from '../../shared/validation/sale'
@@ -389,8 +390,18 @@ it('creates one direct sale and allocation for competing draft requests and reco
     finalSettlementSource: 'both', reason: 'Synthetic proposal for a third invoice version',
   } as const
   expect(await requestSalePriceRevision(db, sessionId, finalDraft.id, { ...revisionRequest, invoiceVersion: 1 })).toBeNull()
-  expect(await requestSalePriceRevision(db, sessionId, finalDraft.id, revisionRequest))
-    .toEqual({ id: expect.any(String), invoiceVersion: 2 })
+  const requested = await requestSalePriceRevision(db, sessionId, finalDraft.id, revisionRequest)
+  if (!requested) throw new Error('Expected a price revision request')
+  expect(requested.invoiceVersion).toBe(2)
+  const evidence = {
+    id: crypto.randomUUID(), saleId: finalDraft.id, requestId: requested.id,
+    objectKey: 'sale-price-revision-evidence/synthetic-agreement.pdf', sizeBytes: 100,
+  }
+  expect(await recordPriceRevisionEvidence(db, sessionId, { ...evidence, saleId: nextDraft.id })).toBeNull()
+  expect(await recordPriceRevisionEvidence(db, sessionId, evidence))
+    .toMatchObject({ id: evidence.id, requestId: requested.id })
+  expect(await db.select().from(businessAuditEvents).where(eq(businessAuditEvents.id, evidence.id)).get())
+    .toMatchObject({ entityId: finalDraft.id, action: 'submit_price_revision_evidence', actorId: userId })
   expect(await findSaleInvoiceVersion(db, finalDraft.id)).toMatchObject({ version: 2, sellingPriceMinor: 4_050_000_000 })
   expect(await db.select().from(sales).where(eq(sales.id, finalDraft.id)).get())
     .toMatchObject({ sellingPriceMinor: 4_000_000_000, downPaymentMinor: 3_500_000_000 })
