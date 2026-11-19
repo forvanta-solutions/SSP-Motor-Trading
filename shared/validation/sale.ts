@@ -34,6 +34,19 @@ export const cancelSaleDraftSchema = z.strictObject({
   reason: z.string().trim().min(1).max(500),
 })
 
+export const requestSalePriceRevisionSchema = z.strictObject({
+  invoiceVersion: z.number().int().positive(),
+  sellingPrice: positiveLkrAmountSchema,
+  downPayment: positiveLkrAmountSchema,
+  finalSettlementSource: salePaymentFields.finalSettlementSource,
+  reason: z.string().trim().min(1).max(500),
+}).refine(input => input.downPayment <= input.sellingPrice, {
+  path: ['downPayment'],
+  message: 'Enter a down payment within the proposed selling price.',
+}).transform(({ sellingPrice, downPayment, ...details }) => ({
+  ...details, sellingPriceMinor: sellingPrice, downPaymentMinor: downPayment,
+}))
+
 export const decideSaleDraftSchema = z.strictObject({
   version: z.number().int().positive(),
   kind: z.enum(['manager_draft', 'negotiated_price']),

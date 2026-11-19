@@ -26,6 +26,7 @@ import { saleInvoices, saleInvoiceVersions } from '../../database/schema/sale-in
 import { saleInvoicePaymentPlans } from '../../database/schema/sale-invoice-payment-plans'
 import { confirmSale } from '../../server/services/sales/confirm-sale'
 import { findSaleInvoiceVersion } from '../../server/services/sales/find-sale-invoice-version'
+import { requestSalePriceRevision } from '../../server/services/sales/request-sale-price-revision'
 import { saleDraftStatusAt } from '../../server/services/sales/sale-draft-status'
 import { convertReservationToSale } from '../../server/services/sales/convert-reservation-to-sale'
 import { createDirectSaleDraftSchema } from '../../shared/validation/sale'
@@ -383,6 +384,16 @@ it('creates one direct sale and allocation for competing draft requests and reco
     reference: latestInvoice?.reference, version: 1, sellingPriceMinor: 4_000_000_000, previousSellingPriceMinor: null,
   })
   expect(await findSaleInvoiceVersion(db, finalDraft.id, 3)).toBeUndefined()
+  const revisionRequest = {
+    invoiceVersion: 2, sellingPriceMinor: 4_200_000_000, downPaymentMinor: 3_500_000_000,
+    finalSettlementSource: 'both', reason: 'Synthetic proposal for a third invoice version',
+  } as const
+  expect(await requestSalePriceRevision(db, sessionId, finalDraft.id, { ...revisionRequest, invoiceVersion: 1 })).toBeNull()
+  expect(await requestSalePriceRevision(db, sessionId, finalDraft.id, revisionRequest))
+    .toEqual({ id: expect.any(String), invoiceVersion: 2 })
+  expect(await findSaleInvoiceVersion(db, finalDraft.id)).toMatchObject({ version: 2, sellingPriceMinor: 4_050_000_000 })
+  expect(await db.select().from(sales).where(eq(sales.id, finalDraft.id)).get())
+    .toMatchObject({ sellingPriceMinor: 4_000_000_000, downPaymentMinor: 3_500_000_000 })
   expect(await cancelSaleDraft(db, sessionId, finalDraft.id, 'Synthetic cancellation after confirmation')).toBeNull()
   await expireSaleDrafts(db, finalDraft.expiresAt)
   expect(await db.select({ status: saleDraftStatusAt(finalDraft.expiresAt) }).from(sales)

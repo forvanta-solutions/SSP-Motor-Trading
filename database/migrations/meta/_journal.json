@@ -484,6 +484,13 @@
       "when": 1796906010932,
       "tag": "0068_sale_invoice_payment_plans",
       "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "6",
+      "when": 1796906392567,
+      "tag": "0069_sale_price_revision_requests",
+      "breakpoints": true
     }
   ]
 }
