@@ -17,6 +17,8 @@ const agreementOpen = ref(false)
 const transferOpen = ref(false)
 const priceRevisionOpen = ref(false)
 const revisionEvidenceOpen = ref(false)
+const rejectionOpen = ref(false)
+const rejectionReason = ref('')
 type ApprovalKind = 'manager_draft' | 'negotiated_price'
 const approval = ref<{
   id: string
@@ -62,7 +64,7 @@ const dateFormatter = new Intl.DateTimeFormat('en-GB', {
 })
 
 function canLeave() {
-  const hasReason = reason.value.trim() || approval.value?.reason.trim()
+  const hasReason = reason.value.trim() || approval.value?.reason.trim() || rejectionReason.value.trim()
   return !saving.value && (!hasReason || window.confirm('Discard the unsaved reason?'))
 }
 
@@ -86,6 +88,8 @@ async function reloadSale() {
   transferOpen.value = false
   priceRevisionOpen.value = false
   revisionEvidenceOpen.value = false
+  rejectionOpen.value = false
+  rejectionReason.value = ''
   closeCancellation()
   closeApproval()
   await refresh()
@@ -109,6 +113,30 @@ async function priceRevisionSaved() {
 async function revisionEvidenceUploaded() {
   notice.value = 'Customer agreement evidence uploaded.'
   await reloadSale()
+}
+
+async function rejectPriceRevision() {
+  const current = sale.value
+  const request = current?.latestPriceRevisionRequest
+  const reason = rejectionReason.value.trim()
+  if (!current?.canRequestPriceRevision || !request || request.decision || saving.value || reloadRequired.value || !reason) return
+  if (!window.confirm('Reject this price revision request and keep the current invoice?')) return
+
+  saving.value = true
+  actionError.value = ''
+  notice.value = ''
+  try {
+    await $fetch(`/api/sales/${current.id}/price-revision-rejection`, {
+      method: 'POST', body: { requestId: request.id, reason }, retry: 0,
+    })
+    notice.value = 'Price revision request rejected.'
+    await reloadSale()
+  } catch {
+    reloadRequired.value = true
+    actionError.value = 'Reload the sale to check the latest decision before trying again.'
+  } finally {
+    saving.value = false
+  }
 }
 
 function openApproval(kind: ApprovalKind) {
@@ -257,14 +285,25 @@ async function confirmDraft() {
               Latest proposed price LKR {{ formatLkrMinorUnits(sale.latestPriceRevisionRequest.sellingPriceMinor) }}
               · {{ dateFormatter.format(sale.latestPriceRevisionRequest.requestedAt) }} (Sri Lanka time)
             </p>
+            <p v-if="sale.latestPriceRevisionRequest?.decision === 'reject'" class="whitespace-pre-wrap break-words">Rejected · {{ sale.latestPriceRevisionRequest.decisionReason }}</p>
             <p v-if="sale.latestPriceRevisionEvidence">
               <a :href="`/api/sales/${sale.id}/price-revision-evidence?evidenceId=${sale.latestPriceRevisionEvidence.id}`" download class="text-primary underline">Download latest agreement evidence</a>
               · {{ dateFormatter.format(sale.latestPriceRevisionEvidence.submittedAt) }} (Sri Lanka time)
             </p>
-            <div v-if="!priceRevisionOpen && !revisionEvidenceOpen" class="flex flex-wrap gap-2">
+            <div v-if="!priceRevisionOpen && !revisionEvidenceOpen && !rejectionOpen" class="flex flex-wrap gap-2">
               <UButton variant="outline" @click="priceRevisionOpen = true">Request price revision</UButton>
-              <UButton v-if="sale.latestPriceRevisionRequest" variant="outline" @click="revisionEvidenceOpen = true">Upload agreement evidence</UButton>
+              <UButton v-if="sale.latestPriceRevisionRequest && !sale.latestPriceRevisionRequest.decision" variant="outline" @click="revisionEvidenceOpen = true">Upload agreement evidence</UButton>
+              <UButton v-if="sale.latestPriceRevisionRequest && !sale.latestPriceRevisionRequest.decision" color="error" variant="outline" @click="rejectionOpen = true">Reject request</UButton>
             </div>
+            <form v-if="rejectionOpen" class="space-y-3" @submit.prevent="rejectPriceRevision">
+              <UFormField label="Rejection reason" required>
+                <UTextarea v-model="rejectionReason" :maxlength="500" :disabled="saving || reloadRequired" required />
+              </UFormField>
+              <p v-if="actionError" role="alert" class="text-error">{{ actionError }}</p>
+              <UButton v-if="reloadRequired" type="button" variant="outline" @click="reloadSale">Reload sale</UButton>
+              <UButton v-else type="submit" color="error" :loading="saving" :disabled="saving || !rejectionReason.trim()">Confirm rejection</UButton>
+              <UButton type="button" variant="ghost" :disabled="saving || reloadRequired" @click="canLeave() && reloadSale()">Close form</UButton>
+            </form>
           </div>
         </template>
       </UCard>

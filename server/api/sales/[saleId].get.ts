@@ -11,6 +11,7 @@ import { saleImportPaymentTransfers } from '../../../database/schema/sale-import
 import { saleInvoices, saleInvoiceVersions } from '../../../database/schema/sale-invoices'
 import { salePriceRevisionRequests } from '../../../database/schema/sale-price-revision-requests'
 import { salePriceRevisionEvidence } from '../../../database/schema/sale-price-revision-evidence'
+import { salePriceRevisionDecisions } from '../../../database/schema/sale-price-revision-decisions'
 import { sales } from '../../../database/schema/sales'
 import { users } from '../../../database/schema/users'
 import { vehicleApprovedPrices } from '../../../database/schema/vehicle-approved-prices'
@@ -133,7 +134,10 @@ export default defineEventHandler(async (event) => {
       id: salePriceRevisionRequests.id,
       sellingPriceMinor: salePriceRevisionRequests.sellingPriceMinor,
       requestedAt: salePriceRevisionRequests.requestedAt,
+      decision: salePriceRevisionDecisions.decision,
+      decisionReason: salePriceRevisionDecisions.reason,
     }).from(salePriceRevisionRequests)
+      .leftJoin(salePriceRevisionDecisions, eq(salePriceRevisionDecisions.requestId, salePriceRevisionRequests.id))
       .where(eq(salePriceRevisionRequests.baseInvoiceVersionId, invoice.id))
       .orderBy(desc(salePriceRevisionRequests.requestedAt), desc(salePriceRevisionRequests.id))
       .get()

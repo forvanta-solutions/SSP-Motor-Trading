@@ -27,6 +27,7 @@ export async function recordPriceRevisionEvidence(db: Database, sessionId: strin
       JOIN user_sessions AS session ON session.id = ?
       JOIN users AS actor ON actor.id = session.user_id
       WHERE sales.id = ? AND request.id = ? AND sales.status = 'draft'
+        AND NOT EXISTS (SELECT 1 FROM sale_price_revision_decisions WHERE request_id = request.id)
         AND NOT EXISTS (SELECT 1 FROM sale_invoice_versions WHERE invoice_id = invoice.id AND version > base.version)
         AND actor.role = 'ceo' AND actor.activated_at IS NOT NULL AND actor.disabled_at IS NULL
         AND session.mfa_verified_at IS NOT NULL AND session.revoked_at IS NULL

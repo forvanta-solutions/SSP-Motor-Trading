@@ -498,6 +498,13 @@
       "when": 1796906749519,
       "tag": "0070_sale_price_revision_evidence",
       "breakpoints": true
+    },
+    {
+      "idx": 71,
+      "version": "6",
+      "when": 1796907116952,
+      "tag": "0071_sale_price_revision_decisions",
+      "breakpoints": true
     }
   ]
 }

@@ -28,6 +28,7 @@ import { confirmSale } from '../../server/services/sales/confirm-sale'
 import { findSaleInvoiceVersion } from '../../server/services/sales/find-sale-invoice-version'
 import { requestSalePriceRevision } from '../../server/services/sales/request-sale-price-revision'
 import { recordPriceRevisionEvidence } from '../../server/services/sales/record-price-revision-evidence'
+import { rejectSalePriceRevision } from '../../server/services/sales/reject-sale-price-revision'
 import { saleDraftStatusAt } from '../../server/services/sales/sale-draft-status'
 import { convertReservationToSale } from '../../server/services/sales/convert-reservation-to-sale'
 import { createDirectSaleDraftSchema } from '../../shared/validation/sale'
@@ -402,6 +403,12 @@ it('creates one direct sale and allocation for competing draft requests and reco
     .toMatchObject({ id: evidence.id, requestId: requested.id })
   expect(await db.select().from(businessAuditEvents).where(eq(businessAuditEvents.id, evidence.id)).get())
     .toMatchObject({ entityId: finalDraft.id, action: 'submit_price_revision_evidence', actorId: userId })
+  const rejections = await Promise.all([
+    rejectSalePriceRevision(db, sessionId, finalDraft.id, requested.id, 'Synthetic rejection'),
+    rejectSalePriceRevision(db, sessionId, finalDraft.id, requested.id, 'Competing synthetic rejection'),
+  ])
+  expect(rejections.filter(Boolean)).toEqual([{ requestId: requested.id, decision: 'reject' }])
+  expect(await recordPriceRevisionEvidence(db, sessionId, { ...evidence, id: crypto.randomUUID() })).toBeNull()
   expect(await findSaleInvoiceVersion(db, finalDraft.id)).toMatchObject({ version: 2, sellingPriceMinor: 4_050_000_000 })
   expect(await db.select().from(sales).where(eq(sales.id, finalDraft.id)).get())
     .toMatchObject({ sellingPriceMinor: 4_000_000_000, downPaymentMinor: 3_500_000_000 })
