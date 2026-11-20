@@ -287,6 +287,7 @@ async function confirmDraft() {
           <div><dt class="font-medium">Final payment target</dt><dd>LKR {{ formatLkrMinorUnits(sale.paymentTargets.finalBalance.targetMinor) }} · {{ settlementLabels[sale.finalSettlementSource] }}</dd></div>
         </dl>
       </UCard>
+      <SalePaymentHistory v-if="sale.paymentTargets" :key="sale.id" :sale-id="sale.id" />
       <UCard v-if="sale.status === 'confirmed' || sale.status === 'cancellation_pending'">
         <template #header><h2 class="font-semibold">Sales invoice</h2></template>
         <template v-if="sale.invoice">
