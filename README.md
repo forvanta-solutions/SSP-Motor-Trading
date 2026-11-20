@@ -214,3 +214,34 @@ Use synthetic employee accounts, customers and vehicles.
 - **Role boundaries.** As Staff, check that quotation preparation is available and approval, cancellation, and document snapshot actions are unavailable. As Admin, check that both list and detail APIs return `403`.
 
 Record the tested commit, automated results, and browser results in [PROGRESS.md](PROGRESS.md).
+
+### Phase 11 sales and invoice verification
+
+Use a local Worker and synthetic sales, customers, payments, and PDF files. From the repository root in PowerShell, stop any running local Worker before the clean install.
+
+```powershell
+git rev-parse --short HEAD
+git status --short
+npm.cmd ci
+npm.cmd exec -- wrangler d1 migrations apply DB --config wrangler.local.jsonc --local
+npm.cmd exec -- wrangler d1 migrations list DB --config wrangler.local.jsonc --local
+npm.cmd exec -- wrangler d1 execute DB --config wrangler.local.jsonc --local --command 'PRAGMA foreign_key_check;'
+npm.cmd run lint
+npm.cmd run typecheck
+npm.cmd test
+npm.cmd run build
+```
+
+Check that there are no outstanding local migrations or foreign key violations. After the build passes, start the local Worker and open `https://127.0.0.1:8787/sales`.
+
+```powershell
+npm.cmd exec -- wrangler dev --config wrangler.local.jsonc --local --local-protocol https --ip 127.0.0.1 --port 8787
+```
+
+- **Drafts and allocation.** Create a direct sale and convert an active reservation on another vehicle. Check that each draft owns its vehicle allocation and that conversion uses the latest approved price. Try drafting the same vehicle twice and confirm that only one draft succeeds. Cancel an ordinary draft and verify that its vehicle becomes eligible again. The automated suite covers the 24-hour expiry boundary and allocation release.
+- **Approval and confirmation.** As Manager, create a draft with a negotiated price and leave Representative blank. Use an arrived vehicle with a chassis number and a customer with an address and ID. Upload a synthetic signed agreement. Check that **Confirm sale** stays disabled until the CEO approves both the Manager draft and negotiated price. Confirm the eligible draft, then refresh and verify the Confirmed status, invoice reference, version 1, issue date, and total. Check that the approved vehicle listing price stayed the same.
+- **Linked import advances.** Create a sale draft from a purchased customer import at branch arrival with a CEO-approved final price and at least two verified synthetic cash advance installments. Transfer them as CEO. Check that the original `PAY` and `REC` references are visible in the picker, each successful transfer increases the amount once, and confirmation remains blocked while any required advance is missing. As Manager, verify that the transfer totals are visible while the picker and direct transfer API are restricted.
+- **Invoice previews and revision requests.** Download the version 1 PDF as CEO or Manager and review its layout, references, Sri Lanka date, and LKR total. As CEO, request a different price, attach a synthetic customer agreement PDF, and download it again. Reject the request and verify the reason, the unchanged invoice total, and the closed upload control. The automated suite checks historical invoice versions using synthetic revision records.
+- **Confirmed cancellation and access.** Authorize cancellation as CEO on a separate confirmed sale. Verify that the sale appears under **Cancellation pending**, its reason and invoice remain visible, and the vehicle still cannot be allocated to another sale. As Manager, confirm that authorization and price revision controls are unavailable. As Staff or Admin, verify that the protected sales and invoice URLs return `403`.
+
+Record the tested commit, migration and foreign key results, automated test count, build result, and browser outcomes in [PROGRESS.md](PROGRESS.md).
