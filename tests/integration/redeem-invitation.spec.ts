@@ -30,6 +30,8 @@ import { requestSalePriceRevision } from '../../server/services/sales/request-sa
 import { recordPriceRevisionEvidence } from '../../server/services/sales/record-price-revision-evidence'
 import { rejectSalePriceRevision } from '../../server/services/sales/reject-sale-price-revision'
 import { authorizeSaleCancellation } from '../../server/services/sales/authorize-sale-cancellation'
+import { salePayments } from '../../database/schema/sale-payments'
+import { recordCashSalePayment } from '../../server/services/sales/record-cash-sale-payment'
 import { saleDraftStatusAt } from '../../server/services/sales/sale-draft-status'
 import { convertReservationToSale } from '../../server/services/sales/convert-reservation-to-sale'
 import { createDirectSaleDraftSchema } from '../../shared/validation/sale'
@@ -417,6 +419,28 @@ it('creates one direct sale and allocation for competing draft requests and reco
   await expireSaleDrafts(db, finalDraft.expiresAt)
   expect(await db.select({ status: saleDraftStatusAt(finalDraft.expiresAt) }).from(sales)
     .where(eq(sales.id, finalDraft.id)).get()).toEqual({ status: 'confirmed' })
+  const downPayment = {
+    submissionId: crypto.randomUUID(), stage: 'down_payment', payer: 'customer', method: 'cash',
+    amountMinor: 2_000_000_000, paymentDate: formatColomboDateInput(Date.now()),
+  } as const
+  const recordedPayments = await Promise.all([
+    recordCashSalePayment(db, sessionId, finalDraft.id, downPayment),
+    recordCashSalePayment(db, sessionId, finalDraft.id, { ...downPayment, submissionId: crypto.randomUUID() }),
+  ])
+  expect(recordedPayments.filter(Boolean)).toHaveLength(1)
+  const winningPayment = recordedPayments.find(Boolean)
+  if (!winningPayment) throw new Error('Expected one cash down payment')
+  expect(await recordCashSalePayment(db, sessionId, finalDraft.id, {
+    ...downPayment, submissionId: winningPayment.id, amountMinor: 100,
+  })).toBeNull()
+  const finalPayment = { ...downPayment, stage: 'final_balance', amountMinor: 200_000_000 } as const
+  expect(await recordCashSalePayment(db, sessionId, finalDraft.id, {
+    ...finalPayment, submissionId: crypto.randomUUID(),
+  })).toMatchObject({ status: 'pending' })
+  expect(await recordCashSalePayment(db, sessionId, finalDraft.id, {
+    ...finalPayment, submissionId: crypto.randomUUID(), payer: 'finance_company', payerName: 'Synthetic Finance',
+  })).toMatchObject({ status: 'pending' })
+  expect(await db.select().from(salePayments).where(eq(salePayments.saleId, finalDraft.id))).toHaveLength(3)
   const cancellationAuthorizations = await Promise.all([
     authorizeSaleCancellation(db, sessionId, finalDraft.id, 'Synthetic confirmed cancellation'),
     authorizeSaleCancellation(db, sessionId, finalDraft.id, 'Competing synthetic cancellation'),
@@ -425,6 +449,9 @@ it('creates one direct sale and allocation for competing draft requests and reco
   expect(await db.select({ status: saleDraftStatusAt(finalDraft.expiresAt) }).from(sales)
     .where(eq(sales.id, finalDraft.id)).get()).toEqual({ status: 'cancellation_pending' })
   expect(await requestSalePriceRevision(db, sessionId, finalDraft.id, revisionRequest)).toBeNull()
+  expect(await recordCashSalePayment(db, sessionId, finalDraft.id, {
+    ...downPayment, submissionId: crypto.randomUUID(), amountMinor: 100,
+  })).toBeNull()
   expect(await db.select().from(vehicleAllocations).where(eq(vehicleAllocations.vehicleId, vehicle.id)).get())
     .toMatchObject({ ownerType: 'sale', ownerId: finalDraft.id })
 }, 15_000)
