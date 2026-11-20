@@ -86,7 +86,7 @@ export default defineEventHandler(async (event) => {
     cancellationReason: sql<string | null>`(
       SELECT reason FROM ${businessAuditEvents} AS cancellation
       WHERE cancellation.entity_type = 'sale' AND cancellation.entity_id = ${sales.id}
-        AND cancellation.action = 'cancel_draft'
+        AND cancellation.action IN ('cancel_draft', 'authorize_confirmed_cancellation')
       ORDER BY cancellation.occurred_at DESC LIMIT 1
     )`,
   }).from(sales)
@@ -115,7 +115,7 @@ export default defineEventHandler(async (event) => {
     .where(eq(saleAgreements.saleId, sale.id))
     .orderBy(desc(saleAgreements.uploadVersion))
     .get()
-  const invoice = sale.status === 'confirmed'
+  const invoice = sale.status === 'confirmed' || sale.status === 'cancellation_pending'
     ? await db.select({
       id: saleInvoiceVersions.id,
       reference: saleInvoices.reference,
@@ -128,8 +128,8 @@ export default defineEventHandler(async (event) => {
       .orderBy(desc(saleInvoiceVersions.version))
       .get()
     : null
-  const canRequestPriceRevision = session.role === 'ceo' && invoice !== null && invoice !== undefined
-  const latestPriceRevisionRequest = canRequestPriceRevision && invoice
+  const canRequestPriceRevision = session.role === 'ceo' && sale.status === 'confirmed' && !!invoice
+  const latestPriceRevisionRequest = session.role === 'ceo' && invoice
     ? await db.select({
       id: salePriceRevisionRequests.id,
       sellingPriceMinor: salePriceRevisionRequests.sellingPriceMinor,

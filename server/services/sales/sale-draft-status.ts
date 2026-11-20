@@ -1,9 +1,13 @@
 import { sql } from 'drizzle-orm'
+import { saleCancellationAuthorizations } from '../../../database/schema/sale-cancellation-authorizations'
 import { saleConfirmations } from '../../../database/schema/sale-confirmations'
 import { sales } from '../../../database/schema/sales'
 
 export function saleDraftStatusAt(now: number) {
-  return sql<typeof sales.$inferSelect.status | 'confirmed'>`CASE
+  return sql<typeof sales.$inferSelect.status | 'confirmed' | 'cancellation_pending'>`CASE
+    WHEN ${sales.status} = 'draft' AND EXISTS (
+      SELECT 1 FROM ${saleCancellationAuthorizations} WHERE ${saleCancellationAuthorizations.saleId} = ${sales.id}
+    ) THEN 'cancellation_pending'
     WHEN ${sales.status} = 'draft' AND EXISTS (
       SELECT 1 FROM ${saleConfirmations} WHERE ${saleConfirmations.saleId} = ${sales.id}
     ) THEN 'confirmed'

@@ -29,6 +29,7 @@ import { findSaleInvoiceVersion } from '../../server/services/sales/find-sale-in
 import { requestSalePriceRevision } from '../../server/services/sales/request-sale-price-revision'
 import { recordPriceRevisionEvidence } from '../../server/services/sales/record-price-revision-evidence'
 import { rejectSalePriceRevision } from '../../server/services/sales/reject-sale-price-revision'
+import { authorizeSaleCancellation } from '../../server/services/sales/authorize-sale-cancellation'
 import { saleDraftStatusAt } from '../../server/services/sales/sale-draft-status'
 import { convertReservationToSale } from '../../server/services/sales/convert-reservation-to-sale'
 import { createDirectSaleDraftSchema } from '../../shared/validation/sale'
@@ -416,6 +417,14 @@ it('creates one direct sale and allocation for competing draft requests and reco
   await expireSaleDrafts(db, finalDraft.expiresAt)
   expect(await db.select({ status: saleDraftStatusAt(finalDraft.expiresAt) }).from(sales)
     .where(eq(sales.id, finalDraft.id)).get()).toEqual({ status: 'confirmed' })
+  const cancellationAuthorizations = await Promise.all([
+    authorizeSaleCancellation(db, sessionId, finalDraft.id, 'Synthetic confirmed cancellation'),
+    authorizeSaleCancellation(db, sessionId, finalDraft.id, 'Competing synthetic cancellation'),
+  ])
+  expect(cancellationAuthorizations.filter(Boolean)).toEqual([{ saleId: finalDraft.id, status: 'cancellation_pending' }])
+  expect(await db.select({ status: saleDraftStatusAt(finalDraft.expiresAt) }).from(sales)
+    .where(eq(sales.id, finalDraft.id)).get()).toEqual({ status: 'cancellation_pending' })
+  expect(await requestSalePriceRevision(db, sessionId, finalDraft.id, revisionRequest)).toBeNull()
   expect(await db.select().from(vehicleAllocations).where(eq(vehicleAllocations.vehicleId, vehicle.id)).get())
     .toMatchObject({ ownerType: 'sale', ownerId: finalDraft.id })
 }, 15_000)

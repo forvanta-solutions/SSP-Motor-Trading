@@ -7,11 +7,12 @@ useSeoMeta({ title: 'Sales', robots: 'noindex, nofollow' })
 const page = ref(1)
 const searchInput = ref('')
 const search = ref('')
-const statusFilter = ref<'all' | 'draft' | 'confirmed' | 'expired' | 'cancelled'>('all')
+const statusFilter = ref<'all' | 'draft' | 'confirmed' | 'cancellation_pending' | 'expired' | 'cancelled'>('all')
 const statusOptions: { label: string, value: typeof statusFilter.value }[] = [
   { label: 'All statuses', value: 'all' },
   { label: 'Draft', value: 'draft' },
   { label: 'Confirmed', value: 'confirmed' },
+  { label: 'Cancellation pending', value: 'cancellation_pending' },
   { label: 'Expired', value: 'expired' },
   { label: 'Cancelled', value: 'cancelled' },
 ]
@@ -73,12 +74,12 @@ const expiryFormatter = new Intl.DateTimeFormat('en-GB', {
           <div class="space-y-1">
             <p class="font-medium">
               <NuxtLink :to="`/sales/${sale.id}`" class="text-primary underline">{{ sale.reference }}</NuxtLink>
-              · <span class="capitalize">{{ sale.status }}</span>
+              · <span class="capitalize">{{ sale.status.replaceAll('_', ' ') }}</span>
             </p>
             <p class="text-sm">{{ sale.vehicleMake }} {{ sale.vehicleModel }} · {{ sale.vehicleReference }}</p>
             <p class="text-sm">Customer {{ sale.customerReference }}</p>
           </div>
-          <p v-if="sale.status !== 'confirmed' && sale.expiresAt !== null" class="text-sm">Draft expiry {{ expiryFormatter.format(sale.expiresAt) }} (Sri Lanka time)</p>
+          <p v-if="sale.status !== 'confirmed' && sale.status !== 'cancellation_pending' && sale.expiresAt !== null" class="text-sm">Draft expiry {{ expiryFormatter.format(sale.expiresAt) }} (Sri Lanka time)</p>
         </li>
       </ul>
       <nav v-if="page > 1 || data.hasNextPage" aria-label="Sales pages" class="flex items-center gap-3">

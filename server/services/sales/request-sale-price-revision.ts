@@ -25,6 +25,7 @@ export async function requestSalePriceRevision(db: Database, sessionId: string, 
       JOIN user_sessions ON user_sessions.id = ?
       JOIN users ON users.id = user_sessions.user_id
       WHERE sales.id = ? AND sales.status = 'draft'
+        AND NOT EXISTS (SELECT 1 FROM sale_cancellation_authorizations WHERE sale_id = sales.id)
         AND NOT EXISTS (SELECT 1 FROM sale_invoice_versions WHERE invoice_id = invoice.id AND version > base.version)
         AND ? <> base.selling_price_minor AND ? <= ? - COALESCE(sales.advance_minor, 0)
         AND users.role = 'ceo' AND users.activated_at IS NOT NULL AND users.disabled_at IS NULL

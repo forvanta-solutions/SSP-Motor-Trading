@@ -505,6 +505,13 @@
       "when": 1796907116952,
       "tag": "0071_sale_price_revision_decisions",
       "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "6",
+      "when": 1796907309732,
+      "tag": "0072_sale_cancellation_authorizations",
+      "breakpoints": true
     }
   ]
 }
