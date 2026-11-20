@@ -163,6 +163,7 @@ export default defineEventHandler(async (event) => {
   return {
     ...sale,
     canReviewDraft: session.role === 'ceo' && sale.status === 'draft' && sale.canReviewDraft,
+    canAuthorizeCancellation: session.role === 'ceo' && sale.status === 'confirmed',
     canTransferAdvance: session.role === 'ceo' && sale.status === 'draft' && sale.canReviewDraft
       && sale.importReference !== null && sale.transferredAdvanceMinor < sale.advanceMinor,
     decisions,

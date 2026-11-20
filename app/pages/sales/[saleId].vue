@@ -177,31 +177,41 @@ async function recordApproval() {
   }
 }
 
-async function cancelDraft() {
+async function submitCancellation() {
   const current = sale.value
-  if (!current || current.status !== 'draft' || saving.value || reloadRequired.value) return
+  if (!current || saving.value || reloadRequired.value) return
+  const confirmed = current.status === 'confirmed'
+  if (confirmed ? !current.canAuthorizeCancellation : current.status !== 'draft') return
   const input = cancelSaleDraftSchema.safeParse({ reason: reason.value })
   if (!input.success) {
     actionError.value = 'Enter a cancellation reason of up to 500 characters.'
     return
   }
   const outcome = current.importReference ? 'return its vehicle allocation to the import' : 'release its vehicle allocation'
-  if (!window.confirm(`Cancel draft ${current.reference} and ${outcome}?`)) return
+  const confirmation = confirmed
+    ? `Authorize cancellation of ${current.reference}? The vehicle stays allocated while settlement is pending.`
+    : `Cancel draft ${current.reference} and ${outcome}?`
+  if (!window.confirm(confirmation)) return
 
   saving.value = true
   actionError.value = ''
   try {
-    await $fetch(`/api/sales/${current.id}/cancel`, { method: 'POST', body: input.data, retry: 0 })
-    notice.value = current.importReference
-      ? 'Sale draft cancelled. The vehicle allocation returned to the import.'
-      : 'Sale draft cancelled and vehicle allocation released.'
+    if (confirmed) {
+      await $fetch(`/api/sales/${current.id}/authorize-cancellation`, { method: 'POST', body: input.data, retry: 0 })
+      notice.value = 'Cancellation authorized. The vehicle stays allocated pending financial settlement.'
+    } else {
+      await $fetch(`/api/sales/${current.id}/cancel`, { method: 'POST', body: input.data, retry: 0 })
+      notice.value = current.importReference
+        ? 'Sale draft cancelled. The vehicle allocation returned to the import.'
+        : 'Sale draft cancelled and vehicle allocation released.'
+    }
     clearNuxtData('internal-sale-list')
     await reloadSale()
   } catch (error: unknown) {
     const code = error instanceof Error && 'statusCode' in error ? error.statusCode : undefined
     reloadRequired.value = true
     actionError.value = code === 401 || code === 403
-      ? 'Sign in as CEO or Manager to cancel this draft.'
+      ? (confirmed ? 'Sign in as CEO to authorize cancellation.' : 'Sign in as CEO or Manager to cancel this draft.')
       : 'Reload the sale and check its current status before trying again.'
   } finally {
     saving.value = false
@@ -243,6 +253,7 @@ async function confirmDraft() {
         <template #header>
           <h1 class="text-xl font-semibold">{{ sale.reference }}</h1>
           <p class="text-sm capitalize">{{ sale.status.replaceAll('_', ' ') }}</p>
+          <p v-if="sale.status === 'cancellation_pending'" class="mt-2 text-sm">The vehicle remains allocated while financial settlement is pending.</p>
         </template>
         <dl class="grid gap-4 sm:grid-cols-2">
           <div><dt class="font-medium">Customer</dt><dd>{{ sale.customerName }} · {{ sale.customerReference }}</dd></div>
@@ -290,7 +301,7 @@ async function confirmDraft() {
               <a :href="`/api/sales/${sale.id}/price-revision-evidence?evidenceId=${sale.latestPriceRevisionEvidence.id}`" download class="text-primary underline">Download latest agreement evidence</a>
               · {{ dateFormatter.format(sale.latestPriceRevisionEvidence.submittedAt) }} (Sri Lanka time)
             </p>
-            <div v-if="!priceRevisionOpen && !revisionEvidenceOpen && !rejectionOpen" class="flex flex-wrap gap-2">
+            <div v-if="!cancelling && !priceRevisionOpen && !revisionEvidenceOpen && !rejectionOpen" class="flex flex-wrap gap-2">
               <UButton variant="outline" @click="priceRevisionOpen = true">Request price revision</UButton>
               <UButton v-if="sale.latestPriceRevisionRequest && !sale.latestPriceRevisionRequest.decision" variant="outline" @click="revisionEvidenceOpen = true">Upload agreement evidence</UButton>
               <UButton v-if="sale.latestPriceRevisionRequest && !sale.latestPriceRevisionRequest.decision" color="error" variant="outline" @click="rejectionOpen = true">Reject request</UButton>
@@ -428,9 +439,13 @@ async function confirmDraft() {
       <UButton v-if="sale.status === 'draft' && sale.transferredAdvanceMinor === 0 && !draftFormOpen" :disabled="saving || reloadRequired" color="error" variant="outline" @click="cancelling = true">
         Cancel draft
       </UButton>
+      <UButton v-if="sale.canAuthorizeCancellation && !cancelling && !priceRevisionOpen && !revisionEvidenceOpen && !rejectionOpen" :disabled="saving || reloadRequired" color="error" variant="outline" @click="cancelling = true">
+        Authorize cancellation
+      </UButton>
       <UCard v-if="cancelling">
-        <template #header><h2 class="font-semibold">Cancel draft</h2></template>
-        <form class="space-y-4" @submit.prevent="cancelDraft">
+        <template #header><h2 class="font-semibold">{{ sale.status === 'confirmed' ? 'Authorize sale cancellation' : 'Cancel draft' }}</h2></template>
+        <form class="space-y-4" @submit.prevent="submitCancellation">
+          <p v-if="sale.status === 'confirmed'">The vehicle stays allocated until the financial settlement is resolved.</p>
           <UFormField label="Reason" required>
             <UTextarea v-model="reason" class="w-full" :maxlength="500" :disabled="saving || reloadRequired" required />
           </UFormField>
