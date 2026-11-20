@@ -32,6 +32,7 @@ import { rejectSalePriceRevision } from '../../server/services/sales/reject-sale
 import { authorizeSaleCancellation } from '../../server/services/sales/authorize-sale-cancellation'
 import { salePayments } from '../../database/schema/sale-payments'
 import { recordCashSalePayment } from '../../server/services/sales/record-cash-sale-payment'
+import { decideCashSalePayment } from '../../server/services/sales/decide-cash-sale-payment'
 import { saleDraftStatusAt } from '../../server/services/sales/sale-draft-status'
 import { convertReservationToSale } from '../../server/services/sales/convert-reservation-to-sale'
 import { createDirectSaleDraftSchema } from '../../shared/validation/sale'
@@ -434,13 +435,28 @@ it('creates one direct sale and allocation for competing draft requests and reco
     ...downPayment, submissionId: winningPayment.id, amountMinor: 100,
   })).toBeNull()
   const finalPayment = { ...downPayment, stage: 'final_balance', amountMinor: 200_000_000 } as const
-  expect(await recordCashSalePayment(db, sessionId, finalDraft.id, {
+  const customerFinalPayment = await recordCashSalePayment(db, sessionId, finalDraft.id, {
     ...finalPayment, submissionId: crypto.randomUUID(),
-  })).toMatchObject({ status: 'pending' })
+  })
+  if (!customerFinalPayment) throw new Error('Expected a pending customer final payment')
   expect(await recordCashSalePayment(db, sessionId, finalDraft.id, {
     ...finalPayment, submissionId: crypto.randomUUID(), payer: 'finance_company', payerName: 'Synthetic Finance',
   })).toMatchObject({ status: 'pending' })
   expect(await db.select().from(salePayments).where(eq(salePayments.saleId, finalDraft.id))).toHaveLength(3)
+  const verification = { decision: 'verify', reason: 'Synthetic cash verified' } as const
+  await db.update(users).set({ role: 'manager' }).where(eq(users.id, userId))
+  expect(await decideCashSalePayment(db, sessionId, finalDraft.id, winningPayment.id, verification)).toBeNull()
+  await db.update(users).set({ role: 'ceo' }).where(eq(users.id, userId))
+  const paymentDecisions = await Promise.all([
+    decideCashSalePayment(db, sessionId, finalDraft.id, winningPayment.id, verification),
+    decideCashSalePayment(db, sessionId, finalDraft.id, winningPayment.id, verification),
+  ])
+  expect(paymentDecisions.filter(Boolean)).toEqual([{
+    id: winningPayment.id, status: 'verified', receiptReference: winningPayment.reference.replace(/^PAY-/, 'REC-'),
+  }])
+  expect(await decideCashSalePayment(db, sessionId, finalDraft.id, customerFinalPayment.id, {
+    decision: 'reject', reason: 'Synthetic cash rejected',
+  })).toEqual({ id: customerFinalPayment.id, status: 'rejected', receiptReference: null })
   const cancellationAuthorizations = await Promise.all([
     authorizeSaleCancellation(db, sessionId, finalDraft.id, 'Synthetic confirmed cancellation'),
     authorizeSaleCancellation(db, sessionId, finalDraft.id, 'Competing synthetic cancellation'),
