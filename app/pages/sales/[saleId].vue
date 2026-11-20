@@ -261,9 +261,11 @@ async function confirmDraft() {
           <div><dt class="font-medium">{{ sale.importReference ? 'Approved import price' : 'Approved vehicle price basis' }}</dt><dd>LKR {{ formatLkrMinorUnits(sale.approvedPriceBasisMinor) }}</dd></div>
           <div v-if="sale.importReference"><dt class="font-medium">Linked import</dt><dd>{{ sale.importReference }}</dd></div>
           <div><dt class="font-medium">{{ sale.invoice ? 'Confirmed selling price' : 'Proposed selling price' }}</dt><dd>LKR {{ formatLkrMinorUnits(sale.sellingPriceMinor) }}</dd></div>
-          <div><dt class="font-medium">Down payment</dt><dd>LKR {{ formatLkrMinorUnits(sale.downPaymentMinor) }}</dd></div>
-          <div v-if="sale.importReference"><dt class="font-medium">Agreed advance</dt><dd>LKR {{ formatLkrMinorUnits(sale.advanceMinor) }}</dd></div>
-          <div><dt class="font-medium">Planned final balance</dt><dd>LKR {{ formatLkrMinorUnits(sale.finalBalanceMinor) }} · {{ settlementLabels[sale.finalSettlementSource] }}</dd></div>
+          <template v-if="!sale.paymentTargets">
+            <div><dt class="font-medium">Down payment</dt><dd>LKR {{ formatLkrMinorUnits(sale.downPaymentMinor) }}</dd></div>
+            <div v-if="sale.importReference"><dt class="font-medium">Agreed advance</dt><dd>LKR {{ formatLkrMinorUnits(sale.advanceMinor) }}</dd></div>
+            <div><dt class="font-medium">Planned final balance</dt><dd>LKR {{ formatLkrMinorUnits(sale.finalBalanceMinor) }} · {{ settlementLabels[sale.finalSettlementSource] }}</dd></div>
+          </template>
           <div><dt class="font-medium">Created by role</dt><dd>{{ roleLabels[sale.createdByRole] }}</dd></div>
           <div v-if="sale.status !== 'confirmed' && sale.status !== 'cancellation_pending'"><dt class="font-medium">Draft expiry</dt><dd>{{ sale.expiresAt === null ? 'No expiry for linked import' : `${dateFormatter.format(sale.expiresAt)} (Sri Lanka time)` }}</dd></div>
           <div v-if="sale.representativeName"><dt class="font-medium">Representative</dt><dd>{{ sale.representativeName }}</dd></div>
@@ -271,6 +273,18 @@ async function confirmDraft() {
             <dt class="font-medium">Cancellation reason</dt>
             <dd class="whitespace-pre-wrap break-words">{{ sale.cancellationReason }}</dd>
           </div>
+        </dl>
+      </UCard>
+      <UCard v-if="sale.paymentTargets">
+        <template #header><h2 class="font-semibold">Payment plan</h2></template>
+        <dl class="grid gap-4 sm:grid-cols-2">
+          <div v-if="sale.paymentTargets.advance.targetMinor > 0">
+            <dt class="font-medium">Advance target</dt>
+            <dd>LKR {{ formatLkrMinorUnits(sale.paymentTargets.advance.targetMinor) }}</dd>
+            <dd class="text-sm">LKR {{ formatLkrMinorUnits(sale.paymentTargets.advance.transferredMinor) }} transferred from verified import payments</dd>
+          </div>
+          <div><dt class="font-medium">Down payment target</dt><dd>LKR {{ formatLkrMinorUnits(sale.paymentTargets.downPayment.targetMinor) }}</dd></div>
+          <div><dt class="font-medium">Final payment target</dt><dd>LKR {{ formatLkrMinorUnits(sale.paymentTargets.finalBalance.targetMinor) }} · {{ settlementLabels[sale.finalSettlementSource] }}</dd></div>
         </dl>
       </UCard>
       <UCard v-if="sale.status === 'confirmed' || sale.status === 'cancellation_pending'">
@@ -368,7 +382,7 @@ async function confirmDraft() {
         @reload="reloadSale"
         @close="agreementOpen = false"
       />
-      <UCard v-if="sale.importReference">
+      <UCard v-if="sale.importReference && !sale.paymentTargets">
         <template #header><h2 class="font-semibold">Import advance transfer</h2></template>
         <p>LKR {{ formatLkrMinorUnits(sale.transferredAdvanceMinor) }} transferred of LKR {{ formatLkrMinorUnits(sale.advanceMinor) }} required.</p>
         <UButton v-if="sale.canTransferAdvance && !transferOpen" class="mt-3" variant="outline" :disabled="draftFormOpen || saving || reloadRequired" @click="transferOpen = true">

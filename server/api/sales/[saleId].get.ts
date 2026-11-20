@@ -19,6 +19,7 @@ import { vehicleAllocations } from '../../../database/schema/vehicle-allocations
 import { vehicleImports } from '../../../database/schema/vehicle-imports'
 import { vehicles } from '../../../database/schema/vehicles'
 import { saleDraftStatusAt } from '../../services/sales/sale-draft-status'
+import { salePaymentTargets } from '../../services/sales/sale-payment-targets'
 import { requireLocalRole } from '../../utils/local-role-guard'
 
 export default defineEventHandler(async (event) => {
@@ -71,6 +72,7 @@ export default defineEventHandler(async (event) => {
       SELECT SUM(${importPayments.amountMinor}) FROM ${saleImportPaymentTransfers}
       JOIN ${importPayments} ON ${importPayments.id} = ${saleImportPaymentTransfers.paymentId}
       WHERE ${saleImportPaymentTransfers.saleId} = ${sales.id}
+        AND ${importPayments.importId} = ${sales.importId}
         AND ${importPayments.stage} = 'advance' AND ${importPayments.status} = 'verified'
     ), 0)`.mapWith(Number),
     hasUntransferredVerifiedImportPayments: sql<boolean>`EXISTS (
@@ -159,6 +161,7 @@ export default defineEventHandler(async (event) => {
   const branchArrivalRecorded = sale.branchArrivedAt !== null && sale.branchArrivedAt <= now
   const customsClearanceRecorded = sale.customsClearedAt !== null && sale.customsClearedAt <= now
     && (sale.branchArrivedAt === null || sale.customsClearedAt <= sale.branchArrivedAt)
+  const paymentTargets = salePaymentTargets(sale, sale.transferredAdvanceMinor)
 
   return {
     ...sale,
@@ -174,7 +177,8 @@ export default defineEventHandler(async (event) => {
     canRequestPriceRevision,
     latestPriceRevisionRequest: latestPriceRevisionRequest ?? null,
     latestPriceRevisionEvidence: latestPriceRevisionEvidence ?? null,
-    finalBalanceMinor: sale.sellingPriceMinor - sale.advanceMinor - sale.downPaymentMinor,
+    finalBalanceMinor: paymentTargets.finalBalance.targetMinor,
+    paymentTargets: invoice ? paymentTargets : null,
     requiresNegotiatedPriceApproval,
     confirmationChecks: [
       { label: 'Active registered customer', met: sale.customerActive },
