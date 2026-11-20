@@ -512,6 +512,13 @@
       "when": 1796907309732,
       "tag": "0072_sale_cancellation_authorizations",
       "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "6",
+      "when": 1796913381266,
+      "tag": "0073_sale_payments",
+      "breakpoints": true
     }
   ]
 }
