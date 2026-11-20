@@ -72,7 +72,8 @@ Status: Phases 1–5 complete. The implemented Phase 6 inventory flows passed lo
 - [ ] Phase 11: Sales and invoices
   - [ ] Acceptance: draft allocation/expiry, Manager approval, signed agreement, invoice revisions, linked import transfer
   - The branch contains direct, reservation, and linked-import sale drafts, CEO approvals, private signed agreements, verified cash advance transfers, confirmation for sales without a Representative, and original invoice snapshots and internal previews through `ea8f41b`. It also contains price revision requests, private agreement evidence, rejection, and CEO authorization of confirmed cancellation with the vehicle allocation retained.
-  - [ ] Run the [Phase 11 verification checklist](README.md#phase-11-sales-and-invoice-verification), record the actual results, and integrate the verified work into local `main`.
+  - [x] The project owner reported that the [Phase 11 verification checklist](README.md#phase-11-sales-and-invoice-verification) passed at `0326533`. The exact test count and individual results were not supplied.
+  - The verified Phase 11 work was fast-forwarded from `42bbe5a` into local `main` at `0326533`.
   - [ ] Phase 12: Extend linked-sale transfers to eligible down payment installments as collection is implemented. Use the verified ledger and refund rules to complete confirmed cancellation settlement and enforce safe price revision approval. Preserve original invoice and payment plan snapshots when issuing a revised invoice.
   - [ ] Phase 13: Incorporate handover state into confirmed cancellation and price revision guards and recheck settlement eligibility after a revision.
   - [ ] Phase 14: Capture the historical commission policy for Representative sales and apply it on price revision. Complete customer-ready invoice PDFs when approved branding, specimens, and legal verification are available.
