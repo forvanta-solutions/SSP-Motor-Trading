@@ -32,8 +32,9 @@ import { rejectSalePriceRevision } from '../../server/services/sales/reject-sale
 import { authorizeSaleCancellation } from '../../server/services/sales/authorize-sale-cancellation'
 import { salePayments } from '../../database/schema/sale-payments'
 import { recordSalePayment } from '../../server/services/sales/record-sale-payment'
-import { decideCashSalePayment } from '../../server/services/sales/decide-cash-sale-payment'
+import { decideSalePayment } from '../../server/services/sales/decide-sale-payment'
 import { saleVerifiedPaymentTotals } from '../../server/services/sales/sale-verified-payment-totals'
+import { salePaymentDecisions } from '../../database/schema/sale-payment-decisions'
 import { saleDraftStatusAt } from '../../server/services/sales/sale-draft-status'
 import { convertReservationToSale } from '../../server/services/sales/convert-reservation-to-sale'
 import { createDirectSaleDraftSchema } from '../../shared/validation/sale'
@@ -453,21 +454,35 @@ it('creates one direct sale and allocation for competing draft requests and reco
     .toMatchObject({ method: 'cheque', evidenceObjectKey: evidenceKey, status: 'pending' })
   const verification = { decision: 'verify', reason: 'Synthetic cash verified' } as const
   await db.update(users).set({ role: 'manager' }).where(eq(users.id, userId))
-  expect(await decideCashSalePayment(db, sessionId, finalDraft.id, winningPayment.id, verification)).toBeNull()
+  expect(await decideSalePayment(db, sessionId, finalDraft.id, winningPayment.id, verification)).toBeNull()
   await db.update(users).set({ role: 'ceo' }).where(eq(users.id, userId))
   const paymentDecisions = await Promise.all([
-    decideCashSalePayment(db, sessionId, finalDraft.id, winningPayment.id, verification),
-    decideCashSalePayment(db, sessionId, finalDraft.id, winningPayment.id, verification),
+    decideSalePayment(db, sessionId, finalDraft.id, winningPayment.id, verification),
+    decideSalePayment(db, sessionId, finalDraft.id, winningPayment.id, verification),
   ])
   expect(paymentDecisions.filter(Boolean)).toEqual([{
     id: winningPayment.id, status: 'verified', receiptReference: winningPayment.reference.replace(/^PAY-/, 'REC-'),
   }])
-  expect(await decideCashSalePayment(db, sessionId, finalDraft.id, customerFinalPayment.id, {
+  expect(await decideSalePayment(db, sessionId, finalDraft.id, customerFinalPayment.id, {
     decision: 'reject', reason: 'Synthetic cash rejected',
   })).toEqual({ id: customerFinalPayment.id, status: 'rejected', receiptReference: null })
   expect(await saleVerifiedPaymentTotals(db, finalDraft.id)).toEqual({
     advanceMinor: 0, downPaymentMinor: 2_000_000_000, finalBalanceMinor: 0, totalMinor: 2_000_000_000,
   })
+  expect(await decideSalePayment(db, sessionId, finalDraft.id, chequePayment.submissionId, verification)).toBeNull()
+  expect(await decideSalePayment(db, sessionId, finalDraft.id, chequePayment.submissionId, {
+    ...verification, chequeClearedDate: '2099-01-01',
+  })).toBeNull()
+  expect(await decideSalePayment(db, sessionId, finalDraft.id, chequePayment.submissionId, {
+    ...verification, chequeClearedDate: chequePayment.paymentDate,
+  })).toMatchObject({ status: 'verified', receiptReference: expect.stringMatching(/^REC-/) })
+  expect(await db.select().from(salePaymentDecisions).where(eq(salePaymentDecisions.paymentId, chequePayment.submissionId)).get())
+    .toMatchObject({ chequeClearedAt: Date.parse(`${chequePayment.paymentDate}T00:00:00+05:30`) })
+  const bankPayment = { ...chequePayment, method: 'bank_transfer', submissionId: crypto.randomUUID() } as const
+  const bank = await recordSalePayment(db, sessionId, finalDraft.id, bankPayment, 'sale-payment-evidence/synthetic-bank.pdf')
+  if (!bank) throw new Error('Expected a pending bank transfer')
+  expect(await decideSalePayment(db, sessionId, finalDraft.id, bank.id, verification))
+    .toMatchObject({ status: 'verified', receiptReference: bank.reference.replace(/^PAY-/, 'REC-') })
   const cancellationAuthorizations = await Promise.all([
     authorizeSaleCancellation(db, sessionId, finalDraft.id, 'Synthetic confirmed cancellation'),
     authorizeSaleCancellation(db, sessionId, finalDraft.id, 'Competing synthetic cancellation'),

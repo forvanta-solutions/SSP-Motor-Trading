@@ -2,7 +2,7 @@
 import { formatLkrMinorUnits } from '../../shared/money/lkr'
 import { formatColomboDateInput } from '../../shared/time/colombo'
 import type { SalePaymentHistoryPage, SalePaymentHistoryRow } from '../../shared/types/sale-payment-history'
-import { decideCashSalePaymentSchema } from '../../shared/validation/sale-payment'
+import { decideSalePaymentSchema } from '../../shared/validation/sale-payment'
 
 const props = defineProps<{
   saleId: string
@@ -46,7 +46,7 @@ function closeReview() {
 async function submitReview() {
   const current = review.value
   if (!current || deciding.value || reloadRequired.value) return
-  const input = decideCashSalePaymentSchema.safeParse({ decision: current.decision, reason: current.reason })
+  const input = decideSalePaymentSchema.safeParse({ decision: current.decision, reason: current.reason })
   if (!input.success) {
     decisionError.value = 'Enter a reason of up to 500 characters.'
     return

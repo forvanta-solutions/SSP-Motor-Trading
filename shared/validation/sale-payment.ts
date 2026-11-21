@@ -5,9 +5,13 @@ import { positiveLkrAmountSchema } from './lkr-amount'
 const optionalNote = z.string().trim().max(500).transform(value => value || null).nullish()
 const payerName = z.string().trim().min(1).max(150).nullish()
 
-export const decideCashSalePaymentSchema = z.strictObject({
+export const decideSalePaymentSchema = z.strictObject({
   decision: z.enum(['verify', 'reject']),
   reason: z.string().trim().min(1).max(500),
+  chequeClearedDate: z.iso.date().optional(),
+}).refine(input => input.decision === 'verify' || input.chequeClearedDate === undefined, {
+  path: ['chequeClearedDate'],
+  message: 'Only verification can record cheque clearance.',
 })
 
 function createSalePaymentSchema<Method extends 'cash' | 'bank_transfer' | 'cheque'>(method: z.ZodType<Method>, now: number) {
