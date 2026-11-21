@@ -1,12 +1,13 @@
 import type { drizzle } from 'drizzle-orm/d1'
 import type { z } from 'zod'
-import type { createCashSalePaymentSchema } from '../../../shared/validation/sale-payment'
+import type { createCashSalePaymentSchema, createNonCashSalePaymentSchema } from '../../../shared/validation/sale-payment'
 import { allocateReference } from '../references/allocate-reference'
 
 type Database = ReturnType<typeof drizzle>
-type CashPayment = z.output<ReturnType<typeof createCashSalePaymentSchema>>
+type SalePayment = z.output<ReturnType<typeof createCashSalePaymentSchema | typeof createNonCashSalePaymentSchema>>
 
-export async function recordCashSalePayment(db: Database, sessionId: string, saleId: string, input: CashPayment) {
+export async function recordSalePayment(db: Database, sessionId: string, saleId: string, input: SalePayment, evidenceObjectKey: string | null = null) {
+  if (input.method !== 'cash' && !evidenceObjectKey) return null
   const paidAt = Date.parse(`${input.paymentDate}T00:00:00+05:30`)
   const reference = await allocateReference(db, 'PAY')
   const now = Date.now()
@@ -55,12 +56,12 @@ export async function recordCashSalePayment(db: Database, sessionId: string, sal
     binding.prepare(`
       INSERT INTO sale_payments (
         id, reference, sale_id, stage, payer, payer_name, method, amount_minor, paid_at,
-        backdate_reason, transaction_reference, notes, recorded_by, recorded_at
+        backdate_reason, transaction_reference, notes, evidence_object_key, recorded_by, recorded_at
       )
-      SELECT entity_id, ?, ?, ?, ?, ?, 'cash', ?, ?, ?, ?, ?, actor_id, occurred_at
+      SELECT entity_id, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, actor_id, occurred_at
       FROM business_audit_events WHERE id = ?
-    `).bind(reference, saleId, input.stage, input.payer, input.payerName ?? null, input.amountMinor, paidAt,
-      input.backdateReason ?? null, input.transactionReference ?? null, input.notes ?? null, eventId),
+    `).bind(reference, saleId, input.stage, input.payer, input.payerName ?? null, input.method, input.amountMinor, paidAt,
+      input.backdateReason ?? null, input.transactionReference ?? null, input.notes ?? null, evidenceObjectKey, eventId),
   ])
 
   return created.meta.changes === 1 ? { id: input.submissionId, reference, status: 'pending' as const } : null

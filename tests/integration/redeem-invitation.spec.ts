@@ -31,7 +31,7 @@ import { recordPriceRevisionEvidence } from '../../server/services/sales/record-
 import { rejectSalePriceRevision } from '../../server/services/sales/reject-sale-price-revision'
 import { authorizeSaleCancellation } from '../../server/services/sales/authorize-sale-cancellation'
 import { salePayments } from '../../database/schema/sale-payments'
-import { recordCashSalePayment } from '../../server/services/sales/record-cash-sale-payment'
+import { recordSalePayment } from '../../server/services/sales/record-sale-payment'
 import { decideCashSalePayment } from '../../server/services/sales/decide-cash-sale-payment'
 import { saleVerifiedPaymentTotals } from '../../server/services/sales/sale-verified-payment-totals'
 import { saleDraftStatusAt } from '../../server/services/sales/sale-draft-status'
@@ -426,24 +426,31 @@ it('creates one direct sale and allocation for competing draft requests and reco
     amountMinor: 2_000_000_000, paymentDate: formatColomboDateInput(Date.now()),
   } as const
   const recordedPayments = await Promise.all([
-    recordCashSalePayment(db, sessionId, finalDraft.id, downPayment),
-    recordCashSalePayment(db, sessionId, finalDraft.id, { ...downPayment, submissionId: crypto.randomUUID() }),
+    recordSalePayment(db, sessionId, finalDraft.id, downPayment),
+    recordSalePayment(db, sessionId, finalDraft.id, { ...downPayment, submissionId: crypto.randomUUID() }),
   ])
   expect(recordedPayments.filter(Boolean)).toHaveLength(1)
   const winningPayment = recordedPayments.find(Boolean)
   if (!winningPayment) throw new Error('Expected one cash down payment')
-  expect(await recordCashSalePayment(db, sessionId, finalDraft.id, {
+  expect(await recordSalePayment(db, sessionId, finalDraft.id, {
     ...downPayment, submissionId: winningPayment.id, amountMinor: 100,
   })).toBeNull()
   const finalPayment = { ...downPayment, stage: 'final_balance', amountMinor: 200_000_000 } as const
-  const customerFinalPayment = await recordCashSalePayment(db, sessionId, finalDraft.id, {
+  const customerFinalPayment = await recordSalePayment(db, sessionId, finalDraft.id, {
     ...finalPayment, submissionId: crypto.randomUUID(),
   })
   if (!customerFinalPayment) throw new Error('Expected a pending customer final payment')
-  expect(await recordCashSalePayment(db, sessionId, finalDraft.id, {
+  expect(await recordSalePayment(db, sessionId, finalDraft.id, {
     ...finalPayment, submissionId: crypto.randomUUID(), payer: 'finance_company', payerName: 'Synthetic Finance',
   })).toMatchObject({ status: 'pending' })
   expect(await db.select().from(salePayments).where(eq(salePayments.saleId, finalDraft.id))).toHaveLength(3)
+  const chequePayment = { ...finalPayment, submissionId: crypto.randomUUID(), method: 'cheque', amountMinor: 100 } as const
+  expect(await recordSalePayment(db, sessionId, finalDraft.id, chequePayment)).toBeNull()
+  const evidenceKey = 'sale-payment-evidence/synthetic-cheque.pdf'
+  expect(await recordSalePayment(db, sessionId, finalDraft.id, chequePayment, evidenceKey))
+    .toMatchObject({ status: 'pending' })
+  expect(await db.select().from(salePayments).where(eq(salePayments.id, chequePayment.submissionId)).get())
+    .toMatchObject({ method: 'cheque', evidenceObjectKey: evidenceKey, status: 'pending' })
   const verification = { decision: 'verify', reason: 'Synthetic cash verified' } as const
   await db.update(users).set({ role: 'manager' }).where(eq(users.id, userId))
   expect(await decideCashSalePayment(db, sessionId, finalDraft.id, winningPayment.id, verification)).toBeNull()
@@ -469,7 +476,7 @@ it('creates one direct sale and allocation for competing draft requests and reco
   expect(await db.select({ status: saleDraftStatusAt(finalDraft.expiresAt) }).from(sales)
     .where(eq(sales.id, finalDraft.id)).get()).toEqual({ status: 'cancellation_pending' })
   expect(await requestSalePriceRevision(db, sessionId, finalDraft.id, revisionRequest)).toBeNull()
-  expect(await recordCashSalePayment(db, sessionId, finalDraft.id, {
+  expect(await recordSalePayment(db, sessionId, finalDraft.id, {
     ...downPayment, submissionId: crypto.randomUUID(), amountMinor: 100,
   })).toBeNull()
   expect(await db.select().from(vehicleAllocations).where(eq(vehicleAllocations.vehicleId, vehicle.id)).get())
