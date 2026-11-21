@@ -9,7 +9,7 @@ const props = defineProps<{
   canRecord: boolean
   finalSettlementSource: 'customer' | 'finance_company' | 'both'
 }>()
-const emit = defineEmits<{ reload: [] }>()
+const emit = defineEmits<{ reload: [], decisionSaved: [] }>()
 const page = ref(1)
 const recording = ref(false)
 const notice = ref('')
@@ -64,6 +64,7 @@ async function submitReview() {
       ? `Payment ${current.payment.reference} verified. Receipt ${result.receiptReference} issued.`
       : `Payment ${current.payment.reference} rejected.`
     closeReview()
+    emit('decisionSaved')
     await refresh()
   } catch {
     reloadRequired.value = true

@@ -20,6 +20,7 @@ import { vehicleImports } from '../../../database/schema/vehicle-imports'
 import { vehicles } from '../../../database/schema/vehicles'
 import { saleDraftStatusAt } from '../../services/sales/sale-draft-status'
 import { salePaymentTargets } from '../../services/sales/sale-payment-targets'
+import { saleVerifiedPaymentTotals } from '../../services/sales/sale-verified-payment-totals'
 import { requireLocalRole } from '../../utils/local-role-guard'
 
 export default defineEventHandler(async (event) => {
@@ -162,6 +163,7 @@ export default defineEventHandler(async (event) => {
   const customsClearanceRecorded = sale.customsClearedAt !== null && sale.customsClearedAt <= now
     && (sale.branchArrivedAt === null || sale.customsClearedAt <= sale.branchArrivedAt)
   const paymentTargets = salePaymentTargets(sale, sale.transferredAdvanceMinor)
+  const verifiedPaymentTotals = invoice ? await saleVerifiedPaymentTotals(db, sale.id) : null
 
   return {
     ...sale,
@@ -179,6 +181,7 @@ export default defineEventHandler(async (event) => {
     latestPriceRevisionEvidence: latestPriceRevisionEvidence ?? null,
     finalBalanceMinor: paymentTargets.finalBalance.targetMinor,
     paymentTargets: invoice ? paymentTargets : null,
+    verifiedPaymentTotals,
     requiresNegotiatedPriceApproval,
     confirmationChecks: [
       { label: 'Active registered customer', met: sale.customerActive },

@@ -33,6 +33,7 @@ import { authorizeSaleCancellation } from '../../server/services/sales/authorize
 import { salePayments } from '../../database/schema/sale-payments'
 import { recordCashSalePayment } from '../../server/services/sales/record-cash-sale-payment'
 import { decideCashSalePayment } from '../../server/services/sales/decide-cash-sale-payment'
+import { saleVerifiedPaymentTotals } from '../../server/services/sales/sale-verified-payment-totals'
 import { saleDraftStatusAt } from '../../server/services/sales/sale-draft-status'
 import { convertReservationToSale } from '../../server/services/sales/convert-reservation-to-sale'
 import { createDirectSaleDraftSchema } from '../../shared/validation/sale'
@@ -457,6 +458,9 @@ it('creates one direct sale and allocation for competing draft requests and reco
   expect(await decideCashSalePayment(db, sessionId, finalDraft.id, customerFinalPayment.id, {
     decision: 'reject', reason: 'Synthetic cash rejected',
   })).toEqual({ id: customerFinalPayment.id, status: 'rejected', receiptReference: null })
+  expect(await saleVerifiedPaymentTotals(db, finalDraft.id)).toEqual({
+    advanceMinor: 0, downPaymentMinor: 2_000_000_000, finalBalanceMinor: 0, totalMinor: 2_000_000_000,
+  })
   const cancellationAuthorizations = await Promise.all([
     authorizeSaleCancellation(db, sessionId, finalDraft.id, 'Synthetic confirmed cancellation'),
     authorizeSaleCancellation(db, sessionId, finalDraft.id, 'Competing synthetic cancellation'),
@@ -535,6 +539,9 @@ it('transfers verified original import advances once and rejects mixed eligibili
     .toMatchObject([{ paymentId: verifiedId }])
   expect(await db.select().from(importPayments).where(eq(importPayments.id, verifiedId)).get())
     .toMatchObject({ importId, reference: 'PAY-2025-999996', stage: 'advance', payer: 'customer', amountMinor: 20 })
+  expect(await saleVerifiedPaymentTotals(db, saleId)).toEqual({
+    advanceMinor: 20, downPaymentMinor: 0, finalBalanceMinor: 0, totalMinor: 20,
+  })
   expect(await cancelSaleDraft(db, sessionId, saleId, 'Transferred advance is unresolved')).toBeNull()
 }, 15_000)
 

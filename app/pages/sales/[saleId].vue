@@ -246,7 +246,7 @@ async function confirmDraft() {
   <main class="mx-auto max-w-3xl space-y-5 px-4 py-10">
     <UButton to="/sales" color="neutral" variant="ghost">Back to sales</UButton>
     <p v-if="notice" role="status">{{ notice }}</p>
-    <p v-if="status === 'idle' || status === 'pending'" role="status">Loading sale…</p>
+    <p v-if="(status === 'idle' || status === 'pending') && !sale" role="status">Loading sale…</p>
     <p v-else-if="error" role="alert" class="text-error">Sale unavailable. Check the reference and your permissions.</p>
     <template v-else-if="sale">
       <UCard>
@@ -275,16 +275,28 @@ async function confirmDraft() {
           </div>
         </dl>
       </UCard>
-      <UCard v-if="sale.paymentTargets">
+      <UCard v-if="sale.paymentTargets && sale.verifiedPaymentTotals">
         <template #header><h2 class="font-semibold">Payment plan</h2></template>
         <dl class="grid gap-4 sm:grid-cols-2">
           <div v-if="sale.paymentTargets.advance.targetMinor > 0">
             <dt class="font-medium">Advance target</dt>
             <dd>LKR {{ formatLkrMinorUnits(sale.paymentTargets.advance.targetMinor) }}</dd>
-            <dd class="text-sm">LKR {{ formatLkrMinorUnits(sale.paymentTargets.advance.transferredMinor) }} transferred from verified import payments</dd>
+            <dd class="text-sm">LKR {{ formatLkrMinorUnits(sale.verifiedPaymentTotals.advanceMinor) }} verified and transferred from the import</dd>
           </div>
-          <div><dt class="font-medium">Down payment target</dt><dd>LKR {{ formatLkrMinorUnits(sale.paymentTargets.downPayment.targetMinor) }}</dd></div>
-          <div><dt class="font-medium">Final payment target</dt><dd>LKR {{ formatLkrMinorUnits(sale.paymentTargets.finalBalance.targetMinor) }} · {{ settlementLabels[sale.finalSettlementSource] }}</dd></div>
+          <div>
+            <dt class="font-medium">Down payment target</dt>
+            <dd>LKR {{ formatLkrMinorUnits(sale.paymentTargets.downPayment.targetMinor) }}</dd>
+            <dd class="text-sm">LKR {{ formatLkrMinorUnits(sale.verifiedPaymentTotals.downPaymentMinor) }} verified</dd>
+          </div>
+          <div>
+            <dt class="font-medium">Final payment target</dt>
+            <dd>LKR {{ formatLkrMinorUnits(sale.paymentTargets.finalBalance.targetMinor) }} · {{ settlementLabels[sale.finalSettlementSource] }}</dd>
+            <dd class="text-sm">LKR {{ formatLkrMinorUnits(sale.verifiedPaymentTotals.finalBalanceMinor) }} verified</dd>
+          </div>
+          <div>
+            <dt class="font-medium">Gross verified payments</dt>
+            <dd>LKR {{ formatLkrMinorUnits(sale.verifiedPaymentTotals.totalMinor) }}</dd>
+          </div>
         </dl>
       </UCard>
       <SalePaymentHistory
@@ -294,6 +306,7 @@ async function confirmDraft() {
         :can-record="sale.status === 'confirmed'"
         :final-settlement-source="sale.finalSettlementSource"
         @reload="reloadSale"
+        @decision-saved="refresh()"
       />
       <UCard v-if="sale.status === 'confirmed' || sale.status === 'cancellation_pending'">
         <template #header><h2 class="font-semibold">Sales invoice</h2></template>
