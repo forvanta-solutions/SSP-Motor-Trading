@@ -3,8 +3,15 @@ import { formatLkrMinorUnits } from '../../shared/money/lkr'
 import { formatColomboDateInput } from '../../shared/time/colombo'
 import type { SalePaymentHistoryPage } from '../../shared/types/sale-payment-history'
 
-const props = defineProps<{ saleId: string }>()
+const props = defineProps<{
+  saleId: string
+  canRecord: boolean
+  finalSettlementSource: 'customer' | 'finance_company' | 'both'
+}>()
+const emit = defineEmits<{ reload: [] }>()
 const page = ref(1)
+const recording = ref(false)
+const notice = ref('')
 const { data, status, error, refresh } = await useFetch<SalePaymentHistoryPage>(
   () => `/api/sales/${props.saleId}/payments` as const,
   { method: 'GET', query: { page }, server: false },
@@ -12,11 +19,37 @@ const { data, status, error, refresh } = await useFetch<SalePaymentHistoryPage>(
 const stageLabels = { advance: 'Advance', down_payment: 'Down payment', final_balance: 'Final balance' }
 const methodLabels = { cash: 'Cash', bank_transfer: 'Bank transfer', cheque: 'Cheque' }
 const statusColors = { pending: 'warning', verified: 'success', rejected: 'error' } as const
+
+async function paymentRecorded(reference: string) {
+  recording.value = false
+  notice.value = `Payment ${reference} recorded and pending verification.`
+  if (page.value === 1) await refresh()
+  else page.value = 1
+}
+
+function reloadSale() {
+  recording.value = false
+  emit('reload')
+  if (page.value === 1) void refresh()
+  else page.value = 1
+}
 </script>
 
 <template>
   <UCard>
     <template #header><h2 class="font-semibold">Payment history</h2></template>
+    <p v-if="notice" role="status" class="mb-3">{{ notice }}</p>
+    <div v-if="canRecord" class="mb-4">
+      <SaleCashPaymentForm
+        v-if="recording"
+        :sale-id="saleId"
+        :final-settlement-source="finalSettlementSource"
+        @recorded="paymentRecorded"
+        @close="recording = false"
+        @reload="reloadSale"
+      />
+      <UButton v-else variant="outline" @click="recording = true">Record cash payment</UButton>
+    </div>
     <p v-if="status === 'idle' || status === 'pending'" role="status">Loading payment history…</p>
     <div v-else-if="error" class="space-y-2">
       <p role="alert">Payment history could not be loaded.</p>
