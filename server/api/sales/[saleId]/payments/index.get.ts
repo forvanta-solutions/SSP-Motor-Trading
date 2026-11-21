@@ -6,10 +6,11 @@ import { saleDraftListSchema } from '../../../../../shared/validation/sale'
 import { requireLocalRole } from '../../../../utils/local-role-guard'
 
 const pageSize = 25
+type PaymentHistoryQueryRow = Omit<SalePaymentHistoryRow, 'canDecide'> & { recordedBy: string | null }
 
 export default defineEventHandler(async (event): Promise<SalePaymentHistoryPage> => {
   setResponseHeader(event, 'Cache-Control', 'private, no-store')
-  const { db } = await requireLocalRole(event, ['ceo', 'manager'])
+  const { db, session } = await requireLocalRole(event, ['ceo', 'manager'])
   const sale = z.uuid().safeParse(getRouterParam(event, 'saleId'))
   const page = saleDraftListSchema.shape.page.safeParse(getQuery(event).page)
   if (!sale.success || !page.success) throw createError({ statusCode: 400, statusMessage: 'Invalid sale ID or page' })
@@ -18,27 +19,34 @@ export default defineEventHandler(async (event): Promise<SalePaymentHistoryPage>
     .where(eq(saleConfirmations.saleId, sale.data)).get()
   if (!confirmation) throw createError({ statusCode: 404, statusMessage: 'Confirmed sale not found' })
 
-  const { results } = await db.$client.prepare(`
+  const { results }: { results: PaymentHistoryQueryRow[] } = await db.$client.prepare(`
     WITH history AS (
       SELECT payment.id, payment.reference, decision.receipt_reference AS receiptReference, payment.stage,
         payment.payer, payment.payer_name AS payerName, payment.method, payment.status,
-        payment.amount_minor AS amountMinor, payment.paid_at AS paidAt, payment.recorded_at AS recordedAt, 'sale' AS source
+        payment.amount_minor AS amountMinor, payment.paid_at AS paidAt, payment.recorded_at AS recordedAt,
+        payment.recorded_by AS recordedBy, 'sale' AS source
       FROM sale_payments AS payment
       LEFT JOIN sale_payment_decisions AS decision ON decision.payment_id = payment.id
       WHERE payment.sale_id = ?
       UNION ALL
       SELECT payment.id, payment.reference, decision.receipt_reference, payment.stage,
         payment.payer, NULL, payment.method, payment.status,
-        payment.amount_minor, payment.paid_at, payment.recorded_at, 'import'
+        payment.amount_minor, payment.paid_at, payment.recorded_at, NULL, 'import'
       FROM sale_import_payment_transfers AS transfer
       JOIN import_payments AS payment ON payment.id = transfer.payment_id
       JOIN sales ON sales.id = transfer.sale_id AND sales.import_id = payment.import_id
       LEFT JOIN import_payment_decisions AS decision ON decision.payment_id = payment.id
       WHERE transfer.sale_id = ?
     )
-    SELECT id, reference, receiptReference, stage, payer, payerName, method, status, amountMinor, paidAt, source
+    SELECT id, reference, receiptReference, stage, payer, payerName, method, status, amountMinor, paidAt, source, recordedBy
     FROM history ORDER BY recordedAt DESC, id DESC, source DESC LIMIT ? OFFSET ?
-  `).bind(sale.data, sale.data, pageSize + 1, (page.data - 1) * pageSize).all<SalePaymentHistoryRow>()
+  `).bind(sale.data, sale.data, pageSize + 1, (page.data - 1) * pageSize)
+    .all<PaymentHistoryQueryRow>()
 
-  return { payments: results.slice(0, pageSize), hasNextPage: results.length > pageSize }
+  const payments = results.slice(0, pageSize).map(({ recordedBy, ...payment }) => ({
+    ...payment,
+    canDecide: payment.source === 'sale' && payment.method === 'cash' && payment.status === 'pending'
+      && (session.role === 'ceo' || (recordedBy !== null && recordedBy !== session.userId)),
+  }))
+  return { payments, hasNextPage: results.length > pageSize }
 })

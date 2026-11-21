@@ -10,6 +10,7 @@ export type SalePaymentHistoryRow = {
   amountMinor: number
   paidAt: number
   source: 'sale' | 'import'
+  canDecide: boolean
 }
 
 export type SalePaymentHistoryPage = {
