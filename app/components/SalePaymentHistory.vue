@@ -12,6 +12,7 @@ const props = defineProps<{
 const emit = defineEmits<{ reload: [], decisionSaved: [] }>()
 const page = ref(1)
 const recording = ref(false)
+const refundPaymentReference = ref<string | null>(null)
 const notice = ref('')
 const review = ref<{ payment: SalePaymentHistoryRow, decision: 'verify' | 'reject', reason: string, chequeClearedDate: string } | null>(null)
 const today = formatColomboDateInput(Date.now())
@@ -111,7 +112,7 @@ function reloadSale() {
         @close="recording = false"
         @reload="reloadSale"
       />
-      <UButton v-else variant="outline" :disabled="!!review || deciding" @click="recording = true">Record payment</UButton>
+      <UButton v-else variant="outline" :disabled="!!review || deciding || !!refundPaymentReference" @click="recording = true">Record payment</UButton>
     </div>
     <p v-if="status === 'idle' || status === 'pending'" role="status">Loading payment history…</p>
     <div v-else-if="error" class="space-y-2">
@@ -133,9 +134,10 @@ function reloadSale() {
             <p>LKR {{ formatLkrMinorUnits(payment.amountMinor) }}</p>
             <UBadge :color="statusColors[payment.status]" variant="subtle" class="capitalize">{{ payment.status }}</UBadge>
             <div v-if="payment.canDecide" class="flex flex-wrap gap-2">
-              <UButton v-if="canRecord" type="button" variant="outline" :disabled="recording || !!review || deciding" @click="openReview(payment, 'verify')">Verify</UButton>
-              <UButton type="button" variant="outline" color="error" :disabled="recording || !!review || deciding" @click="openReview(payment, 'reject')">Reject</UButton>
+              <UButton v-if="canRecord" type="button" variant="outline" :disabled="recording || !!review || deciding || !!refundPaymentReference" @click="openReview(payment, 'verify')">Verify</UButton>
+              <UButton type="button" variant="outline" color="error" :disabled="recording || !!review || deciding || !!refundPaymentReference" @click="openReview(payment, 'reject')">Reject</UButton>
             </div>
+            <UButton v-if="data.canAuthorizeRefund && payment.status === 'verified' && payment.receiptReference" type="button" variant="outline" :disabled="recording || !!review || !!refundPaymentReference" @click="refundPaymentReference = payment.reference">Refunds</UButton>
           </div>
         </li>
       </ul>
@@ -145,6 +147,7 @@ function reloadSale() {
         <UButton variant="outline" :disabled="!data.hasNextPage || page >= 100_000 || !!review" @click="page++">Next</UButton>
       </nav>
     </template>
+    <PaymentRefundPanel v-if="refundPaymentReference" :key="refundPaymentReference" :payment-reference="refundPaymentReference" @close="refundPaymentReference = null" />
     <form v-if="review" class="mt-4 space-y-3 border-t border-default pt-4" @submit.prevent="submitReview">
       <h3 class="font-medium">{{ review.decision === 'verify' ? 'Verify' : 'Reject' }} {{ review.payment.reference }}</h3>
       <UFormField v-if="requiresClearance" label="Cheque clearance date" hint="Sri Lanka date" required>

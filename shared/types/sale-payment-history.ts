@@ -18,4 +18,5 @@ export type SalePaymentHistoryRow = {
 export type SalePaymentHistoryPage = {
   payments: SalePaymentHistoryRow[]
   hasNextPage: boolean
+  canAuthorizeRefund: boolean
 }

@@ -54,5 +54,5 @@ export default defineEventHandler(async (event): Promise<SalePaymentHistoryPage>
     canDecide: payment.source === 'sale' && payment.status === 'pending'
       && (session.role === 'ceo' || (recordedBy !== null && recordedBy !== session.userId)),
   }))
-  return { payments, hasNextPage: results.length > pageSize }
+  return { payments, hasNextPage: results.length > pageSize, canAuthorizeRefund: session.role === 'ceo' }
 })
