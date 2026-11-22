@@ -147,7 +147,13 @@ function reloadSale() {
         <UButton variant="outline" :disabled="!data.hasNextPage || page >= 100_000 || !!review" @click="page++">Next</UButton>
       </nav>
     </template>
-    <PaymentRefundPanel v-if="refundPaymentReference" :key="refundPaymentReference" :payment-reference="refundPaymentReference" @close="refundPaymentReference = null" />
+    <PaymentRefundPanel
+      v-if="refundPaymentReference"
+      :key="refundPaymentReference"
+      :payment-reference="refundPaymentReference"
+      @close="refundPaymentReference = null"
+      @balance-changed="emit('decisionSaved')"
+    />
     <form v-if="review" class="mt-4 space-y-3 border-t border-default pt-4" @submit.prevent="submitReview">
       <h3 class="font-medium">{{ review.decision === 'verify' ? 'Verify' : 'Reject' }} {{ review.payment.reference }}</h3>
       <UFormField v-if="requiresClearance" label="Cheque clearance date" hint="Sri Lanka date" required>

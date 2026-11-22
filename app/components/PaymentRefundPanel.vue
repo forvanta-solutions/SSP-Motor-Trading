@@ -4,7 +4,7 @@ import { formatColomboDateInput } from '../../shared/time/colombo'
 import { authorizePaymentRefundSchema } from '../../shared/validation/payment-refund'
 
 const props = defineProps<{ paymentReference: string }>()
-const emit = defineEmits<{ close: [] }>()
+const emit = defineEmits<{ close: [], balanceChanged: [] }>()
 const page = ref(1)
 const amount = ref('')
 const reason = ref('')
@@ -12,6 +12,8 @@ const saving = ref(false)
 const reloadRequired = ref(false)
 const message = ref('')
 const saveError = ref('')
+type RefundAction = 'execute' | 'cancel' | 'verify' | 'reject'
+const activeAction = ref<{ id: string, reference: string, authorizedAt: number, action: RefundAction } | null>(null)
 const decisionLabels = { verify: 'Verified', reject: 'Rejected', cancel: 'Cancelled' }
 const { data, status, error, refresh } = await useFetch('/api/refunds', {
   method: 'GET', query: { paymentReference: props.paymentReference, page }, server: false,
@@ -54,8 +56,26 @@ async function authorize() {
 async function reloadHistory() {
   await refresh()
   if (error.value) return
+  activeAction.value = null
+  emit('balanceChanged')
   reloadRequired.value = false
   saveError.value = ''
+}
+
+function openAction(refund: { id: string, reference: string, authorizedAt: number }, action: RefundAction) {
+  if (saving.value || reloadRequired.value || activeAction.value || !canLeave()) return
+  amount.value = ''
+  reason.value = ''
+  message.value = ''
+  saveError.value = ''
+  activeAction.value = { id: refund.id, reference: refund.reference, authorizedAt: refund.authorizedAt, action }
+}
+
+async function actionSaved(result: string, affectsBalance: boolean) {
+  activeAction.value = null
+  message.value = result
+  if (affectsBalance) emit('balanceChanged')
+  await refresh()
 }
 </script>
 
@@ -63,7 +83,7 @@ async function reloadHistory() {
   <section class="mt-4 space-y-4 border-t border-default pt-4">
     <div class="flex flex-wrap items-center justify-between gap-2">
       <h3 class="font-medium">Refunds for {{ paymentReference }}</h3>
-      <UButton type="button" variant="ghost" :disabled="saving" @click="canLeave() && emit('close')">Close refunds</UButton>
+      <UButton type="button" variant="ghost" :disabled="saving || !!activeAction" @click="canLeave() && emit('close')">Close refunds</UButton>
     </div>
     <p v-if="message" role="status">{{ message }}</p>
     <p v-if="status === 'idle' || status === 'pending'" role="status">Loading refunds…</p>
@@ -79,14 +99,38 @@ async function reloadHistory() {
           <p>{{ refund.decision ? decisionLabels[refund.decision] : refund.executedAt !== null ? 'Executed, pending verification' : 'Authorized' }} · {{ formatColomboDateInput(refund.authorizedAt) }}</p>
           <p class="whitespace-pre-wrap break-words">{{ refund.reason }}</p>
           <p v-if="refund.decisionReason" class="whitespace-pre-wrap break-words">{{ refund.decisionReason }}</p>
+          <p v-if="refund.executedAt !== null" class="text-sm">
+            Executed {{ formatColomboDateInput(refund.executedAt) }} ·
+            <a :href="`/api/refunds/${refund.id}/evidence`" download class="text-primary underline">Download execution evidence</a>
+          </p>
+          <div v-if="!refund.decision" class="mt-2 flex flex-wrap gap-2">
+            <template v-if="refund.executedAt === null">
+              <UButton type="button" variant="outline" :disabled="saving || reloadRequired || !!activeAction" @click="openAction(refund, 'execute')">Record execution</UButton>
+              <UButton type="button" variant="outline" color="error" :disabled="saving || reloadRequired || !!activeAction" @click="openAction(refund, 'cancel')">Cancel refund</UButton>
+            </template>
+            <template v-else>
+              <UButton type="button" variant="outline" :disabled="saving || reloadRequired || !!activeAction" @click="openAction(refund, 'verify')">Verify refund</UButton>
+              <UButton type="button" variant="outline" color="error" :disabled="saving || reloadRequired || !!activeAction" @click="openAction(refund, 'reject')">Reject refund</UButton>
+            </template>
+          </div>
         </li>
       </ul>
       <nav v-if="page > 1 || data.hasNextPage" aria-label="Refund history pages" class="flex flex-wrap items-center gap-2">
-        <UButton variant="outline" :disabled="page === 1 || saving" @click="page--">Previous</UButton>
+        <UButton variant="outline" :disabled="page === 1 || saving || !!activeAction" @click="page--">Previous</UButton>
         <span>Page {{ page }}</span>
-        <UButton variant="outline" :disabled="!data.hasNextPage || page >= 100_000 || saving" @click="page++">Next</UButton>
+        <UButton variant="outline" :disabled="!data.hasNextPage || page >= 100_000 || saving || !!activeAction" @click="page++">Next</UButton>
       </nav>
-      <form class="space-y-3" @submit.prevent="authorize">
+      <PaymentRefundActionForm
+        v-if="activeAction"
+        :refund-id="activeAction.id"
+        :reference="activeAction.reference"
+        :authorized-at="activeAction.authorizedAt"
+        :action="activeAction.action"
+        @close="activeAction = null"
+        @reload="reloadHistory"
+        @saved="actionSaved"
+      />
+      <form v-else class="space-y-3" @submit.prevent="authorize">
         <fieldset class="space-y-3" :disabled="saving || reloadRequired">
           <legend class="mb-2 font-medium">Authorize a refund</legend>
           <UFormField label="Refund amount (LKR)" required>
