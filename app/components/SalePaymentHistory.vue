@@ -13,7 +13,9 @@ const emit = defineEmits<{ reload: [], decisionSaved: [] }>()
 const page = ref(1)
 const recording = ref(false)
 const notice = ref('')
-const review = ref<{ payment: SalePaymentHistoryRow, decision: 'verify' | 'reject', reason: string } | null>(null)
+const review = ref<{ payment: SalePaymentHistoryRow, decision: 'verify' | 'reject', reason: string, chequeClearedDate: string } | null>(null)
+const today = formatColomboDateInput(Date.now())
+const requiresClearance = computed(() => review.value?.decision === 'verify' && review.value.payment.method === 'cheque')
 const deciding = ref(false)
 const reloadRequired = ref(false)
 const decisionError = ref('')
@@ -26,14 +28,15 @@ const methodLabels = { cash: 'Cash', bank_transfer: 'Bank transfer', cheque: 'Ch
 const statusColors = { pending: 'warning', verified: 'success', rejected: 'error' } as const
 
 function canLeaveReview() {
-  return !deciding.value && (!review.value?.reason.trim() || window.confirm('Discard the unsaved decision reason?'))
+  const hasChanges = review.value?.reason.trim() || review.value?.chequeClearedDate
+  return !deciding.value && (!hasChanges || window.confirm('Discard the unsaved payment decision?'))
 }
 
 onBeforeRouteLeave(canLeaveReview)
 
 function openReview(payment: SalePaymentHistoryRow, decision: 'verify' | 'reject') {
   if (!payment.canDecide || (decision === 'verify' && !props.canRecord) || recording.value || review.value) return
-  review.value = { payment, decision, reason: '' }
+  review.value = { payment, decision, reason: '', chequeClearedDate: '' }
   notice.value = ''
 }
 
@@ -46,13 +49,18 @@ function closeReview() {
 async function submitReview() {
   const current = review.value
   if (!current || deciding.value || reloadRequired.value) return
-  const input = decideSalePaymentSchema.safeParse({ decision: current.decision, reason: current.reason })
+  const clearanceDate = requiresClearance.value ? current.chequeClearedDate : undefined
+  if (requiresClearance.value && (!clearanceDate || clearanceDate < formatColomboDateInput(current.payment.paidAt) || clearanceDate > today)) {
+    decisionError.value = 'Enter a cheque clearance date from the payment date through today in Sri Lanka.'
+    return
+  }
+  const input = decideSalePaymentSchema.safeParse({ decision: current.decision, reason: current.reason, chequeClearedDate: clearanceDate })
   if (!input.success) {
     decisionError.value = 'Enter a reason of up to 500 characters.'
     return
   }
   const verb = input.data.decision === 'verify' ? 'Verify' : 'Reject'
-  if (!window.confirm(`${verb} cash payment ${current.payment.reference} for LKR ${formatLkrMinorUnits(current.payment.amountMinor)}?`)) return
+  if (!window.confirm(`${verb} payment ${current.payment.reference} for LKR ${formatLkrMinorUnits(current.payment.amountMinor)}?`)) return
 
   deciding.value = true
   decisionError.value = ''
@@ -118,6 +126,8 @@ function reloadSale() {
             <p class="font-medium">{{ payment.reference }}<template v-if="payment.receiptReference"> · {{ payment.receiptReference }}</template></p>
             <p class="text-sm">{{ stageLabels[payment.stage] }} · {{ payment.payerName || (payment.payer === 'customer' ? 'Customer' : 'Finance company') }} · {{ methodLabels[payment.method] }}</p>
             <p class="text-sm text-muted">{{ formatColomboDateInput(payment.paidAt) }}<template v-if="payment.source === 'import'"> · Transferred from customer import</template></p>
+            <p v-if="payment.chequeClearedAt !== null" class="text-sm">Cheque cleared {{ formatColomboDateInput(payment.chequeClearedAt) }}</p>
+            <a v-if="payment.hasEvidence" :href="`/api/sales/${saleId}/payments/${payment.id}/evidence`" download class="text-sm text-primary underline">Download payment evidence</a>
           </div>
           <div class="space-y-1">
             <p>LKR {{ formatLkrMinorUnits(payment.amountMinor) }}</p>
@@ -137,6 +147,9 @@ function reloadSale() {
     </template>
     <form v-if="review" class="mt-4 space-y-3 border-t border-default pt-4" @submit.prevent="submitReview">
       <h3 class="font-medium">{{ review.decision === 'verify' ? 'Verify' : 'Reject' }} {{ review.payment.reference }}</h3>
+      <UFormField v-if="requiresClearance" label="Cheque clearance date" hint="Sri Lanka date" required>
+        <UInput v-model="review.chequeClearedDate" type="date" :min="formatColomboDateInput(review.payment.paidAt)" :max="today" :disabled="deciding || reloadRequired" required />
+      </UFormField>
       <UFormField label="Decision reason" required>
         <UTextarea v-model="review.reason" class="w-full" :maxlength="500" :disabled="deciding || reloadRequired" required />
       </UFormField>

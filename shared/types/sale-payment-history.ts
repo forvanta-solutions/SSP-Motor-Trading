@@ -9,6 +9,8 @@ export type SalePaymentHistoryRow = {
   status: 'pending' | 'verified' | 'rejected'
   amountMinor: number
   paidAt: number
+  chequeClearedAt: number | null
+  hasEvidence: boolean
   source: 'sale' | 'import'
   canDecide: boolean
 }
