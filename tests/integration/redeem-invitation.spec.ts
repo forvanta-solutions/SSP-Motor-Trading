@@ -37,6 +37,7 @@ import { saleVerifiedPaymentTotals } from '../../server/services/sales/sale-veri
 import { paymentRefundExecutions, paymentRefunds } from '../../database/schema/payment-refunds'
 import { authorizePaymentRefund } from '../../server/services/payments/authorize-payment-refund'
 import { recordRefundExecution } from '../../server/services/payments/record-refund-execution'
+import { decidePaymentRefund } from '../../server/services/payments/decide-payment-refund'
 import { salePaymentDecisions } from '../../database/schema/sale-payment-decisions'
 import { saleDraftStatusAt } from '../../server/services/sales/sale-draft-status'
 import { convertReservationToSale } from '../../server/services/sales/convert-reservation-to-sale'
@@ -490,6 +491,8 @@ it('creates one direct sale and allocation for competing draft requests and reco
   const authorizedRefund = refunds.find(Boolean)
   if (!authorizedRefund) throw new Error('Expected an authorized refund')
   const execution = { method: 'bank_transfer', executionDate: formatColomboDateInput(Date.now()) } as const
+  const verifyRefund = { decision: 'verify', reason: 'Synthetic execution verified' } as const
+  expect(await decidePaymentRefund(db, sessionId, authorizedRefund.id, verifyRefund)).toBeNull()
   expect(await recordRefundExecution(db, sessionId, authorizedRefund.id, {
     ...execution, executionDate: '2000-01-01',
   }, 'refund-execution-evidence/synthetic-stale.pdf')).toBeNull()
@@ -500,6 +503,21 @@ it('creates one direct sale and allocation for competing draft requests and reco
   expect(executions.filter(Boolean)).toEqual([{ id: authorizedRefund.id, status: 'executed' }])
   expect(await db.select().from(paymentRefundExecutions).where(eq(paymentRefundExecutions.refundId, authorizedRefund.id)).get())
     .toMatchObject({ method: 'bank_transfer', recordedBy: userId, evidenceObjectKey: expect.stringMatching(/^refund-execution-evidence\//) })
+  const cancelRefund = { decision: 'cancel', reason: 'Synthetic cancellation before execution' } as const
+  expect(await decidePaymentRefund(db, sessionId, authorizedRefund.id, cancelRefund)).toBeNull()
+  const refundDecisions = await Promise.all([
+    decidePaymentRefund(db, sessionId, authorizedRefund.id, verifyRefund),
+    decidePaymentRefund(db, sessionId, authorizedRefund.id, verifyRefund),
+  ])
+  expect(refundDecisions.filter(Boolean)).toEqual([{ id: authorizedRefund.id, decision: 'verify' }])
+  const remainingRefund = { ...refund, submissionId: crypto.randomUUID(), amountMinor: 500_000_000 }
+  const cancellable = await authorizePaymentRefund(db, sessionId, remainingRefund)
+  if (!cancellable) throw new Error('Expected a refund within the remaining amount')
+  expect(await decidePaymentRefund(db, sessionId, cancellable.id, cancelRefund))
+    .toEqual({ id: cancellable.id, decision: 'cancel' })
+  expect(await recordRefundExecution(db, sessionId, cancellable.id, execution, 'refund-execution-evidence/synthetic-cancelled.pdf')).toBeNull()
+  expect(await authorizePaymentRefund(db, sessionId, { ...remainingRefund, submissionId: crypto.randomUUID() }))
+    .toMatchObject({ status: 'authorized' })
   expect(await decideSalePayment(db, sessionId, finalDraft.id, chequePayment.submissionId, verification)).toBeNull()
   expect(await decideSalePayment(db, sessionId, finalDraft.id, chequePayment.submissionId, {
     ...verification, chequeClearedDate: '2099-01-01',

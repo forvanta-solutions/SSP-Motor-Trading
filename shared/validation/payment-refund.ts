@@ -13,3 +13,8 @@ export const recordRefundExecutionSchema = z.strictObject({
   executionDate: z.iso.date(),
   transactionReference: z.string().trim().max(150).transform(value => value || null).nullish(),
 })
+
+export const decidePaymentRefundSchema = z.strictObject({
+  decision: z.enum(['cancel', 'verify', 'reject']),
+  reason: z.string().trim().min(1).max(500),
+})
