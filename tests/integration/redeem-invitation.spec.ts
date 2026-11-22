@@ -34,8 +34,9 @@ import { salePayments } from '../../database/schema/sale-payments'
 import { recordSalePayment } from '../../server/services/sales/record-sale-payment'
 import { decideSalePayment } from '../../server/services/sales/decide-sale-payment'
 import { saleVerifiedPaymentTotals } from '../../server/services/sales/sale-verified-payment-totals'
-import { paymentRefunds } from '../../database/schema/payment-refunds'
+import { paymentRefundExecutions, paymentRefunds } from '../../database/schema/payment-refunds'
 import { authorizePaymentRefund } from '../../server/services/payments/authorize-payment-refund'
+import { recordRefundExecution } from '../../server/services/payments/record-refund-execution'
 import { salePaymentDecisions } from '../../database/schema/sale-payment-decisions'
 import { saleDraftStatusAt } from '../../server/services/sales/sale-draft-status'
 import { convertReservationToSale } from '../../server/services/sales/convert-reservation-to-sale'
@@ -486,6 +487,19 @@ it('creates one direct sale and allocation for competing draft requests and reco
   expect(refunds.filter(Boolean)).toEqual([{ id: expect.any(String), reference: expect.stringMatching(/^REF-/), status: 'authorized' }])
   expect(await db.select().from(paymentRefunds).where(eq(paymentRefunds.salePaymentId, winningPayment.id)))
     .toMatchObject([{ salePaymentId: winningPayment.id, importPaymentId: null, amountMinor: 1_500_000_000 }])
+  const authorizedRefund = refunds.find(Boolean)
+  if (!authorizedRefund) throw new Error('Expected an authorized refund')
+  const execution = { method: 'bank_transfer', executionDate: formatColomboDateInput(Date.now()) } as const
+  expect(await recordRefundExecution(db, sessionId, authorizedRefund.id, {
+    ...execution, executionDate: '2000-01-01',
+  }, 'refund-execution-evidence/synthetic-stale.pdf')).toBeNull()
+  const executions = await Promise.all([
+    recordRefundExecution(db, sessionId, authorizedRefund.id, execution, 'refund-execution-evidence/synthetic-first.pdf'),
+    recordRefundExecution(db, sessionId, authorizedRefund.id, execution, 'refund-execution-evidence/synthetic-second.pdf'),
+  ])
+  expect(executions.filter(Boolean)).toEqual([{ id: authorizedRefund.id, status: 'executed' }])
+  expect(await db.select().from(paymentRefundExecutions).where(eq(paymentRefundExecutions.refundId, authorizedRefund.id)).get())
+    .toMatchObject({ method: 'bank_transfer', recordedBy: userId, evidenceObjectKey: expect.stringMatching(/^refund-execution-evidence\//) })
   expect(await decideSalePayment(db, sessionId, finalDraft.id, chequePayment.submissionId, verification)).toBeNull()
   expect(await decideSalePayment(db, sessionId, finalDraft.id, chequePayment.submissionId, {
     ...verification, chequeClearedDate: '2099-01-01',
