@@ -34,6 +34,8 @@ import { salePayments } from '../../database/schema/sale-payments'
 import { recordSalePayment } from '../../server/services/sales/record-sale-payment'
 import { decideSalePayment } from '../../server/services/sales/decide-sale-payment'
 import { saleVerifiedPaymentTotals } from '../../server/services/sales/sale-verified-payment-totals'
+import { paymentRefunds } from '../../database/schema/payment-refunds'
+import { authorizePaymentRefund } from '../../server/services/payments/authorize-payment-refund'
 import { salePaymentDecisions } from '../../database/schema/sale-payment-decisions'
 import { saleDraftStatusAt } from '../../server/services/sales/sale-draft-status'
 import { convertReservationToSale } from '../../server/services/sales/convert-reservation-to-sale'
@@ -469,6 +471,21 @@ it('creates one direct sale and allocation for competing draft requests and reco
   expect(await saleVerifiedPaymentTotals(db, finalDraft.id)).toEqual({
     advanceMinor: 0, downPaymentMinor: 2_000_000_000, finalBalanceMinor: 0, totalMinor: 2_000_000_000,
   })
+  const refund = {
+    submissionId: crypto.randomUUID(), paymentReference: winningPayment.reference,
+    amountMinor: 1_500_000_000, reason: 'Synthetic partial refund',
+  }
+  await db.update(users).set({ role: 'manager' }).where(eq(users.id, userId))
+  expect(await authorizePaymentRefund(db, sessionId, refund)).toBeNull()
+  await db.update(users).set({ role: 'ceo' }).where(eq(users.id, userId))
+  expect(await authorizePaymentRefund(db, sessionId, { ...refund, paymentReference: customerFinalPayment.reference })).toBeNull()
+  const refunds = await Promise.all([
+    authorizePaymentRefund(db, sessionId, refund),
+    authorizePaymentRefund(db, sessionId, { ...refund, submissionId: crypto.randomUUID() }),
+  ])
+  expect(refunds.filter(Boolean)).toEqual([{ id: expect.any(String), reference: expect.stringMatching(/^REF-/), status: 'authorized' }])
+  expect(await db.select().from(paymentRefunds).where(eq(paymentRefunds.salePaymentId, winningPayment.id)))
+    .toMatchObject([{ salePaymentId: winningPayment.id, importPaymentId: null, amountMinor: 1_500_000_000 }])
   expect(await decideSalePayment(db, sessionId, finalDraft.id, chequePayment.submissionId, verification)).toBeNull()
   expect(await decideSalePayment(db, sessionId, finalDraft.id, chequePayment.submissionId, {
     ...verification, chequeClearedDate: '2099-01-01',
