@@ -4,6 +4,7 @@ import type { z } from 'zod'
 import { salePayments } from '../../../database/schema/sale-payments'
 import type { decideSalePaymentSchema } from '../../../shared/validation/sale-payment'
 import { deriveReceiptReference } from '../references/derive-reference'
+import { salePaymentLedgerSql } from './sale-payment-ledger-sql'
 
 type Database = ReturnType<typeof drizzle>
 type PaymentDecision = z.output<typeof decideSalePaymentSchema>
@@ -24,14 +25,8 @@ export async function decideSalePayment(
   const binding = db.$client
   const [recorded] = await binding.batch([
     binding.prepare(`
-      WITH review (cheque_cleared_at) AS (VALUES (?)), verified_amounts AS (
-        SELECT stage, amount_minor FROM sale_payments WHERE sale_id = ? AND status = 'verified'
-        UNION ALL
-        SELECT payment.stage, payment.amount_minor FROM sale_import_payment_transfers AS transfer
-        JOIN import_payments AS payment ON payment.id = transfer.payment_id
-        JOIN sales ON sales.id = transfer.sale_id AND sales.import_id = payment.import_id
-        WHERE transfer.sale_id = ? AND payment.status = 'verified'
-      )
+      WITH review (cheque_cleared_at) AS (VALUES (?)), payment_scope (sale_id) AS (VALUES (?)), ${salePaymentLedgerSql},
+      verified_amounts AS (SELECT stage, amount_minor - refund_minor AS amount_minor FROM payment_ledger WHERE status = 'verified')
       INSERT INTO sale_payment_decisions (id, payment_id, decision, reason, receipt_reference, cheque_cleared_at, decided_by, decided_at)
       SELECT ?, payment.id, ?, ?, ?, review.cheque_cleared_at, actor.id, ?
       FROM sale_payments AS payment
@@ -64,7 +59,7 @@ export async function decideSalePayment(
           END - COALESCE((SELECT SUM(amount_minor) FROM verified_amounts WHERE stage = payment.stage), 0)
           AND payment.amount_minor <= sales.selling_price_minor - COALESCE((SELECT SUM(amount_minor) FROM verified_amounts), 0)
         ))
-    `).bind(chequeClearedAt, saleId, saleId, decisionId, input.decision, input.reason, receiptReference, now, sessionId,
+    `).bind(chequeClearedAt, saleId, decisionId, input.decision, input.reason, receiptReference, now, sessionId,
       paymentId, saleId, payment.reference, now, now, input.decision, input.decision, now),
     binding.prepare(`
       UPDATE sale_payments SET status = ?

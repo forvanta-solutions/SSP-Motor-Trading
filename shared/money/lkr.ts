@@ -12,8 +12,8 @@ export function parseLkrMinorUnits(amount: string): number | null {
   return Number.isSafeInteger(minorUnits) ? minorUnits : null
 }
 
-export function formatLkrMinorUnits(minorUnits: number): string {
-  if (!Number.isSafeInteger(minorUnits) || minorUnits < 0) {
+export function formatLkrMinorUnits(minorUnits: number | bigint): string {
+  if ((typeof minorUnits === 'number' && !Number.isSafeInteger(minorUnits)) || minorUnits < 0) {
     throw new RangeError('Expected non-negative safe integer LKR minor units')
   }
 

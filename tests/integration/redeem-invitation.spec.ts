@@ -472,6 +472,7 @@ it('creates one direct sale and allocation for competing draft requests and reco
   })).toEqual({ id: customerFinalPayment.id, status: 'rejected', receiptReference: null })
   expect(await saleVerifiedPaymentTotals(db, finalDraft.id)).toEqual({
     advanceMinor: 0, downPaymentMinor: 2_000_000_000, finalBalanceMinor: 0, totalMinor: 2_000_000_000,
+    grossMinor: '2000000000', refundMinor: '0',
   })
   const refund = {
     submissionId: crypto.randomUUID(), paymentReference: winningPayment.reference,
@@ -504,12 +505,22 @@ it('creates one direct sale and allocation for competing draft requests and reco
   expect(await db.select().from(paymentRefundExecutions).where(eq(paymentRefundExecutions.refundId, authorizedRefund.id)).get())
     .toMatchObject({ method: 'bank_transfer', recordedBy: userId, evidenceObjectKey: expect.stringMatching(/^refund-execution-evidence\//) })
   const cancelRefund = { decision: 'cancel', reason: 'Synthetic cancellation before execution' } as const
+  expect(await saleVerifiedPaymentTotals(db, finalDraft.id)).toMatchObject({ totalMinor: 2_000_000_000, refundMinor: '0' })
   expect(await decidePaymentRefund(db, sessionId, authorizedRefund.id, cancelRefund)).toBeNull()
   const refundDecisions = await Promise.all([
     decidePaymentRefund(db, sessionId, authorizedRefund.id, verifyRefund),
     decidePaymentRefund(db, sessionId, authorizedRefund.id, verifyRefund),
   ])
   expect(refundDecisions.filter(Boolean)).toEqual([{ id: authorizedRefund.id, decision: 'verify' }])
+  expect(await saleVerifiedPaymentTotals(db, finalDraft.id)).toEqual({
+    advanceMinor: 0, downPaymentMinor: 500_000_000, finalBalanceMinor: 0, totalMinor: 500_000_000,
+    grossMinor: '2000000000', refundMinor: '1500000000',
+  })
+  const replacementPayment = await recordSalePayment(db, sessionId, finalDraft.id, { ...downPayment, submissionId: crypto.randomUUID() })
+  if (!replacementPayment) throw new Error('Expected refund to reopen the down payment stage')
+  expect(await decideSalePayment(db, sessionId, finalDraft.id, replacementPayment.id, verification))
+    .toMatchObject({ status: 'verified' })
+  expect(await saleVerifiedPaymentTotals(db, finalDraft.id)).toMatchObject({ downPaymentMinor: 2_500_000_000, grossMinor: '4000000000' })
   const remainingRefund = { ...refund, submissionId: crypto.randomUUID(), amountMinor: 500_000_000 }
   const cancellable = await authorizePaymentRefund(db, sessionId, remainingRefund)
   if (!cancellable) throw new Error('Expected a refund within the remaining amount')
@@ -612,7 +623,18 @@ it('transfers verified original import advances once and rejects mixed eligibili
     .toMatchObject({ importId, reference: 'PAY-2025-999996', stage: 'advance', payer: 'customer', amountMinor: 20 })
   expect(await saleVerifiedPaymentTotals(db, saleId)).toEqual({
     advanceMinor: 20, downPaymentMinor: 0, finalBalanceMinor: 0, totalMinor: 20,
+    grossMinor: '20', refundMinor: '0',
   })
+  const refund = await authorizePaymentRefund(db, sessionId, {
+    submissionId: crypto.randomUUID(), paymentReference: 'PAY-2025-999996', amountMinor: 5, reason: 'Synthetic import refund',
+  })
+  if (!refund) throw new Error('Expected a refund for the original transferred import payment')
+  expect(await recordRefundExecution(db, sessionId, refund.id, {
+    method: 'cash', executionDate: formatColomboDateInput(Date.now()),
+  }, 'refund-execution-evidence/synthetic-import.pdf')).toMatchObject({ status: 'executed' })
+  expect(await decidePaymentRefund(db, sessionId, refund.id, { decision: 'verify', reason: 'Synthetic import refund verified' }))
+    .toMatchObject({ decision: 'verify' })
+  expect(await saleVerifiedPaymentTotals(db, saleId)).toMatchObject({ advanceMinor: 15, totalMinor: 15, refundMinor: '5' })
   expect(await cancelSaleDraft(db, sessionId, saleId, 'Transferred advance is unresolved')).toBeNull()
 }, 15_000)
 

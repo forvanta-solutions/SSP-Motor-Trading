@@ -281,21 +281,33 @@ async function confirmDraft() {
           <div v-if="sale.paymentTargets.advance.targetMinor > 0">
             <dt class="font-medium">Advance target</dt>
             <dd>LKR {{ formatLkrMinorUnits(sale.paymentTargets.advance.targetMinor) }}</dd>
-            <dd class="text-sm">LKR {{ formatLkrMinorUnits(sale.verifiedPaymentTotals.advanceMinor) }} verified and transferred from the import</dd>
+            <dd class="text-sm">LKR {{ formatLkrMinorUnits(sale.verifiedPaymentTotals.advanceMinor) }} net verified</dd>
           </div>
           <div>
             <dt class="font-medium">Down payment target</dt>
             <dd>LKR {{ formatLkrMinorUnits(sale.paymentTargets.downPayment.targetMinor) }}</dd>
-            <dd class="text-sm">LKR {{ formatLkrMinorUnits(sale.verifiedPaymentTotals.downPaymentMinor) }} verified</dd>
+            <dd class="text-sm">LKR {{ formatLkrMinorUnits(sale.verifiedPaymentTotals.downPaymentMinor) }} net verified</dd>
           </div>
           <div>
             <dt class="font-medium">Final payment target</dt>
             <dd>LKR {{ formatLkrMinorUnits(sale.paymentTargets.finalBalance.targetMinor) }} · {{ settlementLabels[sale.finalSettlementSource] }}</dd>
-            <dd class="text-sm">LKR {{ formatLkrMinorUnits(sale.verifiedPaymentTotals.finalBalanceMinor) }} verified</dd>
+            <dd class="text-sm">LKR {{ formatLkrMinorUnits(sale.verifiedPaymentTotals.finalBalanceMinor) }} net verified</dd>
           </div>
           <div>
             <dt class="font-medium">Gross verified payments</dt>
+            <dd>LKR {{ formatLkrMinorUnits(BigInt(sale.verifiedPaymentTotals.grossMinor)) }}</dd>
+          </div>
+          <div>
+            <dt class="font-medium">Verified refunds</dt>
+            <dd>LKR {{ formatLkrMinorUnits(BigInt(sale.verifiedPaymentTotals.refundMinor)) }}</dd>
+          </div>
+          <div>
+            <dt class="font-medium">Net verified receipts</dt>
             <dd>LKR {{ formatLkrMinorUnits(sale.verifiedPaymentTotals.totalMinor) }}</dd>
+          </div>
+          <div>
+            <dt class="font-medium">{{ sale.verifiedPaymentTotals.totalMinor > sale.sellingPriceMinor ? 'Excess verified funds' : 'Outstanding balance' }}</dt>
+            <dd>LKR {{ formatLkrMinorUnits(Math.abs(sale.sellingPriceMinor - sale.verifiedPaymentTotals.totalMinor)) }}</dd>
           </div>
         </dl>
       </UCard>

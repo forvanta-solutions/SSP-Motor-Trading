@@ -2,6 +2,7 @@ import type { drizzle } from 'drizzle-orm/d1'
 import type { z } from 'zod'
 import type { createCashSalePaymentSchema, createNonCashSalePaymentSchema } from '../../../shared/validation/sale-payment'
 import { allocateReference } from '../references/allocate-reference'
+import { salePaymentLedgerSql } from './sale-payment-ledger-sql'
 
 type Database = ReturnType<typeof drizzle>
 type SalePayment = z.output<ReturnType<typeof createCashSalePaymentSchema | typeof createNonCashSalePaymentSchema>>
@@ -16,17 +17,7 @@ export async function recordSalePayment(db: Database, sessionId: string, saleId:
   const [created] = await binding.batch([
     binding.prepare(`
       WITH candidate (sale_id, payment_id, stage, payer, amount_minor) AS (VALUES (?, ?, ?, ?, ?)),
-      committed_amounts AS (
-        SELECT payment.stage, payment.amount_minor FROM sale_payments AS payment
-        JOIN candidate ON candidate.sale_id = payment.sale_id
-        WHERE payment.status IN ('pending', 'verified')
-        UNION ALL
-        SELECT payment.stage, payment.amount_minor FROM sale_import_payment_transfers AS transfer
-        JOIN candidate ON candidate.sale_id = transfer.sale_id
-        JOIN import_payments AS payment ON payment.id = transfer.payment_id
-        JOIN sales ON sales.id = transfer.sale_id AND sales.import_id = payment.import_id
-        WHERE payment.status = 'verified'
-      )
+      payment_scope AS (SELECT sale_id FROM candidate), ${salePaymentLedgerSql}
       INSERT INTO business_audit_events (id, entity_type, entity_id, action, actor_id, occurred_at)
       SELECT ?, 'payment', candidate.payment_id, 'record_sale_payment', actor.id, ?
       FROM candidate
@@ -49,9 +40,9 @@ export async function recordSalePayment(db: Database, sessionId: string, saleId:
         AND candidate.amount_minor <= CASE candidate.stage
           WHEN 'down_payment' THEN sales.down_payment_minor
           ELSE sales.selling_price_minor - COALESCE(sales.advance_minor, 0) - sales.down_payment_minor
-        END - COALESCE((SELECT SUM(amount_minor) FROM committed_amounts WHERE stage = candidate.stage), 0)
+        END - COALESCE((SELECT SUM(amount_minor - refund_minor) FROM payment_ledger WHERE stage = candidate.stage), 0)
         AND candidate.amount_minor <= sales.selling_price_minor
-          - COALESCE((SELECT SUM(amount_minor) FROM committed_amounts), 0)
+          - COALESCE((SELECT SUM(amount_minor - refund_minor) FROM payment_ledger), 0)
     `).bind(saleId, input.submissionId, input.stage, input.payer, input.amountMinor, eventId, now, sessionId, now, now),
     binding.prepare(`
       INSERT INTO sale_payments (
