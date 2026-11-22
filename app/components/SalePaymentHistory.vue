@@ -95,7 +95,7 @@ function reloadSale() {
     <template #header><h2 class="font-semibold">Payment history</h2></template>
     <p v-if="notice" role="status" class="mb-3">{{ notice }}</p>
     <div v-if="canRecord" class="mb-4">
-      <SaleCashPaymentForm
+      <SalePaymentForm
         v-if="recording"
         :sale-id="saleId"
         :final-settlement-source="finalSettlementSource"
@@ -103,7 +103,7 @@ function reloadSale() {
         @close="recording = false"
         @reload="reloadSale"
       />
-      <UButton v-else variant="outline" :disabled="!!review || deciding" @click="recording = true">Record cash payment</UButton>
+      <UButton v-else variant="outline" :disabled="!!review || deciding" @click="recording = true">Record payment</UButton>
     </div>
     <p v-if="status === 'idle' || status === 'pending'" role="status">Loading payment history…</p>
     <div v-else-if="error" class="space-y-2">
