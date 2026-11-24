@@ -2,7 +2,7 @@ import { desc, eq, sql } from 'drizzle-orm'
 import { importPayments } from '../../../database/schema/import-payments'
 import { paymentRefundDecisions, paymentRefundExecutions, paymentRefunds } from '../../../database/schema/payment-refunds'
 import { salePayments } from '../../../database/schema/sale-payments'
-import { refundPaymentReferenceSchema } from '../../../shared/validation/payment-refund'
+import { paymentReferenceSchema } from '../../../shared/validation/payment-reference'
 import { saleDraftListSchema } from '../../../shared/validation/sale'
 import { requireLocalRole } from '../../utils/local-role-guard'
 
@@ -12,7 +12,7 @@ export default defineEventHandler(async (event) => {
   setResponseHeader(event, 'Cache-Control', 'private, no-store')
   const { db } = await requireLocalRole(event, ['ceo'])
   const query = getQuery(event)
-  const payment = refundPaymentReferenceSchema.safeParse(query.paymentReference)
+  const payment = paymentReferenceSchema.safeParse(query.paymentReference)
   const page = saleDraftListSchema.shape.page.safeParse(query.page)
   if (!payment.success || !page.success) throw createError({ statusCode: 400, statusMessage: 'Provide a valid payment reference and page' })
 

@@ -38,6 +38,8 @@ import { paymentRefundExecutions, paymentRefunds } from '../../database/schema/p
 import { authorizePaymentRefund } from '../../server/services/payments/authorize-payment-refund'
 import { recordRefundExecution } from '../../server/services/payments/record-refund-execution'
 import { decidePaymentRefund } from '../../server/services/payments/decide-payment-refund'
+import { paymentCorrections } from '../../database/schema/payment-corrections'
+import { recordPaymentDescriptionCorrection } from '../../server/services/payments/record-payment-description-correction'
 import { salePaymentDecisions } from '../../database/schema/sale-payment-decisions'
 import { saleDraftStatusAt } from '../../server/services/sales/sale-draft-status'
 import { convertReservationToSale } from '../../server/services/sales/convert-reservation-to-sale'
@@ -470,6 +472,19 @@ it('creates one direct sale and allocation for competing draft requests and reco
   expect(await decideSalePayment(db, sessionId, finalDraft.id, customerFinalPayment.id, {
     decision: 'reject', reason: 'Synthetic cash rejected',
   })).toEqual({ id: customerFinalPayment.id, status: 'rejected', receiptReference: null })
+  const descriptionCorrection = {
+    submissionId: crypto.randomUUID(), paymentReference: winningPayment.reference,
+    correctedDescription: 'Synthetic corrected description', reason: 'Synthetic description correction',
+  }
+  const correctionEvidence = 'payment-correction-evidence/synthetic-description.pdf'
+  expect(await recordPaymentDescriptionCorrection(db, sessionId, {
+    ...descriptionCorrection, paymentReference: customerFinalPayment.reference,
+  }, correctionEvidence)).toBeNull()
+  expect(await recordPaymentDescriptionCorrection(db, sessionId, descriptionCorrection, correctionEvidence))
+    .toEqual({ id: descriptionCorrection.submissionId, kind: 'description' })
+  expect(await recordPaymentDescriptionCorrection(db, sessionId, descriptionCorrection, correctionEvidence)).toBeNull()
+  expect(await db.select().from(paymentCorrections).where(eq(paymentCorrections.id, descriptionCorrection.submissionId)).get())
+    .toMatchObject({ salePaymentId: winningPayment.id, amountDeltaMinor: 0, correctedDescription: descriptionCorrection.correctedDescription })
   expect(await saleVerifiedPaymentTotals(db, finalDraft.id)).toEqual({
     advanceMinor: 0, downPaymentMinor: 2_000_000_000, finalBalanceMinor: 0, totalMinor: 2_000_000_000,
     grossMinor: '2000000000', refundMinor: '0',

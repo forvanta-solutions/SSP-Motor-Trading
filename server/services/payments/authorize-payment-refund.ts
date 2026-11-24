@@ -2,6 +2,7 @@ import type { drizzle } from 'drizzle-orm/d1'
 import type { z } from 'zod'
 import type { authorizePaymentRefundSchema } from '../../../shared/validation/payment-refund'
 import { allocateReference } from '../references/allocate-reference'
+import { verifiedPaymentByReferenceSql } from './verified-payment-by-reference-sql'
 
 type Database = ReturnType<typeof drizzle>
 type RefundAuthorization = z.output<typeof authorizePaymentRefundSchema>
@@ -12,17 +13,7 @@ export async function authorizePaymentRefund(db: Database, sessionId: string, in
   const binding = db.$client
   const [authorized] = await binding.batch([
     binding.prepare(`
-      WITH original (sale_payment_id, import_payment_id, amount_minor) AS (
-        SELECT payment.id, NULL, payment.amount_minor FROM sale_payments AS payment
-        JOIN sale_payment_decisions AS decision ON decision.payment_id = payment.id
-          AND decision.decision = 'verify' AND decision.receipt_reference IS NOT NULL
-        WHERE payment.reference = ? AND payment.status = 'verified'
-        UNION ALL
-        SELECT NULL, payment.id, payment.amount_minor FROM import_payments AS payment
-        JOIN import_payment_decisions AS decision ON decision.payment_id = payment.id
-          AND decision.decision = 'verify' AND decision.receipt_reference IS NOT NULL
-        WHERE payment.reference = ? AND payment.status = 'verified'
-      )
+      WITH original AS (${verifiedPaymentByReferenceSql})
       INSERT INTO payment_refunds (id, reference, sale_payment_id, import_payment_id, amount_minor, reason, authorized_by, authorized_at)
       SELECT ?, ?, original.sale_payment_id, original.import_payment_id, ?, ?, actor.id, ?
       FROM original
