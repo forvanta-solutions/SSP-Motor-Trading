@@ -40,9 +40,9 @@ export async function recordSalePayment(db: Database, sessionId: string, saleId:
         AND candidate.amount_minor <= CASE candidate.stage
           WHEN 'down_payment' THEN sales.down_payment_minor
           ELSE sales.selling_price_minor - COALESCE(sales.advance_minor, 0) - sales.down_payment_minor
-        END - COALESCE((SELECT SUM(amount_minor - refund_minor) FROM payment_ledger WHERE stage = candidate.stage), 0)
+        END - COALESCE((SELECT SUM(amount_minor - refund_minor + correction_delta_minor) FROM payment_ledger WHERE stage = candidate.stage), 0)
         AND candidate.amount_minor <= sales.selling_price_minor
-          - COALESCE((SELECT SUM(amount_minor - refund_minor) FROM payment_ledger), 0)
+          - COALESCE((SELECT SUM(amount_minor - refund_minor + correction_delta_minor) FROM payment_ledger), 0)
     `).bind(saleId, input.submissionId, input.stage, input.payer, input.amountMinor, eventId, now, sessionId, now, now),
     binding.prepare(`
       INSERT INTO sale_payments (

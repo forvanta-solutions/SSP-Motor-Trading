@@ -301,6 +301,10 @@ async function confirmDraft() {
             <dt class="font-medium">Verified refunds</dt>
             <dd>LKR {{ formatLkrMinorUnits(BigInt(sale.verifiedPaymentTotals.refundMinor)) }}</dd>
           </div>
+          <div v-if="sale.verifiedPaymentTotals.correctionReductionMinor !== '0'">
+            <dt class="font-medium">Corrections and reversals</dt>
+            <dd>LKR {{ formatLkrMinorUnits(BigInt(sale.verifiedPaymentTotals.correctionReductionMinor)) }} deducted</dd>
+          </div>
           <div>
             <dt class="font-medium">Net verified receipts</dt>
             <dd>LKR {{ formatLkrMinorUnits(sale.verifiedPaymentTotals.totalMinor) }}</dd>

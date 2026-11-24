@@ -24,7 +24,10 @@ export async function authorizePaymentRefund(db: Database, sessionId: string, in
         AND session.mfa_verified_at IS NOT NULL AND session.revoked_at IS NULL
         AND session.created_at <= ? AND session.expires_at > ?
         AND NOT EXISTS (SELECT 1 FROM payment_refunds WHERE id = ?)
-        AND ? <= original.amount_minor - COALESCE((
+        AND ? <= original.amount_minor + COALESCE((
+          SELECT SUM(amount_delta_minor) FROM payment_corrections
+          WHERE sale_payment_id = original.sale_payment_id OR import_payment_id = original.import_payment_id
+        ), 0) - COALESCE((
           SELECT SUM(refund.amount_minor) FROM payment_refunds AS refund
           LEFT JOIN payment_refund_decisions AS decision ON decision.refund_id = refund.id
           LEFT JOIN payment_refund_executions AS execution ON execution.refund_id = refund.id

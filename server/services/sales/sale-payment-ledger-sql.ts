@@ -18,6 +18,9 @@ export const salePaymentLedgerSql = `
       JOIN payment_refund_decisions AS decision ON decision.refund_id = refund.id AND decision.decision = 'verify'
       JOIN payment_refund_executions AS execution ON execution.refund_id = refund.id
       WHERE refund.sale_payment_id = original.sale_payment_id OR refund.import_payment_id = original.import_payment_id
-    ), 0) AS refund_minor
+    ), 0) AS refund_minor, COALESCE((
+      SELECT SUM(correction.amount_delta_minor) FROM payment_corrections AS correction
+      WHERE correction.sale_payment_id = original.sale_payment_id OR correction.import_payment_id = original.import_payment_id
+    ), 0) AS correction_delta_minor
     FROM originals AS original
   )`

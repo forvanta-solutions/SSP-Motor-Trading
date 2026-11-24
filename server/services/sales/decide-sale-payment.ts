@@ -26,7 +26,9 @@ export async function decideSalePayment(
   const [recorded] = await binding.batch([
     binding.prepare(`
       WITH review (cheque_cleared_at) AS (VALUES (?)), payment_scope (sale_id) AS (VALUES (?)), ${salePaymentLedgerSql},
-      verified_amounts AS (SELECT stage, amount_minor - refund_minor AS amount_minor FROM payment_ledger WHERE status = 'verified')
+      verified_amounts AS (
+        SELECT stage, amount_minor - refund_minor + correction_delta_minor AS amount_minor FROM payment_ledger WHERE status = 'verified'
+      )
       INSERT INTO sale_payment_decisions (id, payment_id, decision, reason, receipt_reference, cheque_cleared_at, decided_by, decided_at)
       SELECT ?, payment.id, ?, ?, ?, review.cheque_cleared_at, actor.id, ?
       FROM sale_payments AS payment

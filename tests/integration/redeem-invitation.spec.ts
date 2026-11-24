@@ -39,7 +39,7 @@ import { authorizePaymentRefund } from '../../server/services/payments/authorize
 import { recordRefundExecution } from '../../server/services/payments/record-refund-execution'
 import { decidePaymentRefund } from '../../server/services/payments/decide-payment-refund'
 import { paymentCorrections } from '../../database/schema/payment-corrections'
-import { recordPaymentDescriptionCorrection } from '../../server/services/payments/record-payment-description-correction'
+import { recordPaymentCorrection } from '../../server/services/payments/record-payment-correction'
 import { salePaymentDecisions } from '../../database/schema/sale-payment-decisions'
 import { saleDraftStatusAt } from '../../server/services/sales/sale-draft-status'
 import { convertReservationToSale } from '../../server/services/sales/convert-reservation-to-sale'
@@ -477,17 +477,17 @@ it('creates one direct sale and allocation for competing draft requests and reco
     correctedDescription: 'Synthetic corrected description', reason: 'Synthetic description correction',
   }
   const correctionEvidence = 'payment-correction-evidence/synthetic-description.pdf'
-  expect(await recordPaymentDescriptionCorrection(db, sessionId, {
+  expect(await recordPaymentCorrection(db, sessionId, {
     ...descriptionCorrection, paymentReference: customerFinalPayment.reference,
   }, correctionEvidence)).toBeNull()
-  expect(await recordPaymentDescriptionCorrection(db, sessionId, descriptionCorrection, correctionEvidence))
+  expect(await recordPaymentCorrection(db, sessionId, descriptionCorrection, correctionEvidence))
     .toEqual({ id: descriptionCorrection.submissionId, kind: 'description' })
-  expect(await recordPaymentDescriptionCorrection(db, sessionId, descriptionCorrection, correctionEvidence)).toBeNull()
+  expect(await recordPaymentCorrection(db, sessionId, descriptionCorrection, correctionEvidence)).toBeNull()
   expect(await db.select().from(paymentCorrections).where(eq(paymentCorrections.id, descriptionCorrection.submissionId)).get())
     .toMatchObject({ salePaymentId: winningPayment.id, amountDeltaMinor: 0, correctedDescription: descriptionCorrection.correctedDescription })
   expect(await saleVerifiedPaymentTotals(db, finalDraft.id)).toEqual({
     advanceMinor: 0, downPaymentMinor: 2_000_000_000, finalBalanceMinor: 0, totalMinor: 2_000_000_000,
-    grossMinor: '2000000000', refundMinor: '0',
+    grossMinor: '2000000000', refundMinor: '0', correctionReductionMinor: '0',
   })
   const refund = {
     submissionId: crypto.randomUUID(), paymentReference: winningPayment.reference,
@@ -529,7 +529,7 @@ it('creates one direct sale and allocation for competing draft requests and reco
   expect(refundDecisions.filter(Boolean)).toEqual([{ id: authorizedRefund.id, decision: 'verify' }])
   expect(await saleVerifiedPaymentTotals(db, finalDraft.id)).toEqual({
     advanceMinor: 0, downPaymentMinor: 500_000_000, finalBalanceMinor: 0, totalMinor: 500_000_000,
-    grossMinor: '2000000000', refundMinor: '1500000000',
+    grossMinor: '2000000000', refundMinor: '1500000000', correctionReductionMinor: '0',
   })
   const replacementPayment = await recordSalePayment(db, sessionId, finalDraft.id, { ...downPayment, submissionId: crypto.randomUUID() })
   if (!replacementPayment) throw new Error('Expected refund to reopen the down payment stage')
@@ -558,6 +558,24 @@ it('creates one direct sale and allocation for competing draft requests and reco
   if (!bank) throw new Error('Expected a pending bank transfer')
   expect(await decideSalePayment(db, sessionId, finalDraft.id, bank.id, verification))
     .toMatchObject({ status: 'verified', receiptReference: bank.reference.replace(/^PAY-/, 'REC-') })
+  const reduction = {
+    submissionId: crypto.randomUUID(), paymentReference: bank.reference,
+    kind: 'amount', amountDeltaMinor: -25, reason: 'Synthetic amount correction',
+  } as const
+  expect(await recordPaymentCorrection(db, sessionId, {
+    ...reduction, paymentReference: winningPayment.reference,
+  }, 'payment-correction-evidence/synthetic-reserved.pdf')).toBeNull()
+  expect(await recordPaymentCorrection(db, sessionId, reduction, 'payment-correction-evidence/synthetic-reduction.pdf'))
+    .toMatchObject({ kind: 'amount' })
+  expect(await authorizePaymentRefund(db, sessionId, {
+    ...refund, submissionId: crypto.randomUUID(), paymentReference: bank.reference, amountMinor: 76,
+  })).toBeNull()
+  expect(await recordPaymentCorrection(db, sessionId, {
+    ...reduction, submissionId: crypto.randomUUID(), kind: 'reversal', amountDeltaMinor: -75,
+  }, 'payment-correction-evidence/synthetic-reversal.pdf')).toMatchObject({ kind: 'reversal' })
+  expect(await saleVerifiedPaymentTotals(db, finalDraft.id)).toMatchObject({
+    finalBalanceMinor: 100, correctionReductionMinor: '100',
+  })
   const cancellationAuthorizations = await Promise.all([
     authorizeSaleCancellation(db, sessionId, finalDraft.id, 'Synthetic confirmed cancellation'),
     authorizeSaleCancellation(db, sessionId, finalDraft.id, 'Competing synthetic cancellation'),
@@ -638,7 +656,7 @@ it('transfers verified original import advances once and rejects mixed eligibili
     .toMatchObject({ importId, reference: 'PAY-2025-999996', stage: 'advance', payer: 'customer', amountMinor: 20 })
   expect(await saleVerifiedPaymentTotals(db, saleId)).toEqual({
     advanceMinor: 20, downPaymentMinor: 0, finalBalanceMinor: 0, totalMinor: 20,
-    grossMinor: '20', refundMinor: '0',
+    grossMinor: '20', refundMinor: '0', correctionReductionMinor: '0',
   })
   const refund = await authorizePaymentRefund(db, sessionId, {
     submissionId: crypto.randomUUID(), paymentReference: 'PAY-2025-999996', amountMinor: 5, reason: 'Synthetic import refund',

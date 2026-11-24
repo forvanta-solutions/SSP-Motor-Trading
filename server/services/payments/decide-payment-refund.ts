@@ -29,7 +29,10 @@ export async function decidePaymentRefund(db: Database, sessionId: string, refun
           (candidate.decision = 'cancel' AND execution.refund_id IS NULL)
           OR (candidate.decision IN ('verify', 'reject') AND execution.refund_id IS NOT NULL)
         )
-        AND (candidate.decision <> 'verify' OR refund.amount_minor <= COALESCE(sale_payment.amount_minor, import_payment.amount_minor) - COALESCE((
+        AND (candidate.decision <> 'verify' OR refund.amount_minor <= COALESCE(sale_payment.amount_minor, import_payment.amount_minor) + COALESCE((
+          SELECT SUM(amount_delta_minor) FROM payment_corrections
+          WHERE sale_payment_id = refund.sale_payment_id OR import_payment_id = refund.import_payment_id
+        ), 0) - COALESCE((
           SELECT SUM(previous.amount_minor) FROM payment_refunds AS previous
           JOIN payment_refund_decisions AS decision ON decision.refund_id = previous.id AND decision.decision = 'verify'
           WHERE previous.sale_payment_id = refund.sale_payment_id OR previous.import_payment_id = refund.import_payment_id
