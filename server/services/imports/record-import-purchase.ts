@@ -2,6 +2,7 @@ import type { drizzle } from 'drizzle-orm/d1'
 import type { z } from 'zod'
 import type { recordImportPurchaseSchema } from '../../../shared/validation/vehicle-import'
 import { allocateReference } from '../references/allocate-reference'
+import { importPaymentNetAmountSql } from './import-payment-net-amount-sql'
 
 type Database = ReturnType<typeof drizzle>
 type Purchase = z.output<typeof recordImportPurchaseSchema>
@@ -36,7 +37,7 @@ export async function recordImportPurchase(db: Database, sessionId: string, impo
             JOIN customers ON customers.id = customer_import_terms.customer_id
             WHERE customer_import_terms.import_id = vehicle_imports.id AND customers.archived_at IS NULL
               AND customer_import_terms.advance_minor = COALESCE((
-                SELECT SUM(import_payments.amount_minor) FROM import_payments
+                SELECT SUM(${importPaymentNetAmountSql}) FROM import_payments
                 JOIN import_payment_decisions ON import_payment_decisions.payment_id = import_payments.id
                 WHERE import_payments.import_id = vehicle_imports.id AND import_payments.stage = 'advance'
                   AND import_payments.payer = 'customer' AND import_payments.status = 'verified'

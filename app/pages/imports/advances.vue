@@ -192,7 +192,7 @@ const dateFormatter = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', ti
           </template>
           <dl class="grid gap-3 sm:grid-cols-2">
             <div><dt>Agreed advance</dt><dd>LKR {{ formatLkrMinorUnits(data.import.requiredMinor) }}</dd></div>
-            <div><dt>Verified</dt><dd>LKR {{ formatLkrMinorUnits(data.import.verifiedMinor) }}</dd></div>
+            <div><dt>Net verified</dt><dd>LKR {{ formatLkrMinorUnits(data.import.verifiedMinor) }}</dd></div>
             <div><dt>Pending</dt><dd>LKR {{ formatLkrMinorUnits(data.import.pendingMinor) }}</dd></div>
             <div><dt>Remaining to verify</dt><dd>LKR {{ formatLkrMinorUnits(data.import.remainingMinor) }}</dd></div>
           </dl>

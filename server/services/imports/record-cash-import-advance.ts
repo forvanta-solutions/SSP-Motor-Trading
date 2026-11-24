@@ -2,6 +2,7 @@ import type { drizzle } from 'drizzle-orm/d1'
 import type { z } from 'zod'
 import type { createCashImportAdvanceSchema } from '../../../shared/validation/import-advance-payment'
 import { allocateReference } from '../references/allocate-reference'
+import { importPaymentNetAmountSql } from './import-payment-net-amount-sql'
 
 type Database = ReturnType<typeof drizzle>
 type CashAdvance = z.output<ReturnType<typeof createCashImportAdvanceSchema>>
@@ -31,7 +32,7 @@ export async function recordCashImportAdvance(db: Database, sessionId: string, i
         AND user_sessions.created_at <= ? AND user_sessions.expires_at > ?
         AND NOT EXISTS (SELECT 1 FROM import_payments WHERE id = ?)
         AND ? <= customer_import_terms.advance_minor - COALESCE((
-          SELECT SUM(amount_minor) FROM import_payments
+          SELECT SUM(${importPaymentNetAmountSql}) FROM import_payments
           WHERE import_id = vehicle_imports.id AND stage = 'advance' AND status IN ('pending', 'verified')
         ), 0)
     `).bind(eventId, input.submissionId, now, sessionId, importId, now, now, input.submissionId, input.amountMinor),

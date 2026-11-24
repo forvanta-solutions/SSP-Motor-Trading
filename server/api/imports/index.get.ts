@@ -5,6 +5,7 @@ import { customerImportTerms } from '../../../database/schema/customer-import-te
 import { customers } from '../../../database/schema/customers'
 import { importPaymentDecisions } from '../../../database/schema/import-payment-decisions'
 import { importPayments } from '../../../database/schema/import-payments'
+import { importPaymentNetAmountSql } from '../../services/imports/import-payment-net-amount-sql'
 import { importShipments } from '../../../database/schema/import-shipments'
 import { vehicleImports } from '../../../database/schema/vehicle-imports'
 import { vehicles } from '../../../database/schema/vehicles'
@@ -50,7 +51,7 @@ export default defineEventHandler(async (event) => {
         ${vehicleImports.type} = 'company_stock' OR (
           ${customers.id} IS NOT NULL AND ${customers.archivedAt} IS NULL
           AND ${customerImportTerms.advanceMinor} = COALESCE((
-            SELECT SUM(${importPayments.amountMinor}) FROM ${importPayments}
+            SELECT SUM(${sql.raw(importPaymentNetAmountSql)}) FROM ${importPayments}
             JOIN ${importPaymentDecisions} ON ${importPaymentDecisions.paymentId} = ${importPayments.id}
             WHERE ${importPayments.importId} = ${vehicleImports.id}
               AND ${importPayments.stage} = 'advance' AND ${importPayments.payer} = 'customer'
