@@ -991,6 +991,22 @@ it('confirms eligible customer-specific imports and guards cash advance recordin
   expect(await decideCashImportAdvance(db, sessionId, draft.id, restoredAdvance.id, verify)).toMatchObject({ status: 'verified' })
   const purchased = await recordImportPurchase(db, sessionId, draft.id, purchase)
   if (!purchased) throw new Error('Expected a customer-specific purchase')
+  const postPurchaseAdvance = { ...payment, submissionId: crypto.randomUUID(), amountMinor: 50, paymentDate: purchase.purchaseDate }
+  expect(await recordCashImportAdvance(db, sessionId, draft.id, postPurchaseAdvance)).toBeNull()
+  const postPurchaseRefund = await authorizePaymentRefund(db, sessionId, {
+    submissionId: crypto.randomUUID(), paymentReference: restoredAdvance.reference,
+    amountMinor: 50, reason: 'Synthetic advance refund after purchase',
+  })
+  if (!postPurchaseRefund) throw new Error('Expected an advance refund after purchase')
+  expect(await recordRefundExecution(db, sessionId, postPurchaseRefund.id, {
+    method: 'cash', executionDate: purchase.purchaseDate,
+  }, 'refund-execution-evidence/synthetic-postpurchase.pdf')).toMatchObject({ status: 'executed' })
+  expect(await decidePaymentRefund(db, sessionId, postPurchaseRefund.id, { decision: 'verify', reason: 'Synthetic refund verified' }))
+    .toMatchObject({ decision: 'verify' })
+  const postPurchaseReplacement = await recordCashImportAdvance(db, sessionId, draft.id, postPurchaseAdvance)
+  if (!postPurchaseReplacement) throw new Error('Expected post-purchase replacement advance')
+  expect(await decideCashImportAdvance(db, sessionId, draft.id, postPurchaseReplacement.id, verify))
+    .toMatchObject({ status: 'verified' })
   expect(await db.select().from(vehicles).where(eq(vehicles.model, draft.id)))
     .toMatchObject([{ id: purchased.vehicleId, availabilityRestriction: 'unavailable', publishedAt: null }])
   expect(await db.select().from(vehicleAllocations).where(eq(vehicleAllocations.vehicleId, purchased.vehicleId)).get())

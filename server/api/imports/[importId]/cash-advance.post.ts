@@ -24,7 +24,7 @@ export default defineEventHandler(async (event) => {
 
   const payment = await recordCashImportAdvance(db, session.id, id.data, input.data)
   if (!payment) {
-    throw createError({ statusCode: 409, statusMessage: 'Check the confirmed import, remaining advance, and existing submission' })
+    throw createError({ statusCode: 409, statusMessage: 'Check import eligibility, remaining advance, and existing submission' })
   }
   setResponseStatus(event, 201)
   return payment

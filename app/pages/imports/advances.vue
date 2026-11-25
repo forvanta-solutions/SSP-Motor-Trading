@@ -88,7 +88,7 @@ function handleSaveError(error: unknown) {
 async function recordCashAdvance() {
   const draft = cashDraft.value
   const importOrder = data.value?.import
-  if (!draft || importOrder?.status !== 'confirmed' || importOrder.cancelledAt !== null || !canView.value || saving.value || needsReload.value) return
+  if (!draft || !importOrder?.canCollectAdvance || !canView.value || saving.value || needsReload.value) return
 
   const body = { ...draft, stage: 'advance' as const, payer: 'customer' as const, method: 'cash' as const }
   const input = createCashImportAdvanceSchema().safeParse(body)
@@ -118,7 +118,7 @@ async function recordCashAdvance() {
 async function decidePayment() {
   const draft = decisionDraft.value
   const importOrder = data.value?.import
-  if (!draft || importOrder?.status !== 'confirmed' || !canView.value || saving.value || needsReload.value) return
+  if (!draft || !importOrder?.canCollectAdvance || !canView.value || saving.value || needsReload.value) return
 
   const input = decideCashImportAdvanceSchema.safeParse({ decision: draft.decision, reason: draft.reason })
   if (!input.success) {
@@ -197,7 +197,7 @@ const dateFormatter = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', ti
             <div><dt>Remaining to verify</dt><dd>LKR {{ formatLkrMinorUnits(data.import.remainingMinor) }}</dd></div>
           </dl>
         </UCard>
-        <UButton v-if="data.import.status === 'confirmed' && data.import.cancelledAt === null && availableMinor > 0" :disabled="activeForm || saving" @click="openCashForm">
+        <UButton v-if="data.import.canCollectAdvance && availableMinor > 0" :disabled="activeForm || saving" @click="openCashForm">
           Record cash advance
         </UButton>
         <UCard v-if="cashDraft || decisionDraft">
@@ -256,7 +256,7 @@ const dateFormatter = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', ti
               <p>{{ dateFormatter.format(payment.paidAt) }} (Sri Lanka date)</p>
             </div>
             <UButton
-              v-if="data.import.status === 'confirmed' && payment.status === 'pending' && (session?.role === 'ceo' || !payment.recordedByCurrentUser)"
+              v-if="data.import.canCollectAdvance && payment.status === 'pending' && (session?.role === 'ceo' || !payment.recordedByCurrentUser)"
               variant="outline"
               :disabled="activeForm || saving"
               @click="openDecisionForm(payment)"

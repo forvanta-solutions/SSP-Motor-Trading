@@ -2,6 +2,7 @@ import type { drizzle } from 'drizzle-orm/d1'
 import type { z } from 'zod'
 import type { createCashImportAdvanceSchema } from '../../../shared/validation/import-advance-payment'
 import { allocateReference } from '../references/allocate-reference'
+import { importAdvanceCollectionSql } from './import-advance-collection-sql'
 import { importPaymentNetAmountSql } from './import-payment-net-amount-sql'
 
 type Database = ReturnType<typeof drizzle>
@@ -22,9 +23,7 @@ export async function recordCashImportAdvance(db: Database, sessionId: string, i
       JOIN customers ON customers.id = customer_import_terms.customer_id
       JOIN user_sessions ON user_sessions.id = ?
       JOIN users ON users.id = user_sessions.user_id
-      WHERE vehicle_imports.id = ? AND vehicle_imports.type = 'customer_specific'
-        AND vehicle_imports.status = 'confirmed' AND customers.archived_at IS NULL
-        AND vehicle_imports.cancelled_at IS NULL
+      WHERE vehicle_imports.id = ? AND ${importAdvanceCollectionSql} AND customers.archived_at IS NULL
         AND users.role IN ('ceo', 'manager')
         AND (users.role <> 'ceo' OR user_sessions.mfa_verified_at IS NOT NULL)
         AND users.activated_at IS NOT NULL AND users.disabled_at IS NULL

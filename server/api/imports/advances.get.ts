@@ -4,6 +4,7 @@ import { importPaymentDecisions } from '../../../database/schema/import-payment-
 import { importPayments } from '../../../database/schema/import-payments'
 import { vehicleImports } from '../../../database/schema/vehicle-imports'
 import { importAdvanceLookupSchema } from '../../../shared/validation/import-advance-payment'
+import { importAdvanceCollectionSql } from '../../services/imports/import-advance-collection-sql'
 import { importPaymentNetAmountSql } from '../../services/imports/import-payment-net-amount-sql'
 import { requireLocalRole } from '../../utils/local-role-guard'
 
@@ -30,6 +31,7 @@ export default defineEventHandler(async (event) => {
       reference: vehicleImports.reference,
       status: vehicleImports.status,
       cancelledAt: vehicleImports.cancelledAt,
+      canCollectAdvance: sql<boolean>`${sql.raw(importAdvanceCollectionSql)}`.mapWith(Boolean),
       requiredMinor: customerImportTerms.advanceMinor,
       verifiedMinor: sql<number>`COALESCE(SUM(CASE WHEN ${importPayments.status} = 'verified' THEN ${sql.raw(importPaymentNetAmountSql)} END), 0)`.mapWith(Number),
       pendingMinor: sql<number>`COALESCE(SUM(CASE WHEN ${importPayments.status} = 'pending' THEN ${importPayments.amountMinor} END), 0)`.mapWith(Number),
