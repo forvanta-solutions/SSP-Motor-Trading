@@ -30,6 +30,7 @@ import { requestSalePriceRevision } from '../../server/services/sales/request-sa
 import { recordPriceRevisionEvidence } from '../../server/services/sales/record-price-revision-evidence'
 import { rejectSalePriceRevision } from '../../server/services/sales/reject-sale-price-revision'
 import { authorizeSaleCancellation } from '../../server/services/sales/authorize-sale-cancellation'
+import { finalizeSaleCancellation } from '../../server/services/sales/finalize-sale-cancellation'
 import { salePayments } from '../../database/schema/sale-payments'
 import { recordSalePayment } from '../../server/services/sales/record-sale-payment'
 import { decideSalePayment } from '../../server/services/sales/decide-sale-payment'
@@ -447,15 +448,16 @@ it('creates one direct sale and allocation for competing draft requests and reco
     ...finalPayment, submissionId: crypto.randomUUID(),
   })
   if (!customerFinalPayment) throw new Error('Expected a pending customer final payment')
-  expect(await recordSalePayment(db, sessionId, finalDraft.id, {
+  const financePayment = await recordSalePayment(db, sessionId, finalDraft.id, {
     ...finalPayment, submissionId: crypto.randomUUID(), payer: 'finance_company', payerName: 'Synthetic Finance',
-  })).toMatchObject({ status: 'pending' })
+  })
+  if (!financePayment) throw new Error('Expected a pending finance company payment')
   expect(await db.select().from(salePayments).where(eq(salePayments.saleId, finalDraft.id))).toHaveLength(3)
   const chequePayment = { ...finalPayment, submissionId: crypto.randomUUID(), method: 'cheque', amountMinor: 100 } as const
   expect(await recordSalePayment(db, sessionId, finalDraft.id, chequePayment)).toBeNull()
   const evidenceKey = 'sale-payment-evidence/synthetic-cheque.pdf'
-  expect(await recordSalePayment(db, sessionId, finalDraft.id, chequePayment, evidenceKey))
-    .toMatchObject({ status: 'pending' })
+  const cheque = await recordSalePayment(db, sessionId, finalDraft.id, chequePayment, evidenceKey)
+  if (!cheque) throw new Error('Expected a pending cheque payment')
   expect(await db.select().from(salePayments).where(eq(salePayments.id, chequePayment.submissionId)).get())
     .toMatchObject({ method: 'cheque', evidenceObjectKey: evidenceKey, status: 'pending' })
   const verification = { decision: 'verify', reason: 'Synthetic cash verified' } as const
@@ -542,8 +544,8 @@ it('creates one direct sale and allocation for competing draft requests and reco
   expect(await decidePaymentRefund(db, sessionId, cancellable.id, cancelRefund))
     .toEqual({ id: cancellable.id, decision: 'cancel' })
   expect(await recordRefundExecution(db, sessionId, cancellable.id, execution, 'refund-execution-evidence/synthetic-cancelled.pdf')).toBeNull()
-  expect(await authorizePaymentRefund(db, sessionId, { ...remainingRefund, submissionId: crypto.randomUUID() }))
-    .toMatchObject({ status: 'authorized' })
+  const reservedRefund = await authorizePaymentRefund(db, sessionId, { ...remainingRefund, submissionId: crypto.randomUUID() })
+  if (!reservedRefund) throw new Error('Expected a new authorization after the previous refund was cancelled')
   expect(await decideSalePayment(db, sessionId, finalDraft.id, chequePayment.submissionId, verification)).toBeNull()
   expect(await decideSalePayment(db, sessionId, finalDraft.id, chequePayment.submissionId, {
     ...verification, chequeClearedDate: '2099-01-01',
@@ -589,6 +591,31 @@ it('creates one direct sale and allocation for competing draft requests and reco
   })).toBeNull()
   expect(await db.select().from(vehicleAllocations).where(eq(vehicleAllocations.vehicleId, vehicle.id)).get())
     .toMatchObject({ ownerType: 'sale', ownerId: finalDraft.id })
+  expect(await finalizeSaleCancellation(db, sessionId, finalDraft.id)).toBeNull()
+  const finalRefunds = [reservedRefund]
+  for (const payment of [{ reference: replacementPayment.reference, amountMinor: downPayment.amountMinor }, { reference: cheque.reference, amountMinor: chequePayment.amountMinor }]) {
+    const authorization = await authorizePaymentRefund(db, sessionId, {
+      ...refund, submissionId: crypto.randomUUID(), paymentReference: payment.reference, amountMinor: payment.amountMinor,
+    })
+    if (!authorization) throw new Error('Expected a refund for cancellation settlement')
+    finalRefunds.push(authorization)
+  }
+  for (const authorization of finalRefunds) {
+    expect(await recordRefundExecution(db, sessionId, authorization.id, execution, `refund-execution-evidence/${authorization.id}.pdf`))
+      .toMatchObject({ status: 'executed' })
+    expect(await decidePaymentRefund(db, sessionId, authorization.id, verifyRefund)).toMatchObject({ decision: 'verify' })
+  }
+  expect(await saleVerifiedPaymentTotals(db, finalDraft.id)).toMatchObject({ totalMinor: 0 })
+  expect(await finalizeSaleCancellation(db, sessionId, finalDraft.id)).toBeNull()
+  expect(await decideSalePayment(db, sessionId, finalDraft.id, financePayment.id, { decision: 'reject', reason: 'Synthetic payment not received' }))
+    .toMatchObject({ status: 'rejected' })
+  const finalizations = await Promise.all([
+    finalizeSaleCancellation(db, sessionId, finalDraft.id),
+    finalizeSaleCancellation(db, sessionId, finalDraft.id),
+  ])
+  expect(finalizations.filter(Boolean)).toEqual([{ saleId: finalDraft.id, status: 'cancelled', vehicleReleased: true }])
+  expect(await db.select().from(vehicleAllocations).where(eq(vehicleAllocations.vehicleId, vehicle.id)).get()).toBeUndefined()
+  expect(await findSaleInvoiceVersion(db, finalDraft.id, 1)).toMatchObject({ version: 1 })
 }, 15_000)
 
 it('transfers verified original import advances once and rejects mixed eligibility', async ({ onTestFinished }) => {

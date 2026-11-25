@@ -267,7 +267,7 @@ async function confirmDraft() {
             <div><dt class="font-medium">Planned final balance</dt><dd>LKR {{ formatLkrMinorUnits(sale.finalBalanceMinor) }} · {{ settlementLabels[sale.finalSettlementSource] }}</dd></div>
           </template>
           <div><dt class="font-medium">Created by role</dt><dd>{{ roleLabels[sale.createdByRole] }}</dd></div>
-          <div v-if="sale.status !== 'confirmed' && sale.status !== 'cancellation_pending'"><dt class="font-medium">Draft expiry</dt><dd>{{ sale.expiresAt === null ? 'No expiry for linked import' : `${dateFormatter.format(sale.expiresAt)} (Sri Lanka time)` }}</dd></div>
+          <div v-if="!sale.invoice"><dt class="font-medium">Draft expiry</dt><dd>{{ sale.expiresAt === null ? 'No expiry for linked import' : `${dateFormatter.format(sale.expiresAt)} (Sri Lanka time)` }}</dd></div>
           <div v-if="sale.representativeName"><dt class="font-medium">Representative</dt><dd>{{ sale.representativeName }}</dd></div>
           <div v-if="sale.cancellationReason" class="sm:col-span-2">
             <dt class="font-medium">Cancellation reason</dt>
@@ -309,7 +309,7 @@ async function confirmDraft() {
             <dt class="font-medium">Net verified receipts</dt>
             <dd>LKR {{ formatLkrMinorUnits(sale.verifiedPaymentTotals.totalMinor) }}</dd>
           </div>
-          <div>
+          <div v-if="sale.status !== 'cancelled'">
             <dt class="font-medium">{{ sale.verifiedPaymentTotals.totalMinor > sale.sellingPriceMinor ? 'Excess verified funds' : 'Outstanding balance' }}</dt>
             <dd>LKR {{ formatLkrMinorUnits(Math.abs(sale.sellingPriceMinor - sale.verifiedPaymentTotals.totalMinor)) }}</dd>
           </div>
@@ -324,7 +324,7 @@ async function confirmDraft() {
         @reload="reloadSale"
         @decision-saved="refresh()"
       />
-      <UCard v-if="sale.status === 'confirmed' || sale.status === 'cancellation_pending'">
+      <UCard v-if="sale.invoice || sale.status === 'confirmed' || sale.status === 'cancellation_pending'">
         <template #header><h2 class="font-semibold">Sales invoice</h2></template>
         <template v-if="sale.invoice">
           <p>{{ sale.invoice.reference }} · Version {{ sale.invoice.version }}</p>

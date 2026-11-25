@@ -122,7 +122,7 @@ export default defineEventHandler(async (event) => {
     .where(eq(saleAgreements.saleId, sale.id))
     .orderBy(desc(saleAgreements.uploadVersion))
     .get()
-  const invoice = sale.status === 'confirmed' || sale.status === 'cancellation_pending'
+  const invoice = sale.status === 'confirmed' || sale.status === 'cancellation_pending' || sale.status === 'cancelled'
     ? await db.select({
       id: saleInvoiceVersions.id,
       reference: saleInvoices.reference,
