@@ -240,6 +240,28 @@ async function confirmDraft() {
     saving.value = false
   }
 }
+
+async function finalizeCancellation() {
+  const current = sale.value
+  if (!current?.canFinalizeCancellation || saving.value || reloadRequired.value) return
+  const outcome = current.importReference ? 'return the vehicle allocation to the customer import' : 'release the vehicle allocation'
+  if (!window.confirm(`Finalize cancellation of ${current.reference} and ${outcome}?`)) return
+
+  saving.value = true
+  actionError.value = ''
+  notice.value = ''
+  try {
+    const result = await $fetch(`/api/sales/${current.id}/finalize-cancellation`, { method: 'POST', retry: 0 })
+    notice.value = result.vehicleReleased ? 'Sale cancelled and vehicle allocation released.' : 'Sale cancelled. The vehicle remains allocated to the customer import.'
+    clearNuxtData('internal-sale-list')
+    await reloadSale()
+  } catch {
+    reloadRequired.value = true
+    actionError.value = 'Reload the sale and check its settlement and allocation before trying again.'
+  } finally {
+    saving.value = false
+  }
+}
 </script>
 
 <template>
@@ -274,6 +296,18 @@ async function confirmDraft() {
             <dd class="whitespace-pre-wrap break-words">{{ sale.cancellationReason }}</dd>
           </div>
         </dl>
+      </UCard>
+      <UCard v-if="sale.cancellationSettlement">
+        <template #header><h2 class="font-semibold">Cancellation settlement</h2></template>
+        <ul v-if="sale.cancellationSettlement.pendingPayments || sale.cancellationSettlement.unsettledPayments || sale.cancellationSettlement.unresolvedRefunds" class="list-disc space-y-1 pl-5">
+          <li v-if="sale.cancellationSettlement.pendingPayments">Pending payments still need a decision.</li>
+          <li v-if="sale.cancellationSettlement.unsettledPayments">One or more payments still have funds to settle.</li>
+          <li v-if="sale.cancellationSettlement.unresolvedRefunds">One or more refunds need resolution.</li>
+        </ul>
+        <p v-else>The payment and refund checks are complete.</p>
+        <p v-if="actionError" class="mt-3 text-error" role="alert">{{ actionError }}</p>
+        <UButton v-if="reloadRequired" class="mt-3" variant="outline" @click="reloadSale">Reload sale</UButton>
+        <UButton v-else-if="sale.canFinalizeCancellation" class="mt-3" color="error" variant="outline" :loading="saving" :disabled="saving" @click="finalizeCancellation">Finalize cancellation</UButton>
       </UCard>
       <UCard v-if="sale.paymentTargets && sale.verifiedPaymentTotals">
         <template #header><h2 class="font-semibold">Payment plan</h2></template>

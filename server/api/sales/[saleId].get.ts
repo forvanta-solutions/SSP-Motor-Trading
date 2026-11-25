@@ -22,6 +22,7 @@ import { saleDraftStatusAt } from '../../services/sales/sale-draft-status'
 import { importPaymentNetAmountSql } from '../../services/imports/import-payment-net-amount-sql'
 import { salePaymentTargets } from '../../services/sales/sale-payment-targets'
 import { saleVerifiedPaymentTotals } from '../../services/sales/sale-verified-payment-totals'
+import { readSaleCancellationSettlement } from '../../services/sales/finalize-sale-cancellation'
 import { requireLocalRole } from '../../utils/local-role-guard'
 
 export default defineEventHandler(async (event) => {
@@ -168,11 +169,15 @@ export default defineEventHandler(async (event) => {
     && (sale.branchArrivedAt === null || sale.customsClearedAt <= sale.branchArrivedAt)
   const paymentTargets = salePaymentTargets(sale, sale.transferredAdvanceMinor)
   const verifiedPaymentTotals = invoice ? await saleVerifiedPaymentTotals(db, sale.id) : null
+  const cancellationSettlement = sale.status === 'cancellation_pending' ? await readSaleCancellationSettlement(db, sale.id) : null
 
   return {
     ...sale,
     canReviewDraft: session.role === 'ceo' && sale.status === 'draft' && sale.canReviewDraft,
     canAuthorizeCancellation: session.role === 'ceo' && sale.status === 'confirmed',
+    canFinalizeCancellation: session.role === 'ceo' && cancellationSettlement !== null
+      && !cancellationSettlement.pendingPayments && !cancellationSettlement.unsettledPayments && !cancellationSettlement.unresolvedRefunds,
+    cancellationSettlement,
     canTransferAdvance: session.role === 'ceo' && (sale.status === 'draft' || sale.status === 'confirmed') && sale.canReviewDraft
       && sale.importReference !== null && sale.hasUntransferredVerifiedImportPayments,
     decisions,

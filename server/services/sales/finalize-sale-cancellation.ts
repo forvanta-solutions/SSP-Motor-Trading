@@ -3,16 +3,47 @@ import { salePaymentLedgerSql } from './sale-payment-ledger-sql'
 
 type Database = ReturnType<typeof drizzle>
 
+const cancellationSettlementSql = `
+  SELECT
+    EXISTS (SELECT 1 FROM payment_ledger WHERE status = 'pending') AS pendingPayments,
+    EXISTS (SELECT 1 FROM payment_ledger WHERE status = 'verified'
+      AND amount_minor - refund_minor + correction_delta_minor <> 0) AS unsettledPayments,
+    EXISTS (
+      SELECT 1 FROM payment_refunds AS refund
+      JOIN originals AS original ON refund.sale_payment_id = original.sale_payment_id
+        OR refund.import_payment_id = original.import_payment_id
+      LEFT JOIN payment_refund_decisions AS decision ON decision.refund_id = refund.id
+      LEFT JOIN payment_refund_executions AS execution ON execution.refund_id = refund.id
+      WHERE decision.refund_id IS NULL OR (decision.decision = 'reject' AND execution.refund_id IS NOT NULL)
+    ) AS unresolvedRefunds
+`
+
+type CancellationSettlementRow = { pendingPayments: number, unsettledPayments: number, unresolvedRefunds: number }
+
+export async function readSaleCancellationSettlement(db: Database, saleId: string) {
+  const row: CancellationSettlementRow | null = await db.$client.prepare(`
+    WITH payment_scope (sale_id) AS (VALUES (?)), ${salePaymentLedgerSql}
+    ${cancellationSettlementSql}
+  `).bind(saleId).first<CancellationSettlementRow>()
+  if (!row) throw new Error('Could not check cancellation settlement')
+  return {
+    pendingPayments: Boolean(row.pendingPayments),
+    unsettledPayments: Boolean(row.unsettledPayments),
+    unresolvedRefunds: Boolean(row.unresolvedRefunds),
+  }
+}
+
 export async function finalizeSaleCancellation(db: Database, sessionId: string, saleId: string) {
   const binding = db.$client
   const auditId = crypto.randomUUID()
   const now = Date.now()
   const [finalized, , , released] = await binding.batch([
     binding.prepare(`
-      WITH payment_scope (sale_id) AS (VALUES (?)), ${salePaymentLedgerSql}
+      WITH payment_scope (sale_id) AS (VALUES (?)), ${salePaymentLedgerSql}, settlement AS (${cancellationSettlementSql})
       INSERT INTO business_audit_events (id, entity_type, entity_id, action, actor_id, occurred_at)
       SELECT ?, 'sale', sales.id, 'finalize_confirmed_cancellation', actor.id, ?
       FROM sales
+      CROSS JOIN settlement
       JOIN sale_cancellation_authorizations AS authorization ON authorization.sale_id = sales.id
       JOIN vehicle_allocations AS allocation ON allocation.vehicle_id = sales.vehicle_id
         AND allocation.owner_type = 'sale' AND allocation.owner_id = sales.id
@@ -27,16 +58,7 @@ export async function finalizeSaleCancellation(db: Database, sessionId: string, 
         AND actor.role = 'ceo' AND actor.activated_at IS NOT NULL AND actor.disabled_at IS NULL
         AND session.mfa_verified_at IS NOT NULL AND session.revoked_at IS NULL
         AND session.created_at <= ? AND session.expires_at > ?
-        AND NOT EXISTS (SELECT 1 FROM payment_ledger WHERE status = 'pending')
-        AND NOT EXISTS (SELECT 1 FROM payment_ledger WHERE amount_minor - refund_minor + correction_delta_minor <> 0)
-        AND NOT EXISTS (
-          SELECT 1 FROM payment_refunds AS refund
-          JOIN originals AS original ON refund.sale_payment_id = original.sale_payment_id
-            OR refund.import_payment_id = original.import_payment_id
-          LEFT JOIN payment_refund_decisions AS decision ON decision.refund_id = refund.id
-          LEFT JOIN payment_refund_executions AS execution ON execution.refund_id = refund.id
-          WHERE decision.refund_id IS NULL OR (decision.decision = 'reject' AND execution.refund_id IS NOT NULL)
-        )
+        AND settlement.pendingPayments = 0 AND settlement.unsettledPayments = 0 AND settlement.unresolvedRefunds = 0
     `).bind(saleId, auditId, now, sessionId, saleId, now, now),
     binding.prepare(`
       UPDATE sales SET status = 'cancelled'

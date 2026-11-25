@@ -30,7 +30,7 @@ import { requestSalePriceRevision } from '../../server/services/sales/request-sa
 import { recordPriceRevisionEvidence } from '../../server/services/sales/record-price-revision-evidence'
 import { rejectSalePriceRevision } from '../../server/services/sales/reject-sale-price-revision'
 import { authorizeSaleCancellation } from '../../server/services/sales/authorize-sale-cancellation'
-import { finalizeSaleCancellation } from '../../server/services/sales/finalize-sale-cancellation'
+import { finalizeSaleCancellation, readSaleCancellationSettlement } from '../../server/services/sales/finalize-sale-cancellation'
 import { salePayments } from '../../database/schema/sale-payments'
 import { recordSalePayment } from '../../server/services/sales/record-sale-payment'
 import { decideSalePayment } from '../../server/services/sales/decide-sale-payment'
@@ -592,6 +592,9 @@ it('creates one direct sale and allocation for competing draft requests and reco
   expect(await db.select().from(vehicleAllocations).where(eq(vehicleAllocations.vehicleId, vehicle.id)).get())
     .toMatchObject({ ownerType: 'sale', ownerId: finalDraft.id })
   expect(await finalizeSaleCancellation(db, sessionId, finalDraft.id)).toBeNull()
+  expect(await readSaleCancellationSettlement(db, finalDraft.id)).toEqual({
+    pendingPayments: true, unsettledPayments: true, unresolvedRefunds: true,
+  })
   const finalRefunds = [reservedRefund]
   for (const payment of [{ reference: replacementPayment.reference, amountMinor: downPayment.amountMinor }, { reference: cheque.reference, amountMinor: chequePayment.amountMinor }]) {
     const authorization = await authorizePaymentRefund(db, sessionId, {
@@ -606,9 +609,15 @@ it('creates one direct sale and allocation for competing draft requests and reco
     expect(await decidePaymentRefund(db, sessionId, authorization.id, verifyRefund)).toMatchObject({ decision: 'verify' })
   }
   expect(await saleVerifiedPaymentTotals(db, finalDraft.id)).toMatchObject({ totalMinor: 0 })
+  expect(await readSaleCancellationSettlement(db, finalDraft.id)).toEqual({
+    pendingPayments: true, unsettledPayments: false, unresolvedRefunds: false,
+  })
   expect(await finalizeSaleCancellation(db, sessionId, finalDraft.id)).toBeNull()
   expect(await decideSalePayment(db, sessionId, finalDraft.id, financePayment.id, { decision: 'reject', reason: 'Synthetic payment not received' }))
     .toMatchObject({ status: 'rejected' })
+  expect(await readSaleCancellationSettlement(db, finalDraft.id)).toEqual({
+    pendingPayments: false, unsettledPayments: false, unresolvedRefunds: false,
+  })
   const finalizations = await Promise.all([
     finalizeSaleCancellation(db, sessionId, finalDraft.id),
     finalizeSaleCancellation(db, sessionId, finalDraft.id),
