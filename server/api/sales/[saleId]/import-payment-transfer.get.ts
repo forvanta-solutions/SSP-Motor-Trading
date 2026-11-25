@@ -1,4 +1,4 @@
-import { and, asc, eq, isNotNull, isNull } from 'drizzle-orm'
+import { and, asc, eq, isNotNull, isNull, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { importPaymentDecisions } from '../../../../database/schema/import-payment-decisions'
 import { importPayments } from '../../../../database/schema/import-payments'
@@ -8,6 +8,7 @@ import { sales } from '../../../../database/schema/sales'
 import { vehicleAllocations } from '../../../../database/schema/vehicle-allocations'
 import { vehicleImports } from '../../../../database/schema/vehicle-imports'
 import { saleDraftListSchema } from '../../../../shared/validation/sale'
+import { importPaymentNetAmountSql } from '../../../services/imports/import-payment-net-amount-sql'
 import { requireLocalRole } from '../../../utils/local-role-guard'
 
 const pageSize = 25
@@ -40,6 +41,7 @@ export default defineEventHandler(async (event) => {
     reference: importPayments.reference,
     receiptReference: importPaymentDecisions.receiptReference,
     amountMinor: importPayments.amountMinor,
+    netAmountMinor: sql<number>`${sql.raw(importPaymentNetAmountSql)}`.mapWith(Number),
     paidAt: importPayments.paidAt,
   }).from(importPayments)
     .innerJoin(importPaymentDecisions, eq(importPaymentDecisions.paymentId, importPayments.id))

@@ -1,6 +1,7 @@
 import type { drizzle } from 'drizzle-orm/d1'
 import type { z } from 'zod'
 import type { approveImportPaymentTransferSchema } from '../../../shared/validation/sale'
+import { importPaymentNetAmountSql } from '../imports/import-payment-net-amount-sql'
 
 type Database = ReturnType<typeof drizzle>
 type Transfer = z.output<typeof approveImportPaymentTransferSchema>
@@ -14,13 +15,13 @@ export async function approveImportPaymentTransfer(db: Database, sessionId: stri
   const [approved] = await binding.batch([
     binding.prepare(`
       WITH eligible AS (
-        SELECT payment.id, payment.import_id, payment.amount_minor
+        SELECT import_payments.id, import_payments.import_id, ${importPaymentNetAmountSql} AS amount_minor
         FROM json_each(?) AS selected
-        JOIN import_payments AS payment ON payment.id = selected.value
-        JOIN import_payment_decisions AS decision ON decision.payment_id = payment.id
+        JOIN import_payments ON import_payments.id = selected.value
+        JOIN import_payment_decisions AS decision ON decision.payment_id = import_payments.id
           AND decision.decision = 'verify' AND decision.receipt_reference IS NOT NULL
-        WHERE payment.status = 'verified' AND payment.stage = 'advance' AND payment.payer = 'customer'
-          AND NOT EXISTS (SELECT 1 FROM sale_import_payment_transfers WHERE payment_id = payment.id)
+        WHERE import_payments.status = 'verified' AND import_payments.stage = 'advance' AND import_payments.payer = 'customer'
+          AND NOT EXISTS (SELECT 1 FROM sale_import_payment_transfers WHERE payment_id = import_payments.id)
       )
       INSERT INTO business_audit_events (id, entity_type, entity_id, action, actor_id, occurred_at, reason, resulting_version)
       SELECT ?, 'sale', sales.id, 'approve_import_payment_transfer', users.id, ?, ?, sales.version
@@ -41,9 +42,10 @@ export async function approveImportPaymentTransfer(db: Database, sessionId: stri
         AND (SELECT COUNT(DISTINCT id) FROM eligible WHERE import_id = sales.import_id) = ?
         AND (SELECT SUM(amount_minor) FROM eligible WHERE import_id = sales.import_id)
           <= sales.advance_minor - COALESCE((
-            SELECT SUM(payment.amount_minor) FROM sale_import_payment_transfers AS transfer
-            JOIN import_payments AS payment ON payment.id = transfer.payment_id
-            WHERE transfer.sale_id = sales.id AND payment.stage = 'advance'
+            SELECT SUM(${importPaymentNetAmountSql}) FROM sale_import_payment_transfers AS transfer
+            JOIN import_payments ON import_payments.id = transfer.payment_id
+            WHERE transfer.sale_id = sales.id AND import_payments.import_id = sales.import_id
+              AND import_payments.stage = 'advance' AND import_payments.status = 'verified'
           ), 0)
     `).bind(selectedIds, eventId, now, input.reason, sessionId, saleId, input.version, now, now,
       input.paymentIds.length, input.paymentIds.length),

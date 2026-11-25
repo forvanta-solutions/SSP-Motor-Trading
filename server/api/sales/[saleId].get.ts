@@ -19,6 +19,7 @@ import { vehicleAllocations } from '../../../database/schema/vehicle-allocations
 import { vehicleImports } from '../../../database/schema/vehicle-imports'
 import { vehicles } from '../../../database/schema/vehicles'
 import { saleDraftStatusAt } from '../../services/sales/sale-draft-status'
+import { importPaymentNetAmountSql } from '../../services/imports/import-payment-net-amount-sql'
 import { salePaymentTargets } from '../../services/sales/sale-payment-targets'
 import { saleVerifiedPaymentTotals } from '../../services/sales/sale-verified-payment-totals'
 import { requireLocalRole } from '../../utils/local-role-guard'
@@ -70,12 +71,15 @@ export default defineEventHandler(async (event) => {
     downPaymentMinor: sales.downPaymentMinor,
     advanceMinor: sql<number>`COALESCE(${sales.advanceMinor}, 0)`.mapWith(Number),
     transferredAdvanceMinor: sql<number>`COALESCE((
-      SELECT SUM(${importPayments.amountMinor}) FROM ${saleImportPaymentTransfers}
+      SELECT SUM(${sql.raw(importPaymentNetAmountSql)}) FROM ${saleImportPaymentTransfers}
       JOIN ${importPayments} ON ${importPayments.id} = ${saleImportPaymentTransfers.paymentId}
       WHERE ${saleImportPaymentTransfers.saleId} = ${sales.id}
         AND ${importPayments.importId} = ${sales.importId}
         AND ${importPayments.stage} = 'advance' AND ${importPayments.status} = 'verified'
     ), 0)`.mapWith(Number),
+    hasImportPaymentTransfers: sql<boolean>`EXISTS (
+      SELECT 1 FROM ${saleImportPaymentTransfers} WHERE ${saleImportPaymentTransfers.saleId} = ${sales.id}
+    )`.mapWith(Boolean),
     hasUntransferredVerifiedImportPayments: sql<boolean>`EXISTS (
       SELECT 1 FROM ${importPayments}
       WHERE ${importPayments.importId} = ${sales.importId} AND ${importPayments.status} = 'verified'
@@ -170,7 +174,7 @@ export default defineEventHandler(async (event) => {
     canReviewDraft: session.role === 'ceo' && sale.status === 'draft' && sale.canReviewDraft,
     canAuthorizeCancellation: session.role === 'ceo' && sale.status === 'confirmed',
     canTransferAdvance: session.role === 'ceo' && sale.status === 'draft' && sale.canReviewDraft
-      && sale.importReference !== null && sale.transferredAdvanceMinor < sale.advanceMinor,
+      && sale.importReference !== null && sale.hasUntransferredVerifiedImportPayments,
     decisions,
     agreement: agreement ?? null,
     invoice: invoice ? {

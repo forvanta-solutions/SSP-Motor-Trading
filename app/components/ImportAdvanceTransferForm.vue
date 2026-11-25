@@ -17,7 +17,7 @@ const { data, status, error, refresh } = await useFetch(
 )
 const selectedMinor = computed(() => (data.value?.payments ?? [])
   .filter(payment => selected.value.includes(payment.id))
-  .reduce((total, payment) => total + payment.amountMinor, 0))
+  .reduce((total, payment) => total + payment.netAmountMinor, 0))
 
 function canLeave() {
   return !saving.value && (!(selected.value.length || reason.value.trim()) || window.confirm('Discard the unsaved payment selection?'))
@@ -69,10 +69,11 @@ async function submit() {
           <input v-model="selected" type="checkbox" :value="payment.id">
           <span>
             {{ payment.reference }} · {{ payment.receiptReference }} · LKR {{ formatLkrMinorUnits(payment.amountMinor) }}
+            <template v-if="payment.netAmountMinor !== payment.amountMinor"> · LKR {{ formatLkrMinorUnits(payment.netAmountMinor) }} net</template>
             · {{ formatColomboDateInput(payment.paidAt) }}
           </span>
         </label>
-        <p>Selected LKR {{ formatLkrMinorUnits(selectedMinor) }} of LKR {{ formatLkrMinorUnits(remainingMinor) }} remaining to transfer.</p>
+        <p>Selected net LKR {{ formatLkrMinorUnits(selectedMinor) }} of LKR {{ formatLkrMinorUnits(remainingMinor) }} remaining to transfer.</p>
         <UFormField label="Approval reason" required>
           <UTextarea v-model="reason" class="w-full" :maxlength="500" required />
         </UFormField>

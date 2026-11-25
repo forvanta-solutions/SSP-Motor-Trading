@@ -669,6 +669,35 @@ it('transfers verified original import advances once and rejects mixed eligibili
     .toMatchObject({ decision: 'verify' })
   expect(await saleVerifiedPaymentTotals(db, saleId)).toMatchObject({ advanceMinor: 15, totalMinor: 15, refundMinor: '5' })
   expect(await cancelSaleDraft(db, sessionId, saleId, 'Transferred advance is unresolved')).toBeNull()
+  await db.update(customers).set({ address: 'Synthetic linked sale address' }).where(eq(customers.id, customer.id))
+  await db.insert(customerIdDocuments).values({
+    id: crypto.randomUUID(), customerId: customer.id, version: 1, objectKey: 'synthetic-transfer-customer-id.pdf',
+    sizeBytes: 100, submittedBy: userId, submittedAt: now,
+  })
+  await db.update(vehicles).set({ chassis: 'SYNTHETIC-TRANSFER-CHASSIS', branchArrivedAt: now, customsClearedAt: now })
+    .where(eq(vehicles.id, vehicle.id))
+  expect(await recordSaleAgreement(db, sessionId, {
+    id: crypto.randomUUID(), saleId, saleVersion: 1, previousUploadVersion: 0,
+    signedAt: now, objectKey: 'sale-agreements/synthetic-linked.pdf', sizeBytes: 100,
+  })).toMatchObject({ uploadVersion: 1 })
+  const installments = [
+    { amountMinor: 10, paymentReference: 'PAY-2025-999998', receiptReference: 'REC-2025-999998', canConfirm: false },
+    { amountMinor: 5, paymentReference: 'PAY-2025-999999', receiptReference: 'REC-2025-999999', canConfirm: true },
+  ]
+  for (const installment of installments) {
+    const paymentId = crypto.randomUUID()
+    await db.insert(importPayments).values({
+      ...payment, id: paymentId, reference: installment.paymentReference, amountMinor: installment.amountMinor, status: 'verified',
+    })
+    await db.insert(importPaymentDecisions).values({
+      id: crypto.randomUUID(), paymentId, decision: 'verify', reason: 'Synthetic verification',
+      receiptReference: installment.receiptReference, decidedBy: userId, decidedAt: now,
+    })
+    expect(await approveImportPaymentTransfer(db, sessionId, saleId, { ...transfer, paymentIds: [paymentId] }))
+      .toEqual({ saleId, transferred: 1 })
+    expect(Boolean(await confirmSale(db, sessionId, saleId, 1))).toBe(installment.canConfirm)
+  }
+  expect(await saleVerifiedPaymentTotals(db, saleId)).toMatchObject({ advanceMinor: 30, grossMinor: '35', refundMinor: '5' })
 }, 15_000)
 
 it('saves local and import quotations and guards revision creation and decisions', async () => {

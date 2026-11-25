@@ -421,7 +421,7 @@ async function confirmDraft() {
       />
       <UCard v-if="sale.importReference && !sale.paymentTargets">
         <template #header><h2 class="font-semibold">Import advance transfer</h2></template>
-        <p>LKR {{ formatLkrMinorUnits(sale.transferredAdvanceMinor) }} transferred of LKR {{ formatLkrMinorUnits(sale.advanceMinor) }} required.</p>
+        <p>Net LKR {{ formatLkrMinorUnits(sale.transferredAdvanceMinor) }} transferred of LKR {{ formatLkrMinorUnits(sale.advanceMinor) }} required.</p>
         <UButton v-if="sale.canTransferAdvance && !transferOpen" class="mt-3" variant="outline" :disabled="draftFormOpen || saving || reloadRequired" @click="transferOpen = true">
           Select verified advances
         </UButton>
@@ -487,7 +487,7 @@ async function confirmDraft() {
           <UButton type="button" variant="ghost" :disabled="saving" @click="canLeave() && closeApproval()">Close form</UButton>
         </template>
       </UCard>
-      <UButton v-if="sale.status === 'draft' && sale.transferredAdvanceMinor === 0 && !draftFormOpen" :disabled="saving || reloadRequired" color="error" variant="outline" @click="cancelling = true">
+      <UButton v-if="sale.status === 'draft' && !sale.hasImportPaymentTransfers && !draftFormOpen" :disabled="saving || reloadRequired" color="error" variant="outline" @click="cancelling = true">
         Cancel draft
       </UButton>
       <UButton v-if="sale.canAuthorizeCancellation && !cancelling && !priceRevisionOpen && !revisionEvidenceOpen && !rejectionOpen" :disabled="saving || reloadRequired" color="error" variant="outline" @click="cancelling = true">

@@ -1,5 +1,6 @@
 import type { drizzle } from 'drizzle-orm/d1'
 import { allocateReference } from '../references/allocate-reference'
+import { importPaymentNetAmountSql } from '../imports/import-payment-net-amount-sql'
 
 type Database = ReturnType<typeof drizzle>
 
@@ -55,10 +56,10 @@ export async function confirmSale(db: Database, sessionId: string, saleId: strin
           AND linked_import.status = 'purchased' AND linked_import.held_at IS NULL
           AND linked_import.cancelled_at IS NULL AND linked_import.released_at IS NULL
           AND sales.advance_minor = COALESCE((
-            SELECT SUM(payment.amount_minor) FROM sale_import_payment_transfers AS transfer
-            JOIN import_payments AS payment ON payment.id = transfer.payment_id
-            WHERE transfer.sale_id = sales.id AND payment.import_id = sales.import_id
-              AND payment.stage = 'advance' AND payment.status = 'verified'
+            SELECT SUM(${importPaymentNetAmountSql}) FROM sale_import_payment_transfers AS transfer
+            JOIN import_payments ON import_payments.id = transfer.payment_id
+            WHERE transfer.sale_id = sales.id AND import_payments.import_id = sales.import_id
+              AND import_payments.stage = 'advance' AND import_payments.status = 'verified'
           ), 0)
           AND NOT EXISTS (
             SELECT 1 FROM import_payments AS payment
