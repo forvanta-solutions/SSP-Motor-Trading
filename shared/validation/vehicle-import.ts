@@ -87,10 +87,12 @@ export const recordCustomsClearanceSchema = z.strictObject({
   notes: z.string().trim().max(500).transform(value => value || null).nullish(),
 })
 
-export const releaseCompanyStockImportSchema = z.strictObject({
+export const releaseImportSchema = z.strictObject({
   version: z.number().int().positive().max(Number.MAX_SAFE_INTEGER - 1),
   reason: z.string().trim().min(1).max(500),
 })
+
+export const releaseCompanyStockImportSchema = releaseImportSchema
 
 export const approveCustomerImportFinalPriceSchema = z.strictObject({
   version: z.number().int().positive().max(Number.MAX_SAFE_INTEGER - 1),

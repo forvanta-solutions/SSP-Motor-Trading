@@ -81,7 +81,7 @@ export default defineEventHandler(async (event) => {
       eq(vehicleImports.type, type),
       status === 'cancelled' ? isNotNull(vehicleImports.cancelledAt) : isNull(vehicleImports.cancelledAt),
       status === 'cancelled' ? undefined : eq(vehicleImports.status, status === 'completed' ? 'purchased' : status),
-      status === 'completed' ? isNotNull(vehicleImports.releasedAt) : isNull(vehicleImports.releasedAt),
+      status === 'cancelled' ? undefined : status === 'completed' ? isNotNull(vehicleImports.releasedAt) : isNull(vehicleImports.releasedAt),
       search ? sql`instr(${vehicleImports.reference}, ${search}) > 0` : undefined,
     ))
     .orderBy(desc(vehicleImports.createdAt), desc(vehicleImports.id))
