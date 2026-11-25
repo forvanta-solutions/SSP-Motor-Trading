@@ -173,7 +173,7 @@ export default defineEventHandler(async (event) => {
     ...sale,
     canReviewDraft: session.role === 'ceo' && sale.status === 'draft' && sale.canReviewDraft,
     canAuthorizeCancellation: session.role === 'ceo' && sale.status === 'confirmed',
-    canTransferAdvance: session.role === 'ceo' && sale.status === 'draft' && sale.canReviewDraft
+    canTransferAdvance: session.role === 'ceo' && (sale.status === 'draft' || sale.status === 'confirmed') && sale.canReviewDraft
       && sale.importReference !== null && sale.hasUntransferredVerifiedImportPayments,
     decisions,
     agreement: agreement ?? null,

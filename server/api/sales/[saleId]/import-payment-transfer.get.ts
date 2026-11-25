@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { importPaymentDecisions } from '../../../../database/schema/import-payment-decisions'
 import { importPayments } from '../../../../database/schema/import-payments'
 import { saleImportPaymentTransfers } from '../../../../database/schema/sale-import-payment-transfers'
-import { saleConfirmations } from '../../../../database/schema/sale-confirmations'
+import { saleCancellationAuthorizations } from '../../../../database/schema/sale-cancellation-authorizations'
 import { sales } from '../../../../database/schema/sales'
 import { vehicleAllocations } from '../../../../database/schema/vehicle-allocations'
 import { vehicleImports } from '../../../../database/schema/vehicle-imports'
@@ -22,7 +22,7 @@ export default defineEventHandler(async (event) => {
 
   const sale = await db.select({ importId: sales.importId }).from(sales)
     .innerJoin(vehicleImports, eq(vehicleImports.id, sales.importId))
-    .leftJoin(saleConfirmations, eq(saleConfirmations.saleId, sales.id))
+    .leftJoin(saleCancellationAuthorizations, eq(saleCancellationAuthorizations.saleId, sales.id))
     .innerJoin(vehicleAllocations, and(
       eq(vehicleAllocations.vehicleId, sales.vehicleId),
       eq(vehicleAllocations.ownerType, 'sale'),
@@ -30,11 +30,11 @@ export default defineEventHandler(async (event) => {
     ))
     .where(and(
       eq(sales.id, id.data), eq(sales.status, 'draft'),
-      isNull(saleConfirmations.saleId),
+      isNull(saleCancellationAuthorizations.saleId),
       eq(vehicleImports.type, 'customer_specific'), eq(vehicleImports.status, 'purchased'),
       isNull(vehicleImports.heldAt), isNull(vehicleImports.cancelledAt), isNull(vehicleImports.releasedAt),
     )).get()
-  if (!sale?.importId) throw createError({ statusCode: 404, statusMessage: 'Eligible linked sale draft not found' })
+  if (!sale?.importId) throw createError({ statusCode: 404, statusMessage: 'Eligible linked sale not found' })
 
   const rows = await db.select({
     id: importPayments.id,

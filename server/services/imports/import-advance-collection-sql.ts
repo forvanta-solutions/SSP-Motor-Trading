@@ -11,7 +11,7 @@ export const importAdvanceCollectionSql = `(
           SELECT 1 FROM sales
           WHERE sales.id = allocation.owner_id AND sales.import_id = vehicle_imports.id
             AND sales.status = 'draft'
-            AND NOT EXISTS (SELECT 1 FROM sale_confirmations WHERE sale_id = sales.id)
+            AND NOT EXISTS (SELECT 1 FROM sale_cancellation_authorizations WHERE sale_id = sales.id)
         ))
       )
     ))

@@ -698,6 +698,33 @@ it('transfers verified original import advances once and rejects mixed eligibili
     expect(Boolean(await confirmSale(db, sessionId, saleId, 1))).toBe(installment.canConfirm)
   }
   expect(await saleVerifiedPaymentTotals(db, saleId)).toMatchObject({ advanceMinor: 30, grossMinor: '35', refundMinor: '5' })
+  const confirmedInvoice = await findSaleInvoiceVersion(db, saleId)
+  expect(confirmedInvoice).toMatchObject({ version: 1 })
+  expect(await decideCashImportAdvance(db, sessionId, importId, pendingId, {
+    decision: 'reject', reason: 'Synthetic stale installment rejected',
+  })).toMatchObject({ status: 'rejected' })
+  const confirmedRefund = await authorizePaymentRefund(db, sessionId, {
+    submissionId: crypto.randomUUID(), paymentReference: 'PAY-2025-999996', amountMinor: 2, reason: 'Synthetic post-confirmation refund',
+  })
+  if (!confirmedRefund) throw new Error('Expected refund on a confirmed linked sale')
+  const paymentDate = formatColomboDateInput(Date.now())
+  expect(await recordRefundExecution(db, sessionId, confirmedRefund.id, {
+    method: 'cash', executionDate: paymentDate,
+  }, 'refund-execution-evidence/synthetic-confirmed-import.pdf')).toMatchObject({ status: 'executed' })
+  expect(await decidePaymentRefund(db, sessionId, confirmedRefund.id, { decision: 'verify', reason: 'Synthetic refund verified' }))
+    .toMatchObject({ decision: 'verify' })
+  expect(await saleVerifiedPaymentTotals(db, saleId)).toMatchObject({ advanceMinor: 28 })
+  const replacement = await recordCashImportAdvance(db, sessionId, importId, {
+    submissionId: crypto.randomUUID(), stage: 'advance', payer: 'customer', method: 'cash', amountMinor: 2, paymentDate,
+  })
+  if (!replacement) throw new Error('Expected replacement advance on a confirmed linked sale')
+  expect(await decideCashImportAdvance(db, sessionId, importId, replacement.id, { decision: 'verify', reason: 'Synthetic replacement verified' }))
+    .toMatchObject({ status: 'verified' })
+  expect(await saleVerifiedPaymentTotals(db, saleId)).toMatchObject({ advanceMinor: 28 })
+  expect(await approveImportPaymentTransfer(db, sessionId, saleId, { ...transfer, paymentIds: [replacement.id] }))
+    .toEqual({ saleId, transferred: 1 })
+  expect(await saleVerifiedPaymentTotals(db, saleId)).toMatchObject({ advanceMinor: 30, grossMinor: '37', refundMinor: '7' })
+  expect(await findSaleInvoiceVersion(db, saleId)).toEqual(confirmedInvoice)
 }, 15_000)
 
 it('saves local and import quotations and guards revision creation and decisions', async () => {

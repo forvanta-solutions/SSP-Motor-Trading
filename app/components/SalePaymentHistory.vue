@@ -22,7 +22,7 @@ const reloadRequired = ref(false)
 const decisionError = ref('')
 const { data, status, error, refresh } = await useFetch<SalePaymentHistoryPage>(
   () => `/api/sales/${props.saleId}/payments` as const,
-  { method: 'GET', query: { page }, server: false },
+  { key: `sale-payment-history:${props.saleId}`, method: 'GET', query: { page }, server: false },
 )
 const stageLabels = { advance: 'Advance', down_payment: 'Down payment', final_balance: 'Final balance' }
 const methodLabels = { cash: 'Cash', bank_transfer: 'Bank transfer', cheque: 'Cheque' }

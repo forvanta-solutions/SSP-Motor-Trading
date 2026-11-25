@@ -97,7 +97,7 @@ async function reloadSale() {
 
 async function advanceTransferred() {
   notice.value = 'Import advances transferred to the sale.'
-  await reloadSale()
+  await Promise.all([reloadSale(), refreshNuxtData(`sale-payment-history:${saleId.value}`)])
 }
 
 async function agreementUploaded() {
@@ -352,7 +352,7 @@ async function confirmDraft() {
               <a :href="`/api/sales/${sale.id}/price-revision-evidence?evidenceId=${sale.latestPriceRevisionEvidence.id}`" download class="text-primary underline">Download latest agreement evidence</a>
               · {{ dateFormatter.format(sale.latestPriceRevisionEvidence.submittedAt) }} (Sri Lanka time)
             </p>
-            <div v-if="!cancelling && !priceRevisionOpen && !revisionEvidenceOpen && !rejectionOpen" class="flex flex-wrap gap-2">
+            <div v-if="!cancelling && !priceRevisionOpen && !revisionEvidenceOpen && !rejectionOpen && !transferOpen" class="flex flex-wrap gap-2">
               <UButton variant="outline" @click="priceRevisionOpen = true">Request price revision</UButton>
               <UButton v-if="sale.latestPriceRevisionRequest && !sale.latestPriceRevisionRequest.decision" variant="outline" @click="revisionEvidenceOpen = true">Upload agreement evidence</UButton>
               <UButton v-if="sale.latestPriceRevisionRequest && !sale.latestPriceRevisionRequest.decision" color="error" variant="outline" @click="rejectionOpen = true">Reject request</UButton>
@@ -419,10 +419,10 @@ async function confirmDraft() {
         @reload="reloadSale"
         @close="agreementOpen = false"
       />
-      <UCard v-if="sale.importReference && !sale.paymentTargets">
+      <UCard v-if="sale.importReference && (!sale.paymentTargets || sale.canTransferAdvance)">
         <template #header><h2 class="font-semibold">Import advance transfer</h2></template>
         <p>Net LKR {{ formatLkrMinorUnits(sale.transferredAdvanceMinor) }} transferred of LKR {{ formatLkrMinorUnits(sale.advanceMinor) }} required.</p>
-        <UButton v-if="sale.canTransferAdvance && !transferOpen" class="mt-3" variant="outline" :disabled="draftFormOpen || saving || reloadRequired" @click="transferOpen = true">
+        <UButton v-if="sale.canTransferAdvance && !transferOpen" class="mt-3" variant="outline" :disabled="draftFormOpen || saving || reloadRequired || priceRevisionOpen || revisionEvidenceOpen || rejectionOpen" @click="transferOpen = true">
           Select verified advances
         </UButton>
       </UCard>
@@ -490,7 +490,7 @@ async function confirmDraft() {
       <UButton v-if="sale.status === 'draft' && !sale.hasImportPaymentTransfers && !draftFormOpen" :disabled="saving || reloadRequired" color="error" variant="outline" @click="cancelling = true">
         Cancel draft
       </UButton>
-      <UButton v-if="sale.canAuthorizeCancellation && !cancelling && !priceRevisionOpen && !revisionEvidenceOpen && !rejectionOpen" :disabled="saving || reloadRequired" color="error" variant="outline" @click="cancelling = true">
+      <UButton v-if="sale.canAuthorizeCancellation && !cancelling && !priceRevisionOpen && !revisionEvidenceOpen && !rejectionOpen && !transferOpen" :disabled="saving || reloadRequired" color="error" variant="outline" @click="cancelling = true">
         Authorize cancellation
       </UButton>
       <UCard v-if="cancelling">
