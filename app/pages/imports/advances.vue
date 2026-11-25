@@ -25,11 +25,12 @@ const { data, status, error, execute } = await useFetch('/api/imports/advances',
 type Payment = NonNullable<typeof data.value>['payments'][number]
 const cashDraft = ref<{ submissionId: string, amount: string, paymentDate: string, backdateReason: string, transactionReference: string, notes: string } | null>(null)
 const decisionDraft = ref<{ payment: Payment, decision: 'verify' | 'reject', reason: string } | null>(null)
+const refundPaymentReference = ref<string | null>(null)
 const decisionOptions: { label: string, value: 'verify' | 'reject' }[] = [
   { label: 'Verify payment', value: 'verify' },
   { label: 'Reject payment', value: 'reject' },
 ]
-const activeForm = computed(() => Boolean(cashDraft.value || decisionDraft.value))
+const activeForm = computed(() => Boolean(cashDraft.value || decisionDraft.value || refundPaymentReference.value))
 const saving = ref(false)
 const needsReload = ref(false)
 const formError = ref('')
@@ -62,7 +63,7 @@ function closeForm() {
 }
 
 function canDiscard() {
-  return !saving.value && (!activeForm.value || window.confirm('Discard the open payment form?'))
+  return !saving.value && (!(cashDraft.value || decisionDraft.value) || window.confirm('Discard the open payment form?'))
 }
 
 onBeforeRouteLeave(canDiscard)
@@ -263,6 +264,15 @@ const dateFormatter = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', ti
             >
               Review payment
             </UButton>
+            <UButton
+              v-if="session?.role === 'ceo' && payment.status === 'verified' && payment.receiptReference"
+              type="button"
+              variant="outline"
+              :disabled="activeForm || saving"
+              @click="refundPaymentReference = payment.reference"
+            >
+              Refunds
+            </UButton>
           </li>
         </ul>
         <nav v-if="page > 1 || data.hasNextPage" class="flex items-center gap-3" aria-label="Advance payment pages">
@@ -271,6 +281,13 @@ const dateFormatter = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', ti
           <UButton variant="outline" :disabled="!data.hasNextPage || page >= 100_000 || activeForm || saving" @click="changePage(page + 1)">Next</UButton>
         </nav>
       </template>
+      <PaymentRefundPanel
+        v-if="session?.role === 'ceo' && refundPaymentReference"
+        :key="refundPaymentReference"
+        :payment-reference="refundPaymentReference"
+        @close="refundPaymentReference = null"
+        @balance-changed="execute()"
+      />
     </template>
   </main>
 </template>
