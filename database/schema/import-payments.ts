@@ -7,7 +7,7 @@ export const importPayments = sqliteTable('import_payments', {
   id: text('id').primaryKey().notNull(),
   reference: text('reference').notNull(),
   importId: text('import_id').notNull().references(() => customerImportTerms.importId),
-  stage: text('stage', { enum: ['advance'] }).notNull(),
+  stage: text('stage', { enum: ['advance', 'down_payment'] }).notNull(),
   payer: text('payer', { enum: ['customer'] }).notNull(),
   method: text('method', { enum: ['cash'] }).notNull(),
   status: text('status', { enum: ['pending', 'verified', 'rejected'] }).notNull().default('pending'),
@@ -21,7 +21,7 @@ export const importPayments = sqliteTable('import_payments', {
 }, table => [
   uniqueIndex('import_payments_reference_unique').on(table.reference),
   index('import_payments_stage_status_idx').on(table.importId, table.stage, table.status),
-  check('import_payments_stage_valid', sql`${table.stage} = 'advance'`),
+  check('import_payments_stage_valid', sql`${table.stage} IN ('advance', 'down_payment')`),
   check('import_payments_payer_valid', sql`${table.payer} = 'customer'`),
   check('import_payments_method_valid', sql`${table.method} = 'cash'`),
   check('import_payments_status_valid', sql`${table.status} IN ('pending', 'verified', 'rejected')`),
