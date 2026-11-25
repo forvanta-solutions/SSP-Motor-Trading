@@ -142,12 +142,17 @@ async function agreementUploaded() {
   await reloadAfterAgreement()
 }
 
-function stockReleased() {
+async function vehicleReleased() {
+  const cancelled = importForRelease.value?.status === 'cancelled'
   if (importForRelease.value) {
-    decisionNotice.value = `Import ${importForRelease.value.reference} completed and released to company stock.`
+    const reference = importForRelease.value.reference
+    decisionNotice.value = cancelled
+      ? `Vehicle allocation released for cancelled import ${reference}.`
+      : `Import ${reference} completed and released to company stock.`
   }
   importForRelease.value = null
-  statusFilter.value = 'completed'
+  if (cancelled) await reloadDrafts()
+  else statusFilter.value = 'completed'
 }
 
 async function reloadAfterPurchase() {
@@ -317,12 +322,13 @@ const decisionDateFormatter = new Intl.DateTimeFormat('en-GB', {
       @reload="reloadAfterAgreement"
       @close="importForAgreement = null"
     />
-    <CompanyStockReleaseForm
+    <ImportVehicleReleaseForm
       v-if="importForRelease && session?.role === 'ceo'"
       :import-id="importForRelease.id"
       :reference="importForRelease.reference"
       :version="importForRelease.version"
-      @released="stockReleased"
+      :cancelled="importForRelease.status === 'cancelled'"
+      @released="vehicleReleased"
       @reload="reloadAfterRelease"
       @close="importForRelease = null"
     />
@@ -539,6 +545,14 @@ const decisionDateFormatter = new Intl.DateTimeFormat('en-GB', {
             @click="importForRelease = draft"
           >
             Release to company stock
+          </UButton>
+          <UButton
+            v-if="session?.role === 'ceo' && draft.type === 'customer_specific' && draft.status === 'cancelled' && draft.vehicleId && draft.releasedAt === null"
+            variant="outline"
+            :disabled="hasOpenForm"
+            @click="importForRelease = draft"
+          >
+            Release vehicle allocation
           </UButton>
           <UButton
             v-if="session?.role === 'ceo' && (draft.status === 'confirmed' || draft.status === 'purchased')"

@@ -80,6 +80,7 @@ import { recordImportShipment } from '../../server/services/imports/record-impor
 import { recordSriLankaArrival } from '../../server/services/imports/record-sri-lanka-arrival'
 import { recordCustomsClearance } from '../../server/services/imports/record-customs-clearance'
 import { releaseCompanyStockImport } from '../../server/services/imports/release-company-stock-import'
+import { releaseCancelledCustomerImport } from '../../server/services/imports/release-cancelled-customer-import'
 import { recordImportPurchase } from '../../server/services/imports/record-import-purchase'
 import { formatColomboDateInput } from '../../shared/time/colombo'
 import { createReservation } from '../../server/services/reservations/create-reservation'
@@ -1199,6 +1200,39 @@ it('confirms eligible customer-specific imports and guards cash advance recordin
     eq(businessAuditEvents.entityId, draft.id),
     eq(businessAuditEvents.action, 'cancel_import'),
   ))).toMatchObject([{ reason: cancellation.reason, actorId: userId, resultingVersion: cancelled.version }])
+  const release = { version: cancelled.version, reason: 'Synthetic import settlement complete' }
+  expect(await releaseCancelledCustomerImport(db, sessionId, draft.id, release)).toBeNull()
+  expect(await db.select().from(vehicleAllocations).where(eq(vehicleAllocations.vehicleId, purchased.vehicleId)).get())
+    .toMatchObject({ ownerType: 'customer-import', ownerId: draft.id })
+  const remainingAdvances = [
+    { reference: winner.reference, amountMinor: payment.amountMinor },
+    { reference: replacement.reference, amountMinor: 199_999_900 },
+    { reference: restoredAdvance.reference, amountMinor: 50 },
+    { reference: postPurchaseReplacement.reference, amountMinor: 50 },
+  ]
+  for (const advance of remainingAdvances) {
+    const refund = await authorizePaymentRefund(db, sessionId, {
+      submissionId: crypto.randomUUID(), paymentReference: advance.reference,
+      amountMinor: advance.amountMinor, reason: release.reason,
+    })
+    if (!refund) throw new Error('Expected an eligible settlement refund')
+    expect(await recordRefundExecution(db, sessionId, refund.id, {
+      method: 'cash', executionDate: formatColomboDateInput(Date.now()),
+    }, `refund-execution-evidence/${refund.id}.pdf`)).toMatchObject({ status: 'executed' })
+    expect(await decidePaymentRefund(db, sessionId, refund.id, { decision: 'verify', reason: release.reason }))
+      .toMatchObject({ decision: 'verify' })
+  }
+  await db.update(users).set({ role: 'manager' }).where(eq(users.id, userId))
+  expect(await releaseCancelledCustomerImport(db, sessionId, draft.id, release)).toBeNull()
+  await db.update(users).set({ role: 'ceo' }).where(eq(users.id, userId))
+  const releases = await Promise.all([
+    releaseCancelledCustomerImport(db, sessionId, draft.id, release),
+    releaseCancelledCustomerImport(db, sessionId, draft.id, release),
+  ])
+  expect(releases.filter(Boolean)).toEqual([{ id: draft.id, releasedAt: expect.any(Number), version: cancelled.version + 1 }])
+  expect(await db.select().from(vehicleAllocations).where(eq(vehicleAllocations.vehicleId, purchased.vehicleId)).get()).toBeUndefined()
+  expect(await db.select().from(vehicleImports).where(eq(vehicleImports.id, draft.id)).get())
+    .toMatchObject({ cancelledAt: expect.any(Number), releasedAt: expect.any(Number) })
 }, 20_000)
 
 it('records one incoming vehicle for competing company-stock purchases', async () => {
