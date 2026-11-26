@@ -2,7 +2,7 @@ import { readdir, readFile } from 'node:fs/promises'
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare'
 import { expect, it } from 'vitest'
 
-it('adds import down payments while preserving existing payment relationships', async ({ onTestFinished }) => {
+it('adds import down payments and non-cash methods while preserving existing payment relationships', async ({ onTestFinished }) => {
   const emulator = new Miniflare(convertV4MiniflareOptions({
     modules: true,
     script: 'export default { fetch() { return new Response("test") } }',
@@ -66,4 +66,16 @@ it('adds import down payments while preserving existing payment relationships', 
 
   await binding.prepare(insertPayment).bind('down', 'PAY-2026-000002', 'down_payment').run()
   await expect(binding.prepare(insertPayment).bind('final', 'PAY-2026-000003', 'final_balance').run()).rejects.toThrow()
+
+  const beforeNonCash = (await readHistory()).map(result => result.results)
+  await applyMigration('0077_import_noncash_payments.sql')
+  expect((await readHistory()).map(result => result.results)).toMatchObject(beforeNonCash)
+  expect((await binding.prepare('PRAGMA foreign_key_check').all()).results).toEqual([])
+  const addCheque = binding.prepare(`INSERT INTO import_payments (id, reference, import_id, stage, payer, method,
+    amount_minor, paid_at, recorded_by, recorded_at, evidence_object_key)
+    VALUES ('cheque', 'PAY-2026-000003', 'import', 'down_payment', 'customer', 'cheque', 5, 1, 'actor', 1, ?)`)
+  await expect(addCheque.bind(null).run()).rejects.toThrow()
+  await addCheque.bind('cheque.pdf').run()
+  expect(await binding.prepare("SELECT status, evidence_object_key FROM import_payments WHERE id = 'cheque'").first())
+    .toMatchObject({ status: 'pending', evidence_object_key: 'cheque.pdf' })
 }, 30_000)

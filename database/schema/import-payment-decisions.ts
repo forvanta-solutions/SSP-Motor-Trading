@@ -9,6 +9,7 @@ export const importPaymentDecisions = sqliteTable('import_payment_decisions', {
   decision: text('decision', { enum: ['verify', 'reject'] }).notNull(),
   reason: text('reason').notNull(),
   receiptReference: text('receipt_reference'),
+  chequeClearedAt: integer('cheque_cleared_at'),
   decidedBy: text('decided_by').notNull().references(() => users.id),
   decidedAt: integer('decided_at').notNull(),
 }, table => [
