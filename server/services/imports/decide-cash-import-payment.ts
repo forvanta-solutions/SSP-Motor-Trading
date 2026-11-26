@@ -4,13 +4,13 @@ import type { z } from 'zod'
 import { importPayments } from '../../../database/schema/import-payments'
 import type { decideCashImportAdvanceSchema } from '../../../shared/validation/import-advance-payment'
 import { deriveReceiptReference } from '../references/derive-reference'
-import { importAdvanceCollectionSql } from './import-advance-collection-sql'
+import { importAdvanceCollectionSql, importDownPaymentCollectionSql } from './import-advance-collection-sql'
 import { importPaymentNetAmountSql } from './import-payment-net-amount-sql'
 
 type Database = ReturnType<typeof drizzle>
 type CashAdvanceDecision = z.output<typeof decideCashImportAdvanceSchema>
 
-export async function decideCashImportAdvance(
+export async function decideCashImportPayment(
   db: Database,
   sessionId: string,
   importId: string,
@@ -36,7 +36,7 @@ export async function decideCashImportAdvance(
       JOIN user_sessions ON user_sessions.id = ?
       JOIN users ON users.id = user_sessions.user_id
       WHERE payment.id = ? AND payment.import_id = ? AND payment.reference = ?
-        AND payment.stage = 'advance' AND payment.payer = 'customer' AND payment.method = 'cash'
+        AND payment.payer = 'customer' AND payment.method = 'cash'
         AND payment.status = 'pending'
         AND ${importAdvanceCollectionSql}
         AND (
@@ -45,10 +45,12 @@ export async function decideCashImportAdvance(
         )
         AND users.activated_at IS NOT NULL AND users.disabled_at IS NULL
         AND user_sessions.revoked_at IS NULL AND user_sessions.created_at <= ? AND user_sessions.expires_at > ?
-        AND (? = 'reject' OR payment.amount_minor <= customer_import_terms.advance_minor - COALESCE((
+        AND (? = 'reject' OR ((payment.stage = 'advance' OR ${importDownPaymentCollectionSql})
+          AND payment.amount_minor <= CASE payment.stage WHEN 'advance' THEN customer_import_terms.advance_minor
+            WHEN 'down_payment' THEN customer_import_terms.down_payment_minor END - COALESCE((
           SELECT SUM(${importPaymentNetAmountSql}) FROM import_payments
-          WHERE import_id = payment.import_id AND stage = 'advance' AND status = 'verified'
-        ), 0))
+          WHERE import_id = payment.import_id AND stage = payment.stage AND status = 'verified'
+        ), 0)))
     `).bind(decisionId, input.decision, input.reason, receiptReference, now, sessionId,
       paymentId, importId, payment.reference, now, now, input.decision),
     binding.prepare(`
@@ -57,9 +59,11 @@ export async function decideCashImportAdvance(
     `).bind(status, decisionId),
     binding.prepare(`
       INSERT INTO business_audit_events (id, entity_type, entity_id, action, actor_id, occurred_at, reason)
-      SELECT ?, 'payment', payment_id, ?, decided_by, decided_at, reason
-      FROM import_payment_decisions WHERE id = ?
-    `).bind(crypto.randomUUID(), input.decision === 'verify' ? 'verify_import_advance' : 'reject_import_advance', decisionId),
+      SELECT ?, 'payment', decision.payment_id, decision.decision || '_import_' || payment.stage,
+        decision.decided_by, decision.decided_at, decision.reason
+      FROM import_payment_decisions AS decision JOIN import_payments AS payment ON payment.id = decision.payment_id
+      WHERE decision.id = ?
+    `).bind(crypto.randomUUID(), decisionId),
   ])
 
   return recorded.meta.changes === 1 ? { id: paymentId, status, receiptReference } : null

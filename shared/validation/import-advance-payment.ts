@@ -14,12 +14,12 @@ export const importAdvanceLookupSchema = z.object({
   page: z.string().regex(/^[1-9]\d{0,5}$/).transform(Number).pipe(z.number().max(100_000)).prefault('1'),
 })
 
-export function createCashImportAdvanceSchema(now = Date.now()) {
+function createCashImportPaymentSchema<Stage extends 'advance' | 'down_payment'>(stage: Stage, now: number) {
   const today = formatColomboDateInput(now)
 
   return z.strictObject({
     submissionId: z.uuid(),
-    stage: z.literal('advance'),
+    stage: z.literal(stage),
     payer: z.literal('customer'),
     method: z.literal('cash'),
     amount: positiveLkrAmountSchema,
@@ -35,4 +35,12 @@ export function createCashImportAdvanceSchema(now = Date.now()) {
       context.addIssue({ code: 'custom', path: ['backdateReason'], message: 'Enter a reason for recording a past payment date.' })
     }
   }).transform(({ amount, ...payment }) => ({ ...payment, amountMinor: amount }))
+}
+
+export function createCashImportAdvanceSchema(now = Date.now()) {
+  return createCashImportPaymentSchema('advance', now)
+}
+
+export function createCashImportDownPaymentSchema(now = Date.now()) {
+  return createCashImportPaymentSchema('down_payment', now)
 }

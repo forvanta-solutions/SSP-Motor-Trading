@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { createCashImportAdvanceSchema } from '../../../../shared/validation/import-advance-payment'
-import { recordCashImportAdvance } from '../../../services/imports/record-cash-import-advance'
+import { recordCashImportPayment } from '../../../services/imports/record-cash-import-payment'
 import { requireLocalRole } from '../../../utils/local-role-guard'
 import { readAuthJson } from '../../../utils/read-auth-json'
 import { createValidationError } from '../../../utils/validation-error'
@@ -22,7 +22,7 @@ export default defineEventHandler(async (event) => {
     })
   }
 
-  const payment = await recordCashImportAdvance(db, session.id, id.data, input.data)
+  const payment = await recordCashImportPayment(db, session.id, id.data, input.data)
   if (!payment) {
     throw createError({ statusCode: 409, statusMessage: 'Check import eligibility, remaining advance, and existing submission' })
   }
