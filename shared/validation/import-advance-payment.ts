@@ -12,6 +12,7 @@ export const decideCashImportAdvanceSchema = z.strictObject({
 export const importAdvanceLookupSchema = z.object({
   reference: z.string().trim().toUpperCase().regex(/^IMP-[1-9]\d{3}-\d{6}$/),
   page: z.string().regex(/^[1-9]\d{0,5}$/).transform(Number).pipe(z.number().max(100_000)).prefault('1'),
+  stage: z.enum(['advance', 'down_payment']).default('advance'),
 })
 
 function createCashImportPaymentSchema<Stage extends 'advance' | 'down_payment'>(stage: Stage, now: number) {

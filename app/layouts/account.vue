@@ -45,7 +45,7 @@ async function signOut() {
             Imports
           </UButton>
           <UButton v-if="['ceo', 'manager'].includes(session.role)" to="/imports/advances" color="neutral" variant="ghost">
-            Import advances
+            Import payments
           </UButton>
           <UButton v-if="['ceo', 'manager', 'staff'].includes(session.role)" to="/enquiries" color="neutral" variant="ghost">
             Enquiry inbox

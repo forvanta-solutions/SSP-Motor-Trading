@@ -38,9 +38,15 @@ describe('cash advance payment validation', () => {
 })
 
 describe('import advance lookup validation', () => {
-  it('normalizes a complete import reference and defaults to page one', () => {
+  it('normalizes a complete import reference and defaults to advances on page one', () => {
     expect(importAdvanceLookupSchema.parse({ reference: ' imp-2026-000001 ' }))
-      .toEqual({ reference: 'IMP-2026-000001', page: 1 })
+      .toEqual({ reference: 'IMP-2026-000001', page: 1, stage: 'advance' })
+  })
+
+  it('accepts down payments as a separate stage and rejects final balance', () => {
+    const query = { reference: 'IMP-2026-000001', stage: 'down_payment' }
+    expect(importAdvanceLookupSchema.parse(query).stage).toBe('down_payment')
+    expect(importAdvanceLookupSchema.safeParse({ ...query, stage: 'final_balance' }).success).toBe(false)
   })
 
   it('rejects partial references and repeated page parameters', () => {

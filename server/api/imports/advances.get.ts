@@ -4,7 +4,7 @@ import { importPaymentDecisions } from '../../../database/schema/import-payment-
 import { importPayments } from '../../../database/schema/import-payments'
 import { vehicleImports } from '../../../database/schema/vehicle-imports'
 import { importAdvanceLookupSchema } from '../../../shared/validation/import-advance-payment'
-import { importAdvanceCollectionSql } from '../../services/imports/import-advance-collection-sql'
+import { importAdvanceCollectionSql, importDownPaymentCollectionSql } from '../../services/imports/import-advance-collection-sql'
 import { importPaymentNetAmountSql } from '../../services/imports/import-payment-net-amount-sql'
 import { requireLocalRole } from '../../utils/local-role-guard'
 
@@ -18,7 +18,7 @@ export default defineEventHandler(async (event) => {
   }
   setResponseHeader(event, 'Cache-Control', 'private, no-store')
 
-  const { reference, page } = query.data
+  const { reference, page, stage } = query.data
   const eligibleImport = and(
     eq(vehicleImports.reference, reference),
     eq(vehicleImports.type, 'customer_specific'),
@@ -32,12 +32,13 @@ export default defineEventHandler(async (event) => {
       status: vehicleImports.status,
       cancelledAt: vehicleImports.cancelledAt,
       canCollectAdvance: sql<boolean>`${sql.raw(importAdvanceCollectionSql)}`.mapWith(Boolean),
-      requiredMinor: customerImportTerms.advanceMinor,
+      canCollectDownPayment: sql<boolean>`${sql.raw(importAdvanceCollectionSql)} AND ${sql.raw(importDownPaymentCollectionSql)}`.mapWith(Boolean),
+      requiredMinor: stage === 'advance' ? customerImportTerms.advanceMinor : customerImportTerms.downPaymentMinor,
       verifiedMinor: sql<number>`COALESCE(SUM(CASE WHEN ${importPayments.status} = 'verified' THEN ${sql.raw(importPaymentNetAmountSql)} END), 0)`.mapWith(Number),
       pendingMinor: sql<number>`COALESCE(SUM(CASE WHEN ${importPayments.status} = 'pending' THEN ${importPayments.amountMinor} END), 0)`.mapWith(Number),
     }).from(vehicleImports)
       .innerJoin(customerImportTerms, eq(customerImportTerms.importId, vehicleImports.id))
-      .leftJoin(importPayments, and(eq(importPayments.importId, vehicleImports.id), eq(importPayments.stage, 'advance')))
+      .leftJoin(importPayments, and(eq(importPayments.importId, vehicleImports.id), eq(importPayments.stage, stage)))
       .where(eligibleImport)
       .groupBy(vehicleImports.id),
     db.select({
@@ -51,7 +52,7 @@ export default defineEventHandler(async (event) => {
     }).from(importPayments)
       .innerJoin(vehicleImports, eq(vehicleImports.id, importPayments.importId))
       .leftJoin(importPaymentDecisions, eq(importPaymentDecisions.paymentId, importPayments.id))
-      .where(and(eligibleImport, eq(importPayments.stage, 'advance')))
+      .where(and(eligibleImport, eq(importPayments.stage, stage)))
       .orderBy(desc(importPayments.recordedAt), desc(importPayments.id))
       .limit(pageSize + 1)
       .offset((page - 1) * pageSize),
@@ -61,7 +62,7 @@ export default defineEventHandler(async (event) => {
   }
 
   return {
-    import: { ...summary, remainingMinor: summary.requiredMinor - summary.verifiedMinor },
+    import: { ...summary, stage, remainingMinor: summary.requiredMinor - summary.verifiedMinor },
     payments: rows.slice(0, pageSize),
     hasNextPage: rows.length > pageSize,
   }
