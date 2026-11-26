@@ -61,6 +61,12 @@ export async function confirmSale(db: Database, sessionId: string, saleId: strin
             WHERE transfer.sale_id = sales.id AND import_payments.import_id = sales.import_id
               AND import_payments.stage = 'advance' AND import_payments.status = 'verified'
           ), 0)
+          AND sales.down_payment_minor >= COALESCE((
+            SELECT SUM(${importPaymentNetAmountSql}) FROM sale_import_payment_transfers AS transfer
+            JOIN import_payments ON import_payments.id = transfer.payment_id
+            WHERE transfer.sale_id = sales.id AND import_payments.import_id = sales.import_id
+              AND import_payments.stage = 'down_payment' AND import_payments.status = 'verified'
+          ), 0)
           AND NOT EXISTS (
             SELECT 1 FROM import_payments AS payment
             WHERE payment.import_id = sales.import_id AND payment.status = 'verified'

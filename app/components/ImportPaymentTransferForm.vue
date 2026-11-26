@@ -3,7 +3,7 @@ import { formatLkrMinorUnits } from '../../shared/money/lkr'
 import { formatColomboDateInput } from '../../shared/time/colombo'
 import { approveImportPaymentTransferSchema } from '../../shared/validation/sale'
 
-const props = defineProps<{ saleId: string, version: number, remainingMinor: number }>()
+const props = defineProps<{ saleId: string, version: number, remainingAdvanceMinor: number, remainingDownPaymentMinor: number }>()
 const emit = defineEmits<{ close: [], reload: [], transferred: [] }>()
 const page = ref(1)
 const selected = ref<string[]>([])
@@ -15,9 +15,13 @@ const { data, status, error, refresh } = await useFetch(
   () => `/api/sales/${props.saleId}/import-payment-transfer` as const,
   { method: 'GET', query: { page }, server: false },
 )
-const selectedMinor = computed(() => (data.value?.payments ?? [])
+const stageLabels = { advance: 'Advance', down_payment: 'Down payment' }
+const selectedTotals = computed(() => (data.value?.payments ?? [])
   .filter(payment => selected.value.includes(payment.id))
-  .reduce((total, payment) => total + payment.netAmountMinor, 0))
+  .reduce((totals, payment) => {
+    totals[payment.stage] += payment.netAmountMinor
+    return totals
+  }, { advance: 0, down_payment: 0 }))
 
 function canLeave() {
   return !saving.value && (!(selected.value.length || reason.value.trim()) || window.confirm('Discard the unsaved payment selection?'))
@@ -33,11 +37,11 @@ function changePage(next: number) {
 async function submit() {
   if (saving.value || needsReload.value) return
   const input = approveImportPaymentTransferSchema.safeParse({ version: props.version, paymentIds: selected.value, reason: reason.value })
-  if (!input.success || selectedMinor.value > props.remainingMinor) {
-    errorMessage.value = 'Select verified advances within the remaining amount and enter a reason.'
+  if (!input.success || selectedTotals.value.advance > props.remainingAdvanceMinor || selectedTotals.value.down_payment > props.remainingDownPaymentMinor) {
+    errorMessage.value = 'Select verified payments within each remaining stage amount and enter a reason.'
     return
   }
-  if (!window.confirm(`Transfer LKR ${formatLkrMinorUnits(selectedMinor.value)} of verified advances to this sale?`)) return
+  if (!window.confirm(`Transfer ${input.data.paymentIds.length} verified import payment(s) to this sale?`)) return
 
   saving.value = true
   errorMessage.value = ''
@@ -46,7 +50,7 @@ async function submit() {
     emit('transferred')
   } catch {
     needsReload.value = true
-    errorMessage.value = 'Could not confirm the transfer. Reload the sale and check its transferred advance before trying again.'
+    errorMessage.value = 'Could not confirm the transfer. Reload the sale and check its transferred payments before trying again.'
   } finally {
     saving.value = false
   }
@@ -55,7 +59,7 @@ async function submit() {
 
 <template>
   <UCard>
-    <template #header><h2 class="font-semibold">Transfer verified import advances</h2></template>
+    <template #header><h2 class="font-semibold">Transfer verified import payments</h2></template>
     <p v-if="status === 'idle' || status === 'pending'" role="status">Loading eligible payments…</p>
     <div v-else-if="error" class="space-y-2">
       <p role="alert">Could not load eligible payments.</p>
@@ -68,12 +72,13 @@ async function submit() {
         <label v-for="payment in data.payments" :key="payment.id" class="flex items-start gap-2">
           <input v-model="selected" type="checkbox" :value="payment.id">
           <span>
-            {{ payment.reference }} · {{ payment.receiptReference }} · LKR {{ formatLkrMinorUnits(payment.amountMinor) }}
+            {{ stageLabels[payment.stage] }} · {{ payment.reference }} · {{ payment.receiptReference }} · LKR {{ formatLkrMinorUnits(payment.amountMinor) }}
             <template v-if="payment.netAmountMinor !== payment.amountMinor"> · LKR {{ formatLkrMinorUnits(payment.netAmountMinor) }} net</template>
             · {{ formatColomboDateInput(payment.paidAt) }}
           </span>
         </label>
-        <p>Selected net LKR {{ formatLkrMinorUnits(selectedMinor) }} of LKR {{ formatLkrMinorUnits(remainingMinor) }} remaining to transfer.</p>
+        <p>Advance selected LKR {{ formatLkrMinorUnits(selectedTotals.advance) }} of LKR {{ formatLkrMinorUnits(remainingAdvanceMinor) }} remaining.</p>
+        <p v-if="data.payments.some(payment => payment.stage === 'down_payment')">Down payment selected LKR {{ formatLkrMinorUnits(selectedTotals.down_payment) }} of LKR {{ formatLkrMinorUnits(remainingDownPaymentMinor) }} remaining.</p>
         <UFormField label="Approval reason" required>
           <UTextarea v-model="reason" class="w-full" :maxlength="500" required />
         </UFormField>

@@ -19,6 +19,6 @@ export default defineEventHandler(async (event) => {
     })
   }
   const result = await approveImportPaymentTransfer(db, session.id, id.data, input.data)
-  if (!result) throw createError({ statusCode: 409, statusMessage: 'Check the sale, payment eligibility, existing transfers, and agreed advance' })
+  if (!result) throw createError({ statusCode: 409, statusMessage: 'Check the sale, payment eligibility, existing transfers, and remaining stage targets' })
   return result
 })

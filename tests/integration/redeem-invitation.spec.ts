@@ -717,6 +717,14 @@ it('transfers verified original import advances once and rejects mixed eligibili
     id: crypto.randomUUID(), saleId, saleVersion: 1, previousUploadVersion: 0,
     signedAt: now, objectKey: 'sale-agreements/synthetic-linked.pdf', sizeBytes: 100,
   })).toMatchObject({ uploadVersion: 1 })
+  const downPaymentId = crypto.randomUUID()
+  await db.insert(importPayments).values({
+    ...payment, id: downPaymentId, reference: 'PAY-2025-999995', stage: 'down_payment', amountMinor: 7, status: 'verified',
+  })
+  await db.insert(importPaymentDecisions).values({
+    id: crypto.randomUUID(), paymentId: downPaymentId, decision: 'verify', reason: 'Synthetic down payment verification',
+    receiptReference: 'REC-2025-999995', decidedBy: userId, decidedAt: now,
+  })
   const installments = [
     { amountMinor: 10, paymentReference: 'PAY-2025-999998', receiptReference: 'REC-2025-999998', canConfirm: false },
     { amountMinor: 5, paymentReference: 'PAY-2025-999999', receiptReference: 'REC-2025-999999', canConfirm: true },
@@ -730,11 +738,12 @@ it('transfers verified original import advances once and rejects mixed eligibili
       id: crypto.randomUUID(), paymentId, decision: 'verify', reason: 'Synthetic verification',
       receiptReference: installment.receiptReference, decidedBy: userId, decidedAt: now,
     })
-    expect(await approveImportPaymentTransfer(db, sessionId, saleId, { ...transfer, paymentIds: [paymentId] }))
-      .toEqual({ saleId, transferred: 1 })
+    const paymentIds = installment.canConfirm ? [paymentId] : [paymentId, downPaymentId]
+    expect(await approveImportPaymentTransfer(db, sessionId, saleId, { ...transfer, paymentIds }))
+      .toEqual({ saleId, transferred: paymentIds.length })
     expect(Boolean(await confirmSale(db, sessionId, saleId, 1))).toBe(installment.canConfirm)
   }
-  expect(await saleVerifiedPaymentTotals(db, saleId)).toMatchObject({ advanceMinor: 30, grossMinor: '35', refundMinor: '5' })
+  expect(await saleVerifiedPaymentTotals(db, saleId)).toMatchObject({ advanceMinor: 30, downPaymentMinor: 7, grossMinor: '42', refundMinor: '5' })
   const confirmedInvoice = await findSaleInvoiceVersion(db, saleId)
   expect(confirmedInvoice).toMatchObject({ version: 1 })
   expect(await decideCashImportPayment(db, sessionId, importId, pendingId, {
@@ -760,7 +769,7 @@ it('transfers verified original import advances once and rejects mixed eligibili
   expect(await saleVerifiedPaymentTotals(db, saleId)).toMatchObject({ advanceMinor: 28 })
   expect(await approveImportPaymentTransfer(db, sessionId, saleId, { ...transfer, paymentIds: [replacement.id] }))
     .toEqual({ saleId, transferred: 1 })
-  expect(await saleVerifiedPaymentTotals(db, saleId)).toMatchObject({ advanceMinor: 30, grossMinor: '37', refundMinor: '7' })
+  expect(await saleVerifiedPaymentTotals(db, saleId)).toMatchObject({ advanceMinor: 30, downPaymentMinor: 7, grossMinor: '44', refundMinor: '7' })
   expect(await findSaleInvoiceVersion(db, saleId)).toEqual(confirmedInvoice)
 }, 15_000)
 

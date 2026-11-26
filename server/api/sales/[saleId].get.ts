@@ -81,9 +81,16 @@ export default defineEventHandler(async (event) => {
     hasImportPaymentTransfers: sql<boolean>`EXISTS (
       SELECT 1 FROM ${saleImportPaymentTransfers} WHERE ${saleImportPaymentTransfers.saleId} = ${sales.id}
     )`.mapWith(Boolean),
+    transferredDownPaymentMinor: sql<number>`COALESCE((
+      SELECT SUM(${sql.raw(importPaymentNetAmountSql)}) FROM ${saleImportPaymentTransfers}
+      JOIN ${importPayments} ON ${importPayments.id} = ${saleImportPaymentTransfers.paymentId}
+      WHERE ${saleImportPaymentTransfers.saleId} = ${sales.id} AND ${importPayments.importId} = ${sales.importId}
+        AND ${importPayments.stage} = 'down_payment' AND ${importPayments.status} = 'verified'
+    ), 0)`.mapWith(Number),
     hasUntransferredVerifiedImportPayments: sql<boolean>`EXISTS (
       SELECT 1 FROM ${importPayments}
       WHERE ${importPayments.importId} = ${sales.importId} AND ${importPayments.status} = 'verified'
+        AND (${importPayments.stage} = 'advance' OR NOT EXISTS (SELECT 1 FROM sale_confirmations WHERE sale_id = ${sales.id}))
         AND NOT EXISTS (
           SELECT 1 FROM ${saleImportPaymentTransfers}
           WHERE ${saleImportPaymentTransfers.paymentId} = ${importPayments.id}
@@ -178,7 +185,7 @@ export default defineEventHandler(async (event) => {
     canFinalizeCancellation: session.role === 'ceo' && cancellationSettlement !== null
       && !cancellationSettlement.pendingPayments && !cancellationSettlement.unsettledPayments && !cancellationSettlement.unresolvedRefunds,
     cancellationSettlement,
-    canTransferAdvance: session.role === 'ceo' && (sale.status === 'draft' || sale.status === 'confirmed') && sale.canReviewDraft
+    canTransferImportPayments: session.role === 'ceo' && (sale.status === 'draft' || sale.status === 'confirmed') && sale.canReviewDraft
       && sale.importReference !== null && sale.hasUntransferredVerifiedImportPayments,
     decisions,
     agreement: agreement ?? null,
@@ -206,6 +213,7 @@ export default defineEventHandler(async (event) => {
       ...(requiresNegotiatedPriceApproval ? [{ label: 'CEO negotiated price approval', met: negotiatedPriceApproved }] : []),
       ...(sale.importReference ? [
         { label: 'Required advance transferred', met: sale.transferredAdvanceMinor === sale.advanceMinor },
+        { label: 'Transferred down payments within the agreed target', met: sale.transferredDownPaymentMinor <= sale.downPaymentMinor },
         { label: 'All verified import payments transferred', met: !sale.hasUntransferredVerifiedImportPayments },
       ] : []),
       ...(sale.hasRepresentative ? [{ label: 'Applicable commission policy', met: false }] : []),

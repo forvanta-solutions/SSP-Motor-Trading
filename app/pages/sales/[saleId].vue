@@ -95,8 +95,8 @@ async function reloadSale() {
   await refresh()
 }
 
-async function advanceTransferred() {
-  notice.value = 'Import advances transferred to the sale.'
+async function importPaymentsTransferred() {
+  notice.value = 'Import payments transferred to the sale.'
   await Promise.all([reloadSale(), refreshNuxtData(`sale-payment-history:${saleId.value}`)])
 }
 
@@ -453,21 +453,23 @@ async function finalizeCancellation() {
         @reload="reloadSale"
         @close="agreementOpen = false"
       />
-      <UCard v-if="sale.importReference && (!sale.paymentTargets || sale.canTransferAdvance)">
-        <template #header><h2 class="font-semibold">Import advance transfer</h2></template>
-        <p>Net LKR {{ formatLkrMinorUnits(sale.transferredAdvanceMinor) }} transferred of LKR {{ formatLkrMinorUnits(sale.advanceMinor) }} required.</p>
-        <UButton v-if="sale.canTransferAdvance && !transferOpen" class="mt-3" variant="outline" :disabled="draftFormOpen || saving || reloadRequired || priceRevisionOpen || revisionEvidenceOpen || rejectionOpen" @click="transferOpen = true">
-          Select verified advances
+      <UCard v-if="sale.importReference && (!sale.paymentTargets || sale.canTransferImportPayments)">
+        <template #header><h2 class="font-semibold">Import payment transfers</h2></template>
+        <p>Advance transferred LKR {{ formatLkrMinorUnits(sale.transferredAdvanceMinor) }} of LKR {{ formatLkrMinorUnits(sale.advanceMinor) }} required.</p>
+        <p v-if="sale.status === 'draft'">Down payment transferred LKR {{ formatLkrMinorUnits(sale.transferredDownPaymentMinor) }} of LKR {{ formatLkrMinorUnits(sale.downPaymentMinor) }} agreed.</p>
+        <UButton v-if="sale.canTransferImportPayments && !transferOpen" class="mt-3" variant="outline" :disabled="draftFormOpen || saving || reloadRequired || priceRevisionOpen || revisionEvidenceOpen || rejectionOpen" @click="transferOpen = true">
+          Select verified payments
         </UButton>
       </UCard>
-      <ImportAdvanceTransferForm
+      <ImportPaymentTransferForm
         v-if="transferOpen"
         :sale-id="sale.id"
         :version="sale.version"
-        :remaining-minor="sale.advanceMinor - sale.transferredAdvanceMinor"
+        :remaining-advance-minor="Math.max(0, sale.advanceMinor - sale.transferredAdvanceMinor)"
+        :remaining-down-payment-minor="Math.max(0, sale.downPaymentMinor - sale.transferredDownPaymentMinor)"
         @close="transferOpen = false"
         @reload="reloadSale"
-        @transferred="advanceTransferred"
+        @transferred="importPaymentsTransferred"
       />
       <UCard v-if="sale.status === 'draft'">
         <template #header><h2 class="font-semibold">Confirmation checklist</h2></template>

@@ -4,6 +4,7 @@ import { importPaymentDecisions } from '../../../../database/schema/import-payme
 import { importPayments } from '../../../../database/schema/import-payments'
 import { saleImportPaymentTransfers } from '../../../../database/schema/sale-import-payment-transfers'
 import { saleCancellationAuthorizations } from '../../../../database/schema/sale-cancellation-authorizations'
+import { saleConfirmations } from '../../../../database/schema/sale-confirmations'
 import { sales } from '../../../../database/schema/sales'
 import { vehicleAllocations } from '../../../../database/schema/vehicle-allocations'
 import { vehicleImports } from '../../../../database/schema/vehicle-imports'
@@ -20,9 +21,10 @@ export default defineEventHandler(async (event) => {
   if (!id.success || !page.success) throw createError({ statusCode: 400, statusMessage: 'Invalid sale ID or page' })
   setResponseHeader(event, 'Cache-Control', 'private, no-store')
 
-  const sale = await db.select({ importId: sales.importId }).from(sales)
+  const sale = await db.select({ importId: sales.importId, confirmationId: saleConfirmations.saleId }).from(sales)
     .innerJoin(vehicleImports, eq(vehicleImports.id, sales.importId))
     .leftJoin(saleCancellationAuthorizations, eq(saleCancellationAuthorizations.saleId, sales.id))
+    .leftJoin(saleConfirmations, eq(saleConfirmations.saleId, sales.id))
     .innerJoin(vehicleAllocations, and(
       eq(vehicleAllocations.vehicleId, sales.vehicleId),
       eq(vehicleAllocations.ownerType, 'sale'),
@@ -41,13 +43,14 @@ export default defineEventHandler(async (event) => {
     reference: importPayments.reference,
     receiptReference: importPaymentDecisions.receiptReference,
     amountMinor: importPayments.amountMinor,
+    stage: importPayments.stage,
     netAmountMinor: sql<number>`${sql.raw(importPaymentNetAmountSql)}`.mapWith(Number),
     paidAt: importPayments.paidAt,
   }).from(importPayments)
     .innerJoin(importPaymentDecisions, eq(importPaymentDecisions.paymentId, importPayments.id))
     .leftJoin(saleImportPaymentTransfers, eq(saleImportPaymentTransfers.paymentId, importPayments.id))
     .where(and(
-      eq(importPayments.importId, sale.importId), eq(importPayments.stage, 'advance'),
+      eq(importPayments.importId, sale.importId), sale.confirmationId === null ? undefined : eq(importPayments.stage, 'advance'),
       eq(importPayments.payer, 'customer'), eq(importPayments.status, 'verified'),
       eq(importPaymentDecisions.decision, 'verify'), isNotNull(importPaymentDecisions.receiptReference),
       isNull(saleImportPaymentTransfers.paymentId),
