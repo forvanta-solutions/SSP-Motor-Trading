@@ -4,10 +4,7 @@ import { positiveLkrAmountSchema } from './lkr-amount'
 
 const optionalNote = z.string().trim().max(500).transform(value => value || null).nullish()
 
-export const decideCashImportAdvanceSchema = z.strictObject({
-  decision: z.enum(['verify', 'reject']),
-  reason: z.string().trim().min(1).max(500),
-})
+export { decideSalePaymentSchema as decideImportPaymentSchema } from './sale-payment'
 
 export const importAdvanceLookupSchema = z.object({
   reference: z.string().trim().toUpperCase().regex(/^IMP-[1-9]\d{3}-\d{6}$/),
@@ -15,14 +12,16 @@ export const importAdvanceLookupSchema = z.object({
   stage: z.enum(['advance', 'down_payment']).default('advance'),
 })
 
-function createCashImportPaymentSchema<Stage extends 'advance' | 'down_payment'>(stage: Stage, now: number) {
+function createImportPaymentSchema<Stage extends 'advance' | 'down_payment', Method extends 'cash' | 'bank_transfer' | 'cheque'>(
+  stage: z.ZodType<Stage>, method: z.ZodType<Method>, now: number,
+) {
   const today = formatColomboDateInput(now)
 
   return z.strictObject({
     submissionId: z.uuid(),
-    stage: z.literal(stage),
+    stage,
     payer: z.literal('customer'),
-    method: z.literal('cash'),
+    method,
     amount: positiveLkrAmountSchema,
     paymentDate: z.iso.date(),
     backdateReason: optionalNote,
@@ -39,9 +38,13 @@ function createCashImportPaymentSchema<Stage extends 'advance' | 'down_payment'>
 }
 
 export function createCashImportAdvanceSchema(now = Date.now()) {
-  return createCashImportPaymentSchema('advance', now)
+  return createImportPaymentSchema(z.literal('advance'), z.literal('cash'), now)
 }
 
 export function createCashImportDownPaymentSchema(now = Date.now()) {
-  return createCashImportPaymentSchema('down_payment', now)
+  return createImportPaymentSchema(z.literal('down_payment'), z.literal('cash'), now)
+}
+
+export function createNonCashImportPaymentSchema(now = Date.now()) {
+  return createImportPaymentSchema(z.enum(['advance', 'down_payment']), z.enum(['bank_transfer', 'cheque']), now)
 }

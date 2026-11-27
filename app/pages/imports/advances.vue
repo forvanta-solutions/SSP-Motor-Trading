@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { formatLkrMinorUnits } from '../../../shared/money/lkr'
 import { businessTimeZone, formatColomboDateInput } from '../../../shared/time/colombo'
-import { createCashImportAdvanceSchema, createCashImportDownPaymentSchema, decideCashImportAdvanceSchema, importAdvanceLookupSchema } from '../../../shared/validation/import-advance-payment'
+import { createCashImportAdvanceSchema, createCashImportDownPaymentSchema, decideImportPaymentSchema, importAdvanceLookupSchema } from '../../../shared/validation/import-advance-payment'
 
 definePageMeta({ layout: 'account' })
 useSeoMeta({ title: 'Import payments', robots: 'noindex, nofollow' })
@@ -131,7 +131,7 @@ async function decidePayment() {
   if (!draft || !importOrder?.canCollectAdvance || !canView.value || saving.value || needsReload.value) return
   if (draft.decision === 'verify' && !canCollect.value) return
 
-  const input = decideCashImportAdvanceSchema.safeParse({ decision: draft.decision, reason: draft.reason })
+  const input = decideImportPaymentSchema.safeParse({ decision: draft.decision, reason: draft.reason })
   if (!input.success) {
     formError.value = 'Enter a decision reason of up to 500 characters.'
     return

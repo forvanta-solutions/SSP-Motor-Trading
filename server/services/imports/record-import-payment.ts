@@ -1,14 +1,15 @@
 import type { drizzle } from 'drizzle-orm/d1'
 import type { z } from 'zod'
-import type { createCashImportAdvanceSchema, createCashImportDownPaymentSchema } from '../../../shared/validation/import-advance-payment'
+import type { createCashImportAdvanceSchema, createCashImportDownPaymentSchema, createNonCashImportPaymentSchema } from '../../../shared/validation/import-advance-payment'
 import { allocateReference } from '../references/allocate-reference'
 import { importAdvanceCollectionSql, importDownPaymentCollectionSql } from './import-advance-collection-sql'
 import { importPaymentNetAmountSql } from './import-payment-net-amount-sql'
 
 type Database = ReturnType<typeof drizzle>
-type CashPayment = z.output<ReturnType<typeof createCashImportAdvanceSchema | typeof createCashImportDownPaymentSchema>>
+type ImportPayment = z.output<ReturnType<typeof createCashImportAdvanceSchema | typeof createCashImportDownPaymentSchema | typeof createNonCashImportPaymentSchema>>
 
-export async function recordCashImportPayment(db: Database, sessionId: string, importId: string, input: CashPayment) {
+export async function recordImportPayment(db: Database, sessionId: string, importId: string, input: ImportPayment, evidenceKey: string | null = null) {
+  if (input.method !== 'cash' && !evidenceKey) return null
   const paidAt = Date.parse(`${input.paymentDate}T00:00:00+05:30`)
   const reference = await allocateReference(db, 'PAY')
   const now = Date.now()
@@ -42,12 +43,12 @@ export async function recordCashImportPayment(db: Database, sessionId: string, i
     binding.prepare(`
       INSERT INTO import_payments (
         id, reference, import_id, stage, payer, method, amount_minor, paid_at,
-        backdate_reason, transaction_reference, notes, recorded_by, recorded_at
+        backdate_reason, transaction_reference, notes, evidence_object_key, recorded_by, recorded_at
       )
-      SELECT entity_id, ?, ?, ?, 'customer', 'cash', ?, ?, ?, ?, ?, actor_id, occurred_at
+      SELECT entity_id, ?, ?, ?, 'customer', ?, ?, ?, ?, ?, ?, ?, actor_id, occurred_at
       FROM business_audit_events WHERE id = ?
-    `).bind(reference, importId, input.stage, input.amountMinor, paidAt, input.backdateReason ?? null,
-      input.transactionReference ?? null, input.notes ?? null, eventId),
+    `).bind(reference, importId, input.stage, input.method, input.amountMinor, paidAt, input.backdateReason ?? null,
+      input.transactionReference ?? null, input.notes ?? null, evidenceKey, eventId),
   ])
 
   return created.meta.changes === 1

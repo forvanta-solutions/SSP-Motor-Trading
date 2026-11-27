@@ -68,8 +68,8 @@ import { revokeImportTracking } from '../../server/services/imports/revoke-impor
 import { customerImportAgreements } from '../../database/schema/customer-import-agreements'
 import { importPayments } from '../../database/schema/import-payments'
 import { importPaymentDecisions } from '../../database/schema/import-payment-decisions'
-import { decideCashImportPayment } from '../../server/services/imports/decide-cash-import-payment'
-import { recordCashImportPayment } from '../../server/services/imports/record-cash-import-payment'
+import { decideImportPayment } from '../../server/services/imports/decide-import-payment'
+import { recordImportPayment } from '../../server/services/imports/record-import-payment'
 import { recordCustomerImportAgreement } from '../../server/services/imports/record-customer-import-agreement'
 import { decideImportOrder } from '../../server/services/imports/decide-import-order'
 import { createCustomerImport } from '../../server/services/imports/create-customer-import'
@@ -746,7 +746,7 @@ it('transfers verified original import advances once and rejects mixed eligibili
   expect(await saleVerifiedPaymentTotals(db, saleId)).toMatchObject({ advanceMinor: 30, downPaymentMinor: 7, grossMinor: '42', refundMinor: '5' })
   const confirmedInvoice = await findSaleInvoiceVersion(db, saleId)
   expect(confirmedInvoice).toMatchObject({ version: 1 })
-  expect(await decideCashImportPayment(db, sessionId, importId, pendingId, {
+  expect(await decideImportPayment(db, sessionId, importId, pendingId, {
     decision: 'reject', reason: 'Synthetic stale installment rejected',
   })).toMatchObject({ status: 'rejected' })
   const confirmedRefund = await authorizePaymentRefund(db, sessionId, {
@@ -760,11 +760,11 @@ it('transfers verified original import advances once and rejects mixed eligibili
   expect(await decidePaymentRefund(db, sessionId, confirmedRefund.id, { decision: 'verify', reason: 'Synthetic refund verified' }))
     .toMatchObject({ decision: 'verify' })
   expect(await saleVerifiedPaymentTotals(db, saleId)).toMatchObject({ advanceMinor: 28 })
-  const replacement = await recordCashImportPayment(db, sessionId, importId, {
+  const replacement = await recordImportPayment(db, sessionId, importId, {
     submissionId: crypto.randomUUID(), stage: 'advance', payer: 'customer', method: 'cash', amountMinor: 2, paymentDate,
   })
   if (!replacement) throw new Error('Expected replacement advance on a confirmed linked sale')
-  expect(await decideCashImportPayment(db, sessionId, importId, replacement.id, { decision: 'verify', reason: 'Synthetic replacement verified' }))
+  expect(await decideImportPayment(db, sessionId, importId, replacement.id, { decision: 'verify', reason: 'Synthetic replacement verified' }))
     .toMatchObject({ status: 'verified' })
   expect(await saleVerifiedPaymentTotals(db, saleId)).toMatchObject({ advanceMinor: 28 })
   expect(await approveImportPaymentTransfer(db, sessionId, saleId, { ...transfer, paymentIds: [replacement.id] }))
@@ -986,17 +986,17 @@ it('confirms eligible customer-specific imports and guards cash advance recordin
   const first = { ...payment, submissionId: crypto.randomUUID() }
   const second = { ...payment, submissionId: crypto.randomUUID() }
   const payments = await Promise.all([
-    recordCashImportPayment(db, sessionId, draft.id, first),
-    recordCashImportPayment(db, sessionId, draft.id, second),
+    recordImportPayment(db, sessionId, draft.id, first),
+    recordImportPayment(db, sessionId, draft.id, second),
   ])
   const winner = payments.find(result => result !== null)
   expect(payments.filter(Boolean)).toHaveLength(1)
   if (!winner) throw new Error('Expected one pending advance')
   expect(winner.reference).toMatch(/^PAY-\d{4}-\d{6}$/)
-  expect(await recordCashImportPayment(db, sessionId, draft.id, {
+  expect(await recordImportPayment(db, sessionId, draft.id, {
     ...payment, amountMinor: 200_000_000, submissionId: winner.id,
   })).toBeNull()
-  expect(await recordCashImportPayment(db, sessionId, draft.id, {
+  expect(await recordImportPayment(db, sessionId, draft.id, {
     ...payment, amountMinor: 200_000_000, submissionId: crypto.randomUUID(),
   })).toMatchObject({ status: 'pending' })
   const savedPayments = await db.select().from(importPayments).where(eq(importPayments.importId, draft.id))
@@ -1008,11 +1008,11 @@ it('confirms eligible customer-specific imports and guards cash advance recordin
 
   const verify = { decision: 'verify', reason: 'Cash confirmed' } as const
   await db.update(users).set({ role: 'manager' }).where(eq(users.id, userId))
-  expect(await decideCashImportPayment(db, sessionId, draft.id, winner.id, verify)).toBeNull()
+  expect(await decideImportPayment(db, sessionId, draft.id, winner.id, verify)).toBeNull()
   await db.update(users).set({ role: 'ceo' }).where(eq(users.id, userId))
   const verifications = await Promise.all([
-    decideCashImportPayment(db, sessionId, draft.id, winner.id, verify),
-    decideCashImportPayment(db, sessionId, draft.id, winner.id, verify),
+    decideImportPayment(db, sessionId, draft.id, winner.id, verify),
+    decideImportPayment(db, sessionId, draft.id, winner.id, verify),
   ])
   const receiptReference = winner.reference.replace(/^PAY-/, 'REC-')
   expect(verifications.filter(Boolean)).toEqual([{ id: winner.id, status: 'verified', receiptReference }])
@@ -1021,7 +1021,7 @@ it('confirms eligible customer-specific imports and guards cash advance recordin
 
   const remainingPayment = savedPayments.find(row => row.id !== winner.id)
   if (!remainingPayment) throw new Error('Expected a second payment')
-  expect(await decideCashImportPayment(db, sessionId, draft.id, remainingPayment.id, {
+  expect(await decideImportPayment(db, sessionId, draft.id, remainingPayment.id, {
     decision: 'reject', reason: 'Cash could not be confirmed',
   })).toEqual({ id: remainingPayment.id, status: 'rejected', receiptReference: null })
   expect(await db.select().from(importPayments).where(eq(importPayments.id, winner.id)).get())
@@ -1037,24 +1037,29 @@ it('confirms eligible customer-specific imports and guards cash advance recordin
     vehicle: { branchId, make: 'Synthetic Import', model: draft.id },
   }
   const importDownPayment = {
-    ...payment, stage: 'down_payment', submissionId: crypto.randomUUID(), amountMinor: 100,
+    ...payment, stage: 'down_payment', method: 'cheque', submissionId: crypto.randomUUID(), amountMinor: 100,
   } as const
-  const recordedDownPayment = await recordCashImportPayment(db, sessionId, draft.id, importDownPayment)
+  expect(await recordImportPayment(db, sessionId, draft.id, importDownPayment)).toBeNull()
+  const recordedDownPayment = await recordImportPayment(db, sessionId, draft.id, importDownPayment, 'import-payment-evidence/synthetic-cheque.pdf')
   if (!recordedDownPayment) throw new Error('Expected a separate down payment installment')
-  expect(await decideCashImportPayment(db, sessionId, draft.id, recordedDownPayment.id, verify))
+  expect(await decideImportPayment(db, sessionId, draft.id, recordedDownPayment.id, verify)).toBeNull()
+  expect(await decideImportPayment(db, sessionId, draft.id, recordedDownPayment.id, { ...verify, chequeClearedDate: '2099-01-01' })).toBeNull()
+  expect(await decideImportPayment(db, sessionId, draft.id, recordedDownPayment.id, { ...verify, chequeClearedDate: purchase.purchaseDate }))
     .toMatchObject({ status: 'verified', receiptReference: recordedDownPayment.reference.replace(/^PAY-/, 'REC-') })
+  expect(await db.select().from(importPaymentDecisions).where(eq(importPaymentDecisions.paymentId, recordedDownPayment.id)).get())
+    .toMatchObject({ chequeClearedAt: Date.parse(`${purchase.purchaseDate}T00:00:00+05:30`) })
   expect(await db.select().from(importPayments).where(eq(importPayments.id, recordedDownPayment.id)).get())
     .toMatchObject({ stage: 'down_payment', amountMinor: 100, status: 'verified' })
-  expect(await recordCashImportPayment(db, sessionId, draft.id, {
-    ...importDownPayment, submissionId: crypto.randomUUID(), amountMinor: input.downPaymentMinor,
+  expect(await recordImportPayment(db, sessionId, draft.id, {
+    ...importDownPayment, method: 'cash', submissionId: crypto.randomUUID(), amountMinor: input.downPaymentMinor,
   })).toBeNull()
   expect(await recordImportPurchase(db, sessionId, draft.id, purchase)).toBeNull()
-  const replacement = await recordCashImportPayment(db, sessionId, draft.id, {
+  const replacement = await recordImportPayment(db, sessionId, draft.id, {
     ...payment, amountMinor: 200_000_000, submissionId: crypto.randomUUID(),
   })
   if (!replacement) throw new Error('Expected a replacement advance')
   expect(await recordImportPurchase(db, sessionId, draft.id, purchase)).toBeNull()
-  expect(await decideCashImportPayment(db, sessionId, draft.id, replacement.id, verify))
+  expect(await decideImportPayment(db, sessionId, draft.id, replacement.id, verify))
     .toMatchObject({ status: 'verified' })
   expect(await recordImportPurchase(db, sessionId, draft.id, { ...purchase, purchaseDate: '2025-01-07' }))
     .toBeNull()
@@ -1069,15 +1074,15 @@ it('confirms eligible customer-specific imports and guards cash advance recordin
   expect(await decidePaymentRefund(db, sessionId, advanceRefund.id, { decision: 'verify', reason: 'Synthetic refund verified' }))
     .toMatchObject({ decision: 'verify' })
   expect(await recordImportPurchase(db, sessionId, draft.id, purchase)).toBeNull()
-  const restoredAdvance = await recordCashImportPayment(db, sessionId, draft.id, {
+  const restoredAdvance = await recordImportPayment(db, sessionId, draft.id, {
     ...payment, amountMinor: 100, submissionId: crypto.randomUUID(), paymentDate: purchase.purchaseDate,
   })
   if (!restoredAdvance) throw new Error('Expected verified refund to reopen the advance stage')
-  expect(await decideCashImportPayment(db, sessionId, draft.id, restoredAdvance.id, verify)).toMatchObject({ status: 'verified' })
+  expect(await decideImportPayment(db, sessionId, draft.id, restoredAdvance.id, verify)).toMatchObject({ status: 'verified' })
   const purchased = await recordImportPurchase(db, sessionId, draft.id, purchase)
   if (!purchased) throw new Error('Expected a customer-specific purchase')
   const postPurchaseAdvance = { ...payment, submissionId: crypto.randomUUID(), amountMinor: 50, paymentDate: purchase.purchaseDate }
-  expect(await recordCashImportPayment(db, sessionId, draft.id, postPurchaseAdvance)).toBeNull()
+  expect(await recordImportPayment(db, sessionId, draft.id, postPurchaseAdvance)).toBeNull()
   const postPurchaseRefund = await authorizePaymentRefund(db, sessionId, {
     submissionId: crypto.randomUUID(), paymentReference: restoredAdvance.reference,
     amountMinor: 50, reason: 'Synthetic advance refund after purchase',
@@ -1088,9 +1093,9 @@ it('confirms eligible customer-specific imports and guards cash advance recordin
   }, 'refund-execution-evidence/synthetic-postpurchase.pdf')).toMatchObject({ status: 'executed' })
   expect(await decidePaymentRefund(db, sessionId, postPurchaseRefund.id, { decision: 'verify', reason: 'Synthetic refund verified' }))
     .toMatchObject({ decision: 'verify' })
-  const postPurchaseReplacement = await recordCashImportPayment(db, sessionId, draft.id, postPurchaseAdvance)
+  const postPurchaseReplacement = await recordImportPayment(db, sessionId, draft.id, postPurchaseAdvance)
   if (!postPurchaseReplacement) throw new Error('Expected post-purchase replacement advance')
-  expect(await decideCashImportPayment(db, sessionId, draft.id, postPurchaseReplacement.id, verify))
+  expect(await decideImportPayment(db, sessionId, draft.id, postPurchaseReplacement.id, verify))
     .toMatchObject({ status: 'verified' })
   expect(await db.select().from(vehicles).where(eq(vehicles.model, draft.id)))
     .toMatchObject([{ id: purchased.vehicleId, availabilityRestriction: 'unavailable', publishedAt: null }])
