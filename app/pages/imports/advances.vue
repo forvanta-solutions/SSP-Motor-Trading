@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { formatLkrMinorUnits } from '../../../shared/money/lkr'
 import { businessTimeZone, formatColomboDateInput } from '../../../shared/time/colombo'
-import { createCashImportAdvanceSchema, createCashImportDownPaymentSchema, decideImportPaymentSchema, importAdvanceLookupSchema } from '../../../shared/validation/import-advance-payment'
+import { createCashImportAdvanceSchema, createCashImportDownPaymentSchema, createNonCashImportPaymentSchema, decideImportPaymentSchema, importAdvanceLookupSchema } from '../../../shared/validation/import-advance-payment'
 
 definePageMeta({ layout: 'account' })
 useSeoMeta({ title: 'Import payments', robots: 'noindex, nofollow' })
@@ -26,14 +26,21 @@ const { data, status, error, execute } = await useFetch('/api/imports/advances',
   watch: false,
 })
 type Payment = NonNullable<typeof data.value>['payments'][number]
-const cashDraft = ref<{ submissionId: string, amount: string, paymentDate: string, backdateReason: string, transactionReference: string, notes: string } | null>(null)
-const decisionDraft = ref<{ payment: Payment, decision: 'verify' | 'reject', reason: string } | null>(null)
+const paymentDraft = ref<{ submissionId: string, method: Payment['method'], amount: string, paymentDate: string, backdateReason: string, transactionReference: string, notes: string } | null>(null)
+const decisionDraft = ref<{ payment: Payment, decision: 'verify' | 'reject', reason: string, clearanceDate: string } | null>(null)
+const evidenceFile = shallowRef<File | null>(null)
+const methodLabels = { cash: 'Cash', bank_transfer: 'Bank transfer', cheque: 'Cheque' }
+const methodOptions = [
+  { label: methodLabels.cash, value: 'cash' },
+  { label: methodLabels.bank_transfer, value: 'bank_transfer' },
+  { label: methodLabels.cheque, value: 'cheque' },
+]
 const refundPaymentReference = ref<string | null>(null)
 const decisionOptions: { label: string, value: 'verify' | 'reject' }[] = [
   { label: 'Verify payment', value: 'verify' },
   { label: 'Reject payment', value: 'reject' },
 ]
-const activeForm = computed(() => Boolean(cashDraft.value || decisionDraft.value || refundPaymentReference.value))
+const activeForm = computed(() => Boolean(paymentDraft.value || decisionDraft.value || refundPaymentReference.value))
 const saving = ref(false)
 const needsReload = ref(false)
 const formError = ref('')
@@ -47,29 +54,31 @@ const stageLabel = computed(() => data.value?.import.stage === 'down_payment' ? 
 const canCollect = computed(() => data.value?.import.stage === 'down_payment'
   ? data.value.import.canCollectDownPayment : !!data.value?.import.canCollectAdvance)
 
-function openCashForm() {
+function openPaymentForm() {
   today.value = formatColomboDateInput(Date.now())
-  cashDraft.value = {
-    submissionId: crypto.randomUUID(), amount: '', paymentDate: today.value,
+  paymentDraft.value = {
+    submissionId: crypto.randomUUID(), method: 'cash', amount: '', paymentDate: today.value,
     backdateReason: '', transactionReference: '', notes: '',
   }
   notice.value = ''
 }
 
 function openDecisionForm(payment: Payment) {
-  decisionDraft.value = { payment, decision: canCollect.value ? 'verify' : 'reject', reason: '' }
+  today.value = formatColomboDateInput(Date.now())
+  decisionDraft.value = { payment, decision: canCollect.value ? 'verify' : 'reject', reason: '', clearanceDate: '' }
   notice.value = ''
 }
 
 function closeForm() {
-  cashDraft.value = null
+  paymentDraft.value = null
+  evidenceFile.value = null
   decisionDraft.value = null
   formError.value = ''
   needsReload.value = false
 }
 
 function canDiscard() {
-  return !saving.value && (!(cashDraft.value || decisionDraft.value) || window.confirm('Discard the open payment form?'))
+  return !saving.value && (!(paymentDraft.value || decisionDraft.value) || window.confirm('Discard the open payment form?'))
 }
 
 onBeforeRouteLeave(canDiscard)
@@ -92,28 +101,59 @@ function handleSaveError(error: unknown) {
     : 'Could not confirm the save. Reload payments and check the payment history before trying again.'
 }
 
-async function recordCashPayment() {
-  const draft = cashDraft.value
+watch(() => paymentDraft.value?.method, (method) => { if (method === 'cash') evidenceFile.value = null })
+
+function selectEvidence(event: Event) {
+  const input = event.currentTarget
+  if (!(input instanceof HTMLInputElement)) return
+  evidenceFile.value = null
+  formError.value = ''
+  const file = input.files?.[0]
+  if (!file) return
+  if (!file.name.toLowerCase().endsWith('.pdf') || file.size === 0 || file.size > 5_000_000) {
+    input.value = ''
+    formError.value = 'Choose a PDF up to 5 MB.'
+    return
+  }
+  evidenceFile.value = file
+}
+
+async function recordPayment() {
+  const draft = paymentDraft.value
   const importOrder = data.value?.import
   if (!draft || !importOrder || !canCollect.value || !canView.value || saving.value || needsReload.value) return
 
-  const body = { ...draft, stage: importOrder.stage, payer: 'customer' as const, method: 'cash' as const }
-  const schema = body.stage === 'down_payment' ? createCashImportDownPaymentSchema() : createCashImportAdvanceSchema()
+  const body = { ...draft, stage: importOrder.stage, payer: 'customer' as const }
+  const schema = body.method !== 'cash' ? createNonCashImportPaymentSchema()
+    : body.stage === 'down_payment' ? createCashImportDownPaymentSchema() : createCashImportAdvanceSchema()
   const input = schema.safeParse(body)
   if (!input.success) {
-    formError.value = input.error.issues[0]?.message ?? 'Check the cash payment details.'
+    formError.value = input.error.issues[0]?.message ?? 'Check the payment details.'
     return
   }
   if (input.data.amountMinor > availableMinor.value) {
     formError.value = 'Enter an amount within the remaining limit for this stage.'
     return
   }
-  if (!window.confirm(`Record this cash ${stageLabel.value} for ${importOrder.reference}?`)) return
+  let upload: FormData | null = null
+  if (body.method !== 'cash') {
+    const file = evidenceFile.value
+    if (!file) {
+      formError.value = 'Attach a PDF as evidence before saving.'
+      return
+    }
+    upload = new FormData()
+    upload.append('details', JSON.stringify(body))
+    upload.append('evidence', file.slice(0, file.size, 'application/pdf'), file.name)
+  }
+  if (!window.confirm(`Record this ${stageLabel.value} for ${importOrder.reference}?`)) return
 
   saving.value = true
   formError.value = ''
   try {
-    const payment = body.stage === 'down_payment'
+    const payment = upload
+      ? await $fetch(`/api/imports/${importOrder.id}/noncash-payment`, { method: 'POST', body: upload, retry: 0 })
+      : body.stage === 'down_payment'
       ? await $fetch(`/api/imports/${importOrder.id}/cash-down-payment`, { method: 'POST', body, retry: 0 })
       : await $fetch(`/api/imports/${importOrder.id}/cash-advance`, { method: 'POST', body, retry: 0 })
     notice.value = `Payment ${payment.reference} recorded and awaiting verification.`
@@ -131,9 +171,13 @@ async function decidePayment() {
   if (!draft || !importOrder?.canCollectAdvance || !canView.value || saving.value || needsReload.value) return
   if (draft.decision === 'verify' && !canCollect.value) return
 
-  const input = decideImportPaymentSchema.safeParse({ decision: draft.decision, reason: draft.reason })
+  const input = decideImportPaymentSchema.safeParse({
+    decision: draft.decision, reason: draft.reason,
+    chequeClearedDate: draft.decision === 'verify' && draft.payment.method === 'cheque' ? draft.clearanceDate : undefined,
+  })
   if (!input.success) {
-    formError.value = 'Enter a decision reason of up to 500 characters.'
+    formError.value = input.error.issues[0]?.path[0] === 'chequeClearedDate'
+      ? 'Enter the cheque clearance date.' : 'Enter a decision reason of up to 500 characters.'
     return
   }
   const action = input.data.decision === 'verify' ? 'Verify' : 'Reject'
@@ -212,31 +256,37 @@ const dateFormatter = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', ti
             <div><dt>Remaining to verify</dt><dd>LKR {{ formatLkrMinorUnits(data.import.remainingMinor) }}</dd></div>
           </dl>
         </UCard>
-        <UButton v-if="canCollect && availableMinor > 0" :disabled="activeForm || saving" @click="openCashForm">
-          Record cash {{ stageLabel }}
+        <UButton v-if="canCollect && availableMinor > 0" :disabled="activeForm || saving" @click="openPaymentForm">
+          Record {{ stageLabel }}
         </UButton>
-        <UCard v-if="cashDraft || decisionDraft">
+        <UCard v-if="paymentDraft || decisionDraft">
           <template #header>
             <h2 class="font-semibold">
-              {{ cashDraft ? `Record cash ${stageLabel}` : `Review ${decisionDraft?.payment.reference}` }}
+              {{ paymentDraft ? `Record ${stageLabel}` : `Review ${decisionDraft?.payment.reference}` }}
             </h2>
           </template>
-          <form v-if="cashDraft" class="space-y-4" @submit.prevent="recordCashPayment">
+          <form v-if="paymentDraft" class="space-y-4" @submit.prevent="recordPayment">
             <fieldset class="grid gap-4 sm:grid-cols-2" :disabled="saving || needsReload">
+              <UFormField label="Payment method" required>
+                <USelect v-model="paymentDraft.method" :items="methodOptions" />
+              </UFormField>
+              <UFormField v-if="paymentDraft.method !== 'cash'" label="Payment evidence PDF" hint="Up to 5 MB" required>
+                <input type="file" accept="application/pdf,.pdf" required @change="selectEvidence">
+              </UFormField>
               <UFormField label="Amount (LKR)" :hint="`Up to LKR ${formatLkrMinorUnits(availableMinor)}`" required>
-                <UInput v-model="cashDraft.amount" inputmode="decimal" :maxlength="17" required />
+                <UInput v-model="paymentDraft.amount" inputmode="decimal" :maxlength="17" required />
               </UFormField>
               <UFormField label="Payment date" hint="Sri Lanka date" required>
-                <UInput v-model="cashDraft.paymentDate" type="date" :max="today" required />
+                <UInput v-model="paymentDraft.paymentDate" type="date" :max="today" required />
               </UFormField>
-              <UFormField v-if="cashDraft.paymentDate && cashDraft.paymentDate < today" label="Backdate reason" required>
-                <UInput v-model="cashDraft.backdateReason" :maxlength="500" required />
+              <UFormField v-if="paymentDraft.paymentDate && paymentDraft.paymentDate < today" label="Backdate reason" required>
+                <UInput v-model="paymentDraft.backdateReason" :maxlength="500" required />
               </UFormField>
               <UFormField label="Transaction reference">
-                <UInput v-model="cashDraft.transactionReference" :maxlength="150" />
+                <UInput v-model="paymentDraft.transactionReference" :maxlength="150" />
               </UFormField>
               <UFormField label="Notes" class="sm:col-span-2">
-                <UTextarea v-model="cashDraft.notes" class="w-full" :maxlength="500" />
+                <UTextarea v-model="paymentDraft.notes" class="w-full" :maxlength="500" />
               </UFormField>
             </fieldset>
             <UButton v-if="!needsReload" type="submit" :loading="saving" :disabled="saving">Save pending payment</UButton>
@@ -246,6 +296,9 @@ const dateFormatter = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', ti
             <fieldset class="space-y-4" :disabled="saving || needsReload">
               <UFormField label="Decision" required>
                 <USelect v-model="decisionDraft.decision" :items="canCollect ? decisionOptions : decisionOptions.filter(option => option.value === 'reject')" />
+              </UFormField>
+              <UFormField v-if="decisionDraft.decision === 'verify' && decisionDraft.payment.method === 'cheque'" label="Cheque clearance date" hint="Sri Lanka date" required>
+                <UInput v-model="decisionDraft.clearanceDate" type="date" :min="formatColomboDateInput(decisionDraft.payment.paidAt)" :max="today" required />
               </UFormField>
               <UFormField label="Decision reason" required>
                 <UTextarea v-model="decisionDraft.reason" class="w-full" :maxlength="500" required />
@@ -267,8 +320,10 @@ const dateFormatter = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', ti
               <p v-if="payment.receiptReference" class="text-sm">Receipt {{ payment.receiptReference }}</p>
             </div>
             <div class="text-sm">
-              <p>LKR {{ formatLkrMinorUnits(payment.amountMinor) }}</p>
+              <p>LKR {{ formatLkrMinorUnits(payment.amountMinor) }} · {{ methodLabels[payment.method] }}</p>
               <p>{{ dateFormatter.format(payment.paidAt) }} (Sri Lanka date)</p>
+              <p v-if="payment.chequeClearedAt !== null">Cheque cleared {{ dateFormatter.format(payment.chequeClearedAt) }}</p>
+              <a v-if="payment.hasEvidence" :href="`/api/imports/${data.import.id}/payments/${payment.id}/evidence`" download class="text-primary underline">Download evidence</a>
             </div>
             <UButton
               v-if="data.import.canCollectAdvance && payment.status === 'pending' && (session?.role === 'ceo' || !payment.recordedByCurrentUser)"

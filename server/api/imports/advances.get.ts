@@ -48,6 +48,9 @@ export default defineEventHandler(async (event) => {
       status: importPayments.status,
       amountMinor: importPayments.amountMinor,
       paidAt: importPayments.paidAt,
+      method: importPayments.method,
+      chequeClearedAt: importPaymentDecisions.chequeClearedAt,
+      hasEvidence: sql<boolean>`${importPayments.evidenceObjectKey} IS NOT NULL`.mapWith(Boolean),
       recordedByCurrentUser: sql<boolean>`${importPayments.recordedBy} = ${session.userId}`.mapWith(Boolean),
     }).from(importPayments)
       .innerJoin(vehicleImports, eq(vehicleImports.id, importPayments.importId))
