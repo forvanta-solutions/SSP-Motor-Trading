@@ -1,7 +1,6 @@
 import { z } from 'zod'
-import { DocumentPreviewFontError } from '../../../services/documents/create-document-preview'
 import { readSalePaymentStatement } from '../../../services/sales/read-sale-payment-statement'
-import { renderSalePaymentStatement } from '../../../services/sales/render-sale-payment-statement'
+import { paymentStatementPdfResponse } from '../../../utils/payment-statement-pdf-response'
 import { requireLocalRole } from '../../../utils/local-role-guard'
 
 export default defineEventHandler(async (event) => {
@@ -12,18 +11,5 @@ export default defineEventHandler(async (event) => {
   const statement = await readSalePaymentStatement(db, id.data)
   if (!statement) throw createError({ statusCode: 404, statusMessage: 'Confirmed sale not found' })
 
-  try {
-    const pdf = await renderSalePaymentStatement(statement)
-    return new Response(new Uint8Array(pdf), {
-      headers: {
-        'Content-Type': 'application/pdf',
-        'Content-Disposition': 'attachment; filename="customer-payment-statement-preview.pdf"',
-        'Cache-Control': 'private, no-store',
-        'X-Content-Type-Options': 'nosniff',
-      },
-    })
-  } catch (error) {
-    if (error instanceof DocumentPreviewFontError) throw createError({ statusCode: 422, statusMessage: error.message })
-    throw error
-  }
+  return paymentStatementPdfResponse(statement)
 })

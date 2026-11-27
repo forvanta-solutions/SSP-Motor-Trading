@@ -36,7 +36,8 @@ import { recordSalePayment } from '../../server/services/sales/record-sale-payme
 import { decideSalePayment } from '../../server/services/sales/decide-sale-payment'
 import { saleVerifiedPaymentTotals } from '../../server/services/sales/sale-verified-payment-totals'
 import { readSalePaymentStatement } from '../../server/services/sales/read-sale-payment-statement'
-import { renderSalePaymentStatement } from '../../server/services/sales/render-sale-payment-statement'
+import { renderPaymentStatement } from '../../server/services/documents/render-payment-statement'
+import { readImportPaymentStatement } from '../../server/services/imports/read-import-payment-statement'
 import { paymentRefundExecutions, paymentRefunds } from '../../database/schema/payment-refunds'
 import { authorizePaymentRefund } from '../../server/services/payments/authorize-payment-refund'
 import { recordRefundExecution } from '../../server/services/payments/record-refund-execution'
@@ -622,7 +623,7 @@ it('creates one direct sale and allocation for competing draft requests and reco
     expect.objectContaining({ kind: 'reversal', amountMinor: -75 }),
     expect.objectContaining({ kind: 'refund', amountMinor: -500_000_000 }),
   ]))
-  expect(new TextDecoder().decode((await renderSalePaymentStatement(statement)).subarray(0, 5))).toBe('%PDF-')
+  expect(new TextDecoder().decode((await renderPaymentStatement(statement)).subarray(0, 5))).toBe('%PDF-')
   expect(await readSaleCancellationSettlement(db, finalDraft.id)).toEqual({
     pendingPayments: true, unsettledPayments: false, unresolvedRefunds: false,
   })
@@ -783,6 +784,7 @@ it('transfers verified original import advances once and rejects mixed eligibili
   expect(await approveImportPaymentTransfer(db, sessionId, saleId, { ...transfer, paymentIds: [replacement.id] }))
     .toEqual({ saleId, transferred: 1 })
   expect(await saleVerifiedPaymentTotals(db, saleId)).toMatchObject({ advanceMinor: 30, downPaymentMinor: 7, grossMinor: '44', refundMinor: '7' })
+  expect(await readImportPaymentStatement(db, importId)).toEqual({ linkedSaleId: saleId })
   const statement = await readSalePaymentStatement(db, saleId)
   expect(statement?.entries.filter(entry => entry.kind === 'payment' && entry.paymentReference === 'PAY-2025-999996')).toEqual([
     expect.objectContaining({ reference: 'REC-2025-999996', stage: 'advance', amountMinor: 20 }),
@@ -1277,6 +1279,10 @@ it('confirms eligible customer-specific imports and guards cash advance recordin
   expect(await db.select().from(vehicleAllocations).where(eq(vehicleAllocations.vehicleId, purchased.vehicleId)).get()).toBeUndefined()
   expect(await db.select().from(vehicleImports).where(eq(vehicleImports.id, draft.id)).get())
     .toMatchObject({ cancelledAt: expect.any(Number), releasedAt: expect.any(Number) })
+  const importStatement = await readImportPaymentStatement(db, draft.id)
+  if (!importStatement || !('statement' in importStatement)) throw new Error('Expected a standalone import statement')
+  expect(importStatement.statement.totals).toMatchObject({ totalMinor: 0, advanceMinor: 0, downPaymentMinor: 0 })
+  expect(importStatement.statement.entries.some(entry => entry.stage === 'down_payment' && entry.kind === 'refund')).toBe(true)
 }, 20_000)
 
 it('records one incoming vehicle for competing company-stock purchases', async () => {

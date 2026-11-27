@@ -1,9 +1,8 @@
 import { formatLkrMinorUnits } from '../../../shared/money/lkr'
 import { businessTimeZone, formatColomboDateInput } from '../../../shared/time/colombo'
-import { createDocumentPreview } from '../documents/create-document-preview'
-import type { readSalePaymentStatement } from './read-sale-payment-statement'
+import { createDocumentPreview } from './create-document-preview'
+import type { PaymentStatement } from '../sales/read-sale-payment-statement'
 
-type Statement = NonNullable<Awaited<ReturnType<typeof readSalePaymentStatement>>>
 const stages = { advance: 'Advance', down_payment: 'Down payment', final_balance: 'Final balance' }
 const kinds = { payment: 'Verified payment', refund: 'Verified refund', description: 'Description correction', amount: 'Amount correction', reversal: 'Reversal' }
 const sources = { customer: 'Customer', finance_company: 'Finance company', both: 'Customer and finance company' }
@@ -13,14 +12,16 @@ function money(amount: number | bigint) {
   return `${amount < 0 ? '-' : ''}LKR ${formatLkrMinorUnits(amount < 0 ? -amount : amount)}`
 }
 
-export async function renderSalePaymentStatement({ sale, totals, entries }: Statement, generatedAt = Date.now()) {
+export async function renderPaymentStatement({ sale, totals, entries }: PaymentStatement, generatedAt = Date.now()) {
   const { write, save } = await createDocumentPreview(`Customer Payment Statement | ${sale.reference}`)
   write(`Generated: ${dateTime.format(generatedAt)} (Sri Lanka time)`)
   write(`Status: ${sale.status}`)
   write(`Customer: ${sale.customerName} (${sale.customerReference})`)
-  write(`Vehicle: ${sale.vehicleMake} ${sale.vehicleModel} (${sale.vehicleReference})`)
+  if (sale.vehicleReference) write(`Vehicle: ${sale.vehicleMake} ${sale.vehicleModel} (${sale.vehicleReference})`)
+  else if (sale.vehicleRequirements) write(`Vehicle requirements: ${sale.vehicleRequirements}`)
   if (sale.importReference) write(`Linked import: ${sale.importReference}`)
-  write(`Approved price: ${money(sale.sellingPriceMinor)}`)
+  write(`${sale.estimatedPrice ? 'Estimated selling price' : 'Approved price'}: ${money(sale.sellingPriceMinor)}`)
+  if (sale.downPaymentTiming) write(`Down payment timing: ${sale.downPaymentTiming}`)
   write(`Planned final settlement: ${sources[sale.settlementSource]}`)
 
   const targets = [

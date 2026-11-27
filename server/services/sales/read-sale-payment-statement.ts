@@ -1,25 +1,30 @@
 import type { drizzle } from 'drizzle-orm/d1'
+import { paymentStatementEntriesSql } from '../documents/payment-statement-entries-sql'
 import { salePaymentLedgerSql } from './sale-payment-ledger-sql'
 import { saleVerifiedPaymentTotalsSql } from './sale-verified-payment-totals'
 import type { VerifiedSalePaymentTotals } from './sale-verified-payment-totals'
 
 type Database = ReturnType<typeof drizzle>
-type StatementSale = {
+export type PaymentStatementContext = {
   reference: string, importReference: string | null, customerName: string, customerReference: string,
-  vehicleReference: string, vehicleMake: string, vehicleModel: string, sellingPriceMinor: number,
+  vehicleReference: string | null, vehicleMake: string | null, vehicleModel: string | null, sellingPriceMinor: number,
   advanceMinor: number, downPaymentMinor: number, settlementSource: 'customer' | 'finance_company' | 'both',
-  status: 'Confirmed' | 'Cancellation pending' | 'Cancelled',
+  status: 'Confirmed' | 'Cancellation pending' | 'Cancelled' | 'Purchased',
+  vehicleRequirements?: string
+  downPaymentTiming?: string
+  estimatedPrice?: boolean
 }
-type StatementEntry = {
+export type PaymentStatementEntry = {
   kind: 'payment' | 'refund' | 'description' | 'amount' | 'reversal',
   paymentReference: string, reference: string | null, stage: 'advance' | 'down_payment' | 'final_balance',
   payer: 'customer' | 'finance_company', payerName: string | null, amountMinor: number,
   occurredAt: number, reason: string | null, description: string | null,
 }
+export type PaymentStatement = { sale: PaymentStatementContext, totals: VerifiedSalePaymentTotals, entries: PaymentStatementEntry[] }
 
-export async function readSalePaymentStatement(db: Database, saleId: string) {
+export async function readSalePaymentStatement(db: Database, saleId: string): Promise<PaymentStatement | null> {
   const binding = db.$client
-  const results: [{ results: StatementSale[] }, { results: VerifiedSalePaymentTotals[] }, { results: StatementEntry[] }] = await binding.batch([
+  const results: [{ results: PaymentStatementContext[] }, { results: VerifiedSalePaymentTotals[] }, { results: PaymentStatementEntry[] }] = await binding.batch([
     binding.prepare(`
       SELECT sales.reference, linked.reference AS importReference, customers.name AS customerName,
         customers.reference AS customerReference, vehicles.reference AS vehicleReference,
@@ -36,36 +41,7 @@ export async function readSalePaymentStatement(db: Database, saleId: string) {
     `).bind(saleId),
     binding.prepare(saleVerifiedPaymentTotalsSql).bind(saleId),
     binding.prepare(`
-      WITH payment_scope (sale_id) AS (VALUES (?)), ${salePaymentLedgerSql}, receipts AS (
-        SELECT original.*, COALESCE(sale.reference, imported.reference) AS paymentReference,
-          COALESCE(sale.payer, imported.payer) AS payer, sale.payer_name AS payerName,
-          COALESCE(sale.paid_at, imported.paid_at) AS paidAt,
-          COALESCE(sale_decision.receipt_reference, import_decision.receipt_reference) AS receiptReference
-        FROM originals AS original
-        LEFT JOIN sale_payments AS sale ON sale.id = original.sale_payment_id
-        LEFT JOIN import_payments AS imported ON imported.id = original.import_payment_id
-        LEFT JOIN sale_payment_decisions AS sale_decision ON sale_decision.payment_id = sale.id
-        LEFT JOIN import_payment_decisions AS import_decision ON import_decision.payment_id = imported.id
-        WHERE original.status = 'verified'
-      ), entries AS (
-        SELECT 'payment' AS kind, paymentReference, receiptReference AS reference, stage, payer, payerName,
-          amount_minor AS amountMinor, paidAt AS occurredAt, NULL AS reason, NULL AS description,
-          paymentReference AS sortId FROM receipts
-        UNION ALL
-        SELECT 'refund', receipt.paymentReference, refund.reference, receipt.stage, receipt.payer, receipt.payerName,
-          -refund.amount_minor, execution.executed_at, refund.reason, NULL, refund.id
-        FROM receipts AS receipt JOIN payment_refunds AS refund ON refund.sale_payment_id = receipt.sale_payment_id
-          OR refund.import_payment_id = receipt.import_payment_id
-        JOIN payment_refund_executions AS execution ON execution.refund_id = refund.id
-        JOIN payment_refund_decisions AS decision ON decision.refund_id = refund.id AND decision.decision = 'verify'
-        UNION ALL
-        SELECT correction.kind, receipt.paymentReference, NULL, receipt.stage, receipt.payer, receipt.payerName,
-          correction.amount_delta_minor, correction.authorized_at, correction.reason, correction.corrected_description, correction.id
-        FROM receipts AS receipt JOIN payment_corrections AS correction ON correction.sale_payment_id = receipt.sale_payment_id
-          OR correction.import_payment_id = receipt.import_payment_id
-      )
-      SELECT kind, paymentReference, reference, stage, payer, payerName, amountMinor, occurredAt, reason, description
-      FROM entries ORDER BY occurredAt, CASE kind WHEN 'payment' THEN 0 ELSE 1 END, sortId
+      WITH payment_scope (sale_id) AS (VALUES (?)), ${salePaymentLedgerSql}, ${paymentStatementEntriesSql}
     `).bind(saleId),
   ])
   const [sale] = results[0].results

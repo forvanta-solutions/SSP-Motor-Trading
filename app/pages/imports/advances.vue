@@ -249,6 +249,9 @@ const dateFormatter = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', ti
             <h2 class="font-semibold">{{ data.import.reference }}</h2>
             <p v-if="data.import.cancelledAt !== null" class="text-sm text-muted">Cancelled import</p>
           </template>
+          <template #footer>
+            <a :href="`/api/imports/${data.import.id}/payment-statement.pdf`" download class="text-primary underline">Download payment statement preview</a>
+          </template>
           <dl class="grid gap-3 sm:grid-cols-2">
             <div><dt>Agreed {{ stageLabel }}</dt><dd>LKR {{ formatLkrMinorUnits(data.import.requiredMinor) }}</dd></div>
             <div><dt>Net verified</dt><dd>LKR {{ formatLkrMinorUnits(data.import.verifiedMinor) }}</dd></div>
