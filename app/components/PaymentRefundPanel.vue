@@ -3,7 +3,7 @@ import { formatLkrMinorUnits } from '../../shared/money/lkr'
 import { formatColomboDateInput } from '../../shared/time/colombo'
 import { authorizePaymentRefundSchema } from '../../shared/validation/payment-refund'
 
-const props = defineProps<{ paymentReference: string }>()
+const props = defineProps<{ paymentReference: string, canManage: boolean }>()
 const emit = defineEmits<{ close: [], balanceChanged: [] }>()
 const page = ref(1)
 const amount = ref('')
@@ -99,11 +99,12 @@ async function actionSaved(result: string, affectsBalance: boolean) {
           <p>{{ refund.decision ? decisionLabels[refund.decision] : refund.executedAt !== null ? 'Executed, pending verification' : 'Authorized' }} · {{ formatColomboDateInput(refund.authorizedAt) }}</p>
           <p class="whitespace-pre-wrap break-words">{{ refund.reason }}</p>
           <p v-if="refund.decisionReason" class="whitespace-pre-wrap break-words">{{ refund.decisionReason }}</p>
-          <p v-if="refund.executedAt !== null" class="text-sm">
+          <a v-if="refund.decision === 'verify'" :href="`/api/refunds/${refund.id}/voucher.pdf`" download class="text-sm text-primary underline">Download refund voucher preview</a>
+          <p v-if="canManage && refund.executedAt !== null" class="text-sm">
             Executed {{ formatColomboDateInput(refund.executedAt) }} ·
             <a :href="`/api/refunds/${refund.id}/evidence`" download class="text-primary underline">Download execution evidence</a>
           </p>
-          <div v-if="!refund.decision" class="mt-2 flex flex-wrap gap-2">
+          <div v-if="canManage && !refund.decision" class="mt-2 flex flex-wrap gap-2">
             <template v-if="refund.executedAt === null">
               <UButton type="button" variant="outline" :disabled="saving || reloadRequired || !!activeAction" @click="openAction(refund, 'execute')">Record execution</UButton>
               <UButton type="button" variant="outline" color="error" :disabled="saving || reloadRequired || !!activeAction" @click="openAction(refund, 'cancel')">Cancel refund</UButton>
@@ -130,7 +131,7 @@ async function actionSaved(result: string, affectsBalance: boolean) {
         @reload="reloadHistory"
         @saved="actionSaved"
       />
-      <form v-else class="space-y-3" @submit.prevent="authorize">
+      <form v-else-if="canManage" class="space-y-3" @submit.prevent="authorize">
         <fieldset class="space-y-3" :disabled="saving || reloadRequired">
           <legend class="mb-2 font-medium">Authorize a refund</legend>
           <UFormField label="Refund amount (LKR)" required>

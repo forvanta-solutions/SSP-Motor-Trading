@@ -38,6 +38,7 @@ import { saleVerifiedPaymentTotals } from '../../server/services/sales/sale-veri
 import { readSalePaymentStatement } from '../../server/services/sales/read-sale-payment-statement'
 import { renderPaymentStatement } from '../../server/services/documents/render-payment-statement'
 import { readImportPaymentStatement } from '../../server/services/imports/read-import-payment-statement'
+import { readRefundVoucher } from '../../server/services/payments/read-refund-voucher'
 import { paymentRefundExecutions, paymentRefunds } from '../../database/schema/payment-refunds'
 import { authorizePaymentRefund } from '../../server/services/payments/authorize-payment-refund'
 import { recordRefundExecution } from '../../server/services/payments/record-refund-execution'
@@ -512,6 +513,7 @@ it('creates one direct sale and allocation for competing draft requests and reco
     .toMatchObject([{ salePaymentId: winningPayment.id, importPaymentId: null, amountMinor: 1_500_000_000 }])
   const authorizedRefund = refunds.find(Boolean)
   if (!authorizedRefund) throw new Error('Expected an authorized refund')
+  expect(await readRefundVoucher(db, authorizedRefund.id)).toBeNull()
   const execution = { method: 'bank_transfer', executionDate: formatColomboDateInput(Date.now()) } as const
   const verifyRefund = { decision: 'verify', reason: 'Synthetic execution verified' } as const
   expect(await decidePaymentRefund(db, sessionId, authorizedRefund.id, verifyRefund)).toBeNull()
@@ -533,6 +535,10 @@ it('creates one direct sale and allocation for competing draft requests and reco
     decidePaymentRefund(db, sessionId, authorizedRefund.id, verifyRefund),
   ])
   expect(refundDecisions.filter(Boolean)).toEqual([{ id: authorizedRefund.id, decision: 'verify' }])
+  expect(await readRefundVoucher(db, authorizedRefund.id)).toMatchObject({
+    reference: authorizedRefund.reference, paymentReference: winningPayment.reference,
+    saleReference: finalDraft.reference, importReference: null, amountMinor: refund.amountMinor, method: 'bank_transfer',
+  })
   expect(await saleVerifiedPaymentTotals(db, finalDraft.id)).toEqual({
     advanceMinor: 0, downPaymentMinor: 500_000_000, finalBalanceMinor: 0, totalMinor: 500_000_000,
     grossMinor: '2000000000', refundMinor: '1500000000', correctionReductionMinor: '0',

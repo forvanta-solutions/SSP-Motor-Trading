@@ -137,9 +137,9 @@ function reloadSale() {
               <UButton v-if="canRecord" type="button" variant="outline" :disabled="recording || !!review || deciding || !!paymentPanel" @click="openReview(payment, 'verify')">Verify</UButton>
               <UButton type="button" variant="outline" color="error" :disabled="recording || !!review || deciding || !!paymentPanel" @click="openReview(payment, 'reject')">Reject</UButton>
             </div>
-            <div v-if="data.canAuthorizeRefund && payment.status === 'verified' && payment.receiptReference" class="flex flex-wrap gap-2">
-              <UButton type="button" variant="outline" :disabled="recording || !!review || !!paymentPanel" @click="paymentPanel = { reference: payment.reference, kind: 'refund' }">Refunds</UButton>
-              <UButton type="button" variant="outline" :disabled="recording || !!review || !!paymentPanel" @click="paymentPanel = { reference: payment.reference, kind: 'correction' }">Corrections</UButton>
+            <div v-if="payment.status === 'verified' && payment.receiptReference" class="flex flex-wrap gap-2">
+              <UButton type="button" variant="outline" :disabled="recording || !!review || !!paymentPanel" @click="paymentPanel = { reference: payment.reference, kind: 'refund' }">{{ data.canAuthorizeRefund ? 'Refunds' : 'Refund vouchers' }}</UButton>
+              <UButton v-if="data.canAuthorizeRefund" type="button" variant="outline" :disabled="recording || !!review || !!paymentPanel" @click="paymentPanel = { reference: payment.reference, kind: 'correction' }">Corrections</UButton>
             </div>
           </div>
         </li>
@@ -154,6 +154,7 @@ function reloadSale() {
       v-if="paymentPanel?.kind === 'refund'"
       :key="paymentPanel.reference"
       :payment-reference="paymentPanel.reference"
+      :can-manage="!!data?.canAuthorizeRefund"
       @close="paymentPanel = null"
       @balance-changed="emit('decisionSaved')"
     />

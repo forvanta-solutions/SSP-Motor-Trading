@@ -337,13 +337,13 @@ const dateFormatter = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', ti
               Review payment
             </UButton>
             <UButton
-              v-if="session?.role === 'ceo' && payment.status === 'verified' && payment.receiptReference"
+              v-if="payment.status === 'verified' && payment.receiptReference"
               type="button"
               variant="outline"
               :disabled="activeForm || saving"
               @click="refundPaymentReference = payment.reference"
             >
-              Refunds
+              {{ session?.role === 'ceo' ? 'Refunds' : 'Refund vouchers' }}
             </UButton>
           </li>
         </ul>
@@ -354,9 +354,10 @@ const dateFormatter = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', ti
         </nav>
       </template>
       <PaymentRefundPanel
-        v-if="session?.role === 'ceo' && refundPaymentReference"
+        v-if="refundPaymentReference"
         :key="refundPaymentReference"
         :payment-reference="refundPaymentReference"
+        :can-manage="session?.role === 'ceo'"
         @close="refundPaymentReference = null"
         @balance-changed="execute()"
       />
