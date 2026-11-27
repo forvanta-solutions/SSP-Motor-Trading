@@ -36,11 +36,12 @@ const methodOptions = [
   { label: methodLabels.cheque, value: 'cheque' },
 ]
 const refundPaymentReference = ref<string | null>(null)
+const correctionPaymentReference = ref<string | null>(null)
 const decisionOptions: { label: string, value: 'verify' | 'reject' }[] = [
   { label: 'Verify payment', value: 'verify' },
   { label: 'Reject payment', value: 'reject' },
 ]
-const activeForm = computed(() => Boolean(paymentDraft.value || decisionDraft.value || refundPaymentReference.value))
+const activeForm = computed(() => Boolean(paymentDraft.value || decisionDraft.value || refundPaymentReference.value || correctionPaymentReference.value))
 const saving = ref(false)
 const needsReload = ref(false)
 const formError = ref('')
@@ -345,6 +346,15 @@ const dateFormatter = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', ti
             >
               {{ session?.role === 'ceo' ? 'Refunds' : 'Refund vouchers' }}
             </UButton>
+            <UButton
+              v-if="session?.role === 'ceo' && payment.status === 'verified' && payment.receiptReference"
+              type="button"
+              variant="outline"
+              :disabled="activeForm || saving"
+              @click="correctionPaymentReference = payment.reference"
+            >
+              Corrections
+            </UButton>
           </li>
         </ul>
         <nav v-if="page > 1 || data.hasNextPage" class="flex items-center gap-3" aria-label="Import payment pages">
@@ -359,6 +369,13 @@ const dateFormatter = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', ti
         :payment-reference="refundPaymentReference"
         :can-manage="session?.role === 'ceo'"
         @close="refundPaymentReference = null"
+        @balance-changed="execute()"
+      />
+      <PaymentCorrectionPanel
+        v-if="session?.role === 'ceo' && correctionPaymentReference"
+        :key="correctionPaymentReference"
+        :payment-reference="correctionPaymentReference"
+        @close="correctionPaymentReference = null"
         @balance-changed="execute()"
       />
     </template>

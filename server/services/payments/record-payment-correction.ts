@@ -42,12 +42,20 @@ export async function recordPaymentCorrection(db: Database, sessionId: string, i
       JOIN users AS actor ON actor.id = session.user_id
       WHERE (SELECT COUNT(*) FROM original) = 1
         AND (? = 'description' OR (? < 0 AND -? <= limits.corrected_minor - limits.reserved_refunds
-          AND EXISTS (
+          AND (EXISTS (
             SELECT 1 FROM sale_confirmations AS confirmation
             JOIN sales ON sales.id = confirmation.sale_id AND sales.status = 'draft'
             WHERE sales.id = (SELECT sale_id FROM sale_payments WHERE id = limits.sale_payment_id)
-              OR sales.id = (SELECT sale_id FROM sale_import_payment_transfers WHERE payment_id = limits.import_payment_id)
-          )
+          ) OR EXISTS (
+            SELECT 1 FROM import_payments AS payment
+            JOIN vehicle_imports ON vehicle_imports.id = payment.import_id
+            WHERE payment.id = limits.import_payment_id AND vehicle_imports.type = 'customer_specific'
+              AND vehicle_imports.status IN ('confirmed', 'purchased') AND vehicle_imports.released_at IS NULL
+              AND NOT EXISTS (
+                SELECT 1 FROM sale_import_payment_transfers AS transfer JOIN sales ON sales.id = transfer.sale_id
+                WHERE transfer.payment_id = payment.id AND sales.status <> 'draft'
+              )
+          ))
           AND (? <> 'reversal' OR -? = limits.corrected_minor - limits.verified_refunds)))
         AND NOT EXISTS (SELECT 1 FROM payment_corrections WHERE id = ?)
         AND actor.role = 'ceo' AND actor.activated_at IS NOT NULL AND actor.disabled_at IS NULL

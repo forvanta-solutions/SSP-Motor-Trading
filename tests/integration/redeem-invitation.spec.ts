@@ -1075,6 +1075,11 @@ it('confirms eligible customer-specific imports and guards cash advance recordin
     .toMatchObject({ chequeClearedAt: Date.parse(`${purchase.purchaseDate}T00:00:00+05:30`) })
   expect(await db.select().from(importPayments).where(eq(importPayments.id, recordedDownPayment.id)).get())
     .toMatchObject({ stage: 'down_payment', amountMinor: 100, status: 'verified' })
+  expect(await recordPaymentCorrection(db, sessionId, {
+    submissionId: crypto.randomUUID(), paymentReference: recordedDownPayment.reference,
+    kind: 'amount', amountDeltaMinor: -25, reason: 'Synthetic import down payment correction',
+  }, 'payment-correction-evidence/synthetic-import-down.pdf')).toMatchObject({ kind: 'amount' })
+  expect(await readImportPaymentStatement(db, draft.id)).toMatchObject({ statement: { totals: { downPaymentMinor: 75 } } })
   expect(await recordImportPayment(db, sessionId, draft.id, {
     ...importDownPayment, method: 'cash', submissionId: crypto.randomUUID(), amountMinor: input.downPaymentMinor,
   })).toBeNull()
@@ -1256,7 +1261,7 @@ it('confirms eligible customer-specific imports and guards cash advance recordin
   expect(await db.select().from(vehicleAllocations).where(eq(vehicleAllocations.vehicleId, purchased.vehicleId)).get())
     .toMatchObject({ ownerType: 'customer-import', ownerId: draft.id })
   const remainingAdvances = [
-    { reference: recordedDownPayment.reference, amountMinor: importDownPayment.amountMinor },
+    { reference: recordedDownPayment.reference, amountMinor: importDownPayment.amountMinor - 25 },
     { reference: winner.reference, amountMinor: payment.amountMinor },
     { reference: replacement.reference, amountMinor: 199_999_900 },
     { reference: restoredAdvance.reference, amountMinor: 50 },
