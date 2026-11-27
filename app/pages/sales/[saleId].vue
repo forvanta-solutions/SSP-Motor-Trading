@@ -311,6 +311,9 @@ async function finalizeCancellation() {
       </UCard>
       <UCard v-if="sale.paymentTargets && sale.verifiedPaymentTotals">
         <template #header><h2 class="font-semibold">Payment plan</h2></template>
+        <template #footer>
+          <a :href="`/api/sales/${sale.id}/payment-statement.pdf`" download class="text-primary underline">Download payment statement preview</a>
+        </template>
         <dl class="grid gap-4 sm:grid-cols-2">
           <div v-if="sale.paymentTargets.advance.targetMinor > 0">
             <dt class="font-medium">Advance target</dt>

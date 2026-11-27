@@ -2,7 +2,7 @@ import type { drizzle } from 'drizzle-orm/d1'
 import { salePaymentLedgerSql } from './sale-payment-ledger-sql'
 
 type Database = ReturnType<typeof drizzle>
-type VerifiedTotals = {
+export type VerifiedSalePaymentTotals = {
   advanceMinor: number
   downPaymentMinor: number
   finalBalanceMinor: number
@@ -12,8 +12,7 @@ type VerifiedTotals = {
   correctionReductionMinor: string
 }
 
-export async function saleVerifiedPaymentTotals(db: Database, saleId: string): Promise<VerifiedTotals> {
-  const totals: VerifiedTotals | null = await db.$client.prepare(`
+export const saleVerifiedPaymentTotalsSql = `
     WITH payment_scope (sale_id) AS (VALUES (?)), ${salePaymentLedgerSql}, verified AS (
       SELECT *, amount_minor - refund_minor + correction_delta_minor AS net_minor FROM payment_ledger WHERE status = 'verified'
     )
@@ -25,7 +24,10 @@ export async function saleVerifiedPaymentTotals(db: Database, saleId: string): P
       CAST(COALESCE(SUM(refund_minor), 0) AS TEXT) AS refundMinor,
       CAST(COALESCE(-SUM(correction_delta_minor), 0) AS TEXT) AS correctionReductionMinor
     FROM verified
-  `).bind(saleId).first<VerifiedTotals>()
+  `
+
+export async function saleVerifiedPaymentTotals(db: Database, saleId: string): Promise<VerifiedSalePaymentTotals> {
+  const totals: VerifiedSalePaymentTotals | null = await db.$client.prepare(saleVerifiedPaymentTotalsSql).bind(saleId).first<VerifiedSalePaymentTotals>()
   if (!totals) throw new Error('Could not calculate verified sale payments')
   return totals
 }

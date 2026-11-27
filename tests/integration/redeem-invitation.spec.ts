@@ -35,6 +35,8 @@ import { salePayments } from '../../database/schema/sale-payments'
 import { recordSalePayment } from '../../server/services/sales/record-sale-payment'
 import { decideSalePayment } from '../../server/services/sales/decide-sale-payment'
 import { saleVerifiedPaymentTotals } from '../../server/services/sales/sale-verified-payment-totals'
+import { readSalePaymentStatement } from '../../server/services/sales/read-sale-payment-statement'
+import { renderSalePaymentStatement } from '../../server/services/sales/render-sale-payment-statement'
 import { paymentRefundExecutions, paymentRefunds } from '../../database/schema/payment-refunds'
 import { authorizePaymentRefund } from '../../server/services/payments/authorize-payment-refund'
 import { recordRefundExecution } from '../../server/services/payments/record-refund-execution'
@@ -610,6 +612,17 @@ it('creates one direct sale and allocation for competing draft requests and reco
     expect(await decidePaymentRefund(db, sessionId, authorization.id, verifyRefund)).toMatchObject({ decision: 'verify' })
   }
   expect(await saleVerifiedPaymentTotals(db, finalDraft.id)).toMatchObject({ totalMinor: 0 })
+  const statement = await readSalePaymentStatement(db, finalDraft.id)
+  if (!statement) throw new Error('Expected a statement for the confirmed sale')
+  expect(statement.totals.totalMinor).toBe(0)
+  expect(statement.entries.map(entry => entry.paymentReference)).not.toContain(financePayment.reference)
+  expect(statement.entries.map(entry => entry.paymentReference)).not.toContain(customerFinalPayment.reference)
+  expect(statement.entries).toEqual(expect.arrayContaining([
+    expect.objectContaining({ kind: 'description', amountMinor: 0 }),
+    expect.objectContaining({ kind: 'reversal', amountMinor: -75 }),
+    expect.objectContaining({ kind: 'refund', amountMinor: -500_000_000 }),
+  ]))
+  expect(new TextDecoder().decode((await renderSalePaymentStatement(statement)).subarray(0, 5))).toBe('%PDF-')
   expect(await readSaleCancellationSettlement(db, finalDraft.id)).toEqual({
     pendingPayments: true, unsettledPayments: false, unresolvedRefunds: false,
   })
@@ -770,6 +783,10 @@ it('transfers verified original import advances once and rejects mixed eligibili
   expect(await approveImportPaymentTransfer(db, sessionId, saleId, { ...transfer, paymentIds: [replacement.id] }))
     .toEqual({ saleId, transferred: 1 })
   expect(await saleVerifiedPaymentTotals(db, saleId)).toMatchObject({ advanceMinor: 30, downPaymentMinor: 7, grossMinor: '44', refundMinor: '7' })
+  const statement = await readSalePaymentStatement(db, saleId)
+  expect(statement?.entries.filter(entry => entry.kind === 'payment' && entry.paymentReference === 'PAY-2025-999996')).toEqual([
+    expect.objectContaining({ reference: 'REC-2025-999996', stage: 'advance', amountMinor: 20 }),
+  ])
   expect(await findSaleInvoiceVersion(db, saleId)).toEqual(confirmedInvoice)
 }, 15_000)
 
