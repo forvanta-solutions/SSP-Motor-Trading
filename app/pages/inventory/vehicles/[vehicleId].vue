@@ -276,6 +276,10 @@ async function cancelEdit() {
       <dl v-else-if="vehicle" class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-3">
         <dt>Reference</dt>
         <dd class="break-all">{{ vehicle.reference }}</dd>
+        <template v-if="vehicle.saleFinancialStatus">
+          <dt>Sale status</dt>
+          <dd>{{ vehicle.saleFinancialStatus === 'sold' ? 'Sold' : 'Sale in progress' }}</dd>
+        </template>
         <dt>Availability restriction</dt>
         <dd class="capitalize">{{ vehicle.availabilityRestriction ?? 'None' }}</dd>
         <dt>Approved selling price</dt>

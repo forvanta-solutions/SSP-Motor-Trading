@@ -12,8 +12,8 @@ export type VerifiedSalePaymentTotals = {
   correctionReductionMinor: string
 }
 
-export const saleVerifiedPaymentTotalsSql = `
-    WITH payment_scope (sale_id) AS (VALUES (?)), ${salePaymentLedgerSql}, verified AS (
+export const saleVerifiedPaymentTotalsQuerySql = `
+    ${salePaymentLedgerSql}, verified AS (
       SELECT *, amount_minor - refund_minor + correction_delta_minor AS net_minor FROM payment_ledger WHERE status = 'verified'
     )
     SELECT COALESCE(SUM(CASE WHEN stage = 'advance' THEN net_minor END), 0) AS advanceMinor,
@@ -25,6 +25,8 @@ export const saleVerifiedPaymentTotalsSql = `
       CAST(COALESCE(-SUM(correction_delta_minor), 0) AS TEXT) AS correctionReductionMinor
     FROM verified
   `
+
+export const saleVerifiedPaymentTotalsSql = `WITH payment_scope (sale_id) AS (VALUES (?)), ${saleVerifiedPaymentTotalsQuerySql}`
 
 export async function saleVerifiedPaymentTotals(db: Database, saleId: string): Promise<VerifiedSalePaymentTotals> {
   const totals: VerifiedSalePaymentTotals | null = await db.$client.prepare(saleVerifiedPaymentTotalsSql).bind(saleId).first<VerifiedSalePaymentTotals>()

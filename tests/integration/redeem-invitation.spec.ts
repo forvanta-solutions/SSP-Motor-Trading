@@ -1,7 +1,7 @@
 import { Buffer } from 'node:buffer'
 import { createHmac } from 'node:crypto'
 import { readdir, readFile } from 'node:fs/promises'
-import { and, eq, isNull } from 'drizzle-orm'
+import { and, eq, isNull, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -36,6 +36,7 @@ import { salePayments } from '../../database/schema/sale-payments'
 import { recordSalePayment } from '../../server/services/sales/record-sale-payment'
 import { decideSalePayment } from '../../server/services/sales/decide-sale-payment'
 import { saleVerifiedPaymentTotals } from '../../server/services/sales/sale-verified-payment-totals'
+import { vehicleSaleFinancialStatus } from '../../server/services/sales/sale-financial-status'
 import { readSalePaymentStatement } from '../../server/services/sales/read-sale-payment-statement'
 import { renderPaymentStatement } from '../../server/services/documents/render-payment-statement'
 import { readImportPaymentStatement } from '../../server/services/imports/read-import-payment-statement'
@@ -836,6 +837,35 @@ it('transfers verified original import advances once and rejects mixed eligibili
     .toMatchObject({ version: 2, sellingPriceMinor: 110, downPaymentMinor: 40, finalSettlementSource: 'finance_company' })
   expect(await db.select().from(customerImportFinalPrices).where(eq(customerImportFinalPrices.id, approvedPriceId)).get())
     .toMatchObject({ amountMinor: 100 })
+  const getFinancialStatus = () => db.select({ status: vehicleSaleFinancialStatus(sql`${vehicles.id}`) })
+    .from(vehicles).where(eq(vehicles.id, vehicle.id)).get()
+  expect(await getFinancialStatus()).toEqual({ status: 'sale_in_progress' })
+  const installmentsToSettle = [
+    { stage: 'down_payment', payer: 'customer', amountMinor: 33 },
+    { stage: 'final_balance', payer: 'finance_company', payerName: 'Synthetic Finance', amountMinor: 40 },
+  ] as const
+  for (const installment of installmentsToSettle) {
+    const recorded = await recordSalePayment(db, sessionId, saleId, {
+      ...installment, submissionId: crypto.randomUUID(), method: 'cash', paymentDate,
+    })
+    if (!recorded) throw new Error('Expected a settlement installment')
+    expect(await getFinancialStatus()).toEqual({ status: 'sale_in_progress' })
+    expect(await decideSalePayment(db, sessionId, saleId, recorded.id, { decision: 'verify', reason: 'Synthetic settlement' }))
+      .toMatchObject({ status: 'verified' })
+  }
+  expect(await getFinancialStatus()).toEqual({ status: 'sold' })
+  const reopeningRefund = await authorizePaymentRefund(db, sessionId, {
+    submissionId: crypto.randomUUID(), paymentReference: replacement.reference, amountMinor: 1, reason: 'Synthetic reopened settlement',
+  })
+  if (!reopeningRefund) throw new Error('Expected a refund against the transferred advance')
+  expect(await recordRefundExecution(db, sessionId, reopeningRefund.id, { method: 'cash', executionDate: paymentDate },
+    'refund-execution-evidence/synthetic-reopened-settlement.pdf')).toMatchObject({ status: 'executed' })
+  expect(await getFinancialStatus()).toEqual({ status: 'sold' })
+  expect(await decidePaymentRefund(db, sessionId, reopeningRefund.id, { decision: 'verify', reason: 'Synthetic verified refund' }))
+    .toMatchObject({ decision: 'verify' })
+  expect(await getFinancialStatus()).toEqual({ status: 'sale_in_progress' })
+  expect(await db.select().from(vehicleAllocations).where(eq(vehicleAllocations.vehicleId, vehicle.id)).get())
+    .toMatchObject({ ownerType: 'sale', ownerId: saleId })
 }, 15_000)
 
 it('saves local and import quotations and guards revision creation and decisions', async () => {

@@ -5,6 +5,7 @@ import { vehicleAllocations } from '../../../../database/schema/vehicle-allocati
 import { vehicleApprovedPrices } from '../../../../database/schema/vehicle-approved-prices'
 import { vehicleImports } from '../../../../database/schema/vehicle-imports'
 import { vehicles } from '../../../../database/schema/vehicles'
+import { vehicleSaleFinancialStatus } from '../../../services/sales/sale-financial-status'
 import { requireLocalRole } from '../../../utils/local-role-guard'
 
 const pageSize = 25
@@ -51,6 +52,7 @@ export default defineEventHandler(async (event) => {
     grade: vehicles.grade,
     branch: branches.name,
     approvedPriceMinor: forSale ? latestPrice : sql<null>`NULL`,
+    saleFinancialStatus: purpose.data ? sql<null>`NULL` : vehicleSaleFinancialStatus(sql`${vehicles.id}`),
   }).from(vehicles)
     .innerJoin(branches, eq(vehicles.branchId, branches.id))
     .where(and(branch.data ? eq(vehicles.branchId, branch.data) : undefined, term ? sql`

@@ -281,6 +281,7 @@ async function finalizeCancellation() {
         <template #header>
           <h1 class="text-xl font-semibold">{{ sale.reference }}</h1>
           <p class="text-sm capitalize">{{ sale.status.replaceAll('_', ' ') }}</p>
+          <p v-if="sale.saleFinancialStatus === 'sold'" class="mt-2 text-sm">Fully settled · vehicle marked Sold</p>
           <p v-if="sale.status === 'cancellation_pending'" class="mt-2 text-sm">The vehicle remains allocated while financial settlement is pending.</p>
         </template>
         <dl class="grid gap-4 sm:grid-cols-2">

@@ -4,6 +4,7 @@ import { branches } from '../../../../database/schema/branches'
 import { vehicleApprovedPrices } from '../../../../database/schema/vehicle-approved-prices'
 import { vehicleImports } from '../../../../database/schema/vehicle-imports'
 import { vehicles } from '../../../../database/schema/vehicles'
+import { vehicleSaleFinancialStatus } from '../../../services/sales/sale-financial-status'
 import { requireLocalRole } from '../../../utils/local-role-guard'
 
 export default defineEventHandler(async (event) => {
@@ -59,6 +60,7 @@ export default defineEventHandler(async (event) => {
     version: vehicles.version,
     publishedAt: vehicles.publishedAt,
     availabilityRestriction: vehicles.availabilityRestriction,
+    saleFinancialStatus: vehicleSaleFinancialStatus(sql`${vehicles.id}`),
     approvedPriceMinor: sql<number | null>`(
       SELECT price.amount_minor FROM ${vehicleApprovedPrices} AS price
       WHERE price.vehicle_id = ${vehicles.id}

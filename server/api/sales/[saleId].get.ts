@@ -22,6 +22,7 @@ import { saleDraftStatusAt } from '../../services/sales/sale-draft-status'
 import { importPaymentNetAmountSql } from '../../services/imports/import-payment-net-amount-sql'
 import { salePaymentTargets } from '../../services/sales/sale-payment-targets'
 import { saleVerifiedPaymentTotals } from '../../services/sales/sale-verified-payment-totals'
+import { vehicleSaleFinancialStatus } from '../../services/sales/sale-financial-status'
 import { readSaleCancellationSettlement } from '../../services/sales/finalize-sale-cancellation'
 import { requireLocalRole } from '../../utils/local-role-guard'
 
@@ -33,6 +34,9 @@ export default defineEventHandler(async (event) => {
 
   const sale = await db.select({
     id: sales.id,
+    saleFinancialStatus: sql<'sale_in_progress' | 'sold' | null>`CASE WHEN EXISTS (
+      SELECT 1 FROM ${vehicleAllocations} WHERE ${vehicleAllocations.ownerType} = 'sale' AND ${vehicleAllocations.ownerId} = ${sales.id}
+    ) THEN ${vehicleSaleFinancialStatus(sql`${sales.vehicleId}`)} ELSE NULL END`,
     reference: sales.reference,
     version: sales.version,
     status: saleDraftStatusAt(Date.now()),

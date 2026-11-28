@@ -69,6 +69,7 @@ function clearSearch() {
               <th scope="col" class="p-3">Reference</th>
               <th scope="col" class="p-3">Vehicle</th>
               <th scope="col" class="p-3">Branch</th>
+              <th scope="col" class="p-3">Sale status</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-default">
@@ -78,6 +79,7 @@ function clearSearch() {
               </td>
               <td class="p-3">{{ vehicle.make }} {{ vehicle.model }} {{ vehicle.grade }}</td>
               <td class="p-3">{{ vehicle.branch }}</td>
+              <td class="p-3">{{ vehicle.saleFinancialStatus === 'sold' ? 'Sold' : vehicle.saleFinancialStatus === 'sale_in_progress' ? 'Sale in progress' : '—' }}</td>
             </tr>
           </tbody>
         </table>
