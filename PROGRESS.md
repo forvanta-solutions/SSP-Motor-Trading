@@ -79,7 +79,11 @@ Status: Phases 1–5 complete. The implemented Phase 6 inventory flows passed lo
   - [ ] Phase 14: Capture the historical commission policy for Representative sales and apply it on price revision. Complete customer-ready invoice PDFs when approved branding, specimens, and legal verification are available.
 - [ ] Phase 12: Payments/refunds
   - [ ] Acceptance: stage targets, multi-installments, mixed payers, verification, transfer deduplication, refund/correction, manual statement
-  - [ ] Relevant checks pass; commit and record evidence.
+  - Committed through `c5c3983`: separate sale and import payment stages, cash/bank transfer/cheque recording and verification, private evidence, linked payment transfers and replacement advances, refunds and downward corrections/reversals, and derived Sold status. The branch also includes cancellation settlement and release, agreement-backed invoice revision approval for sales without a Representative, and manual internal statement and refund voucher previews.
+  - [ ] Run the [Phase 12 verification checklist](README.md#phase-12-payments-and-refunds-verification), record the actual results, and fast-forward the verified work into local `main` before starting Phase 13.
+  - [ ] Phase 13: Reuse the verified ledger in atomic handover finalization and enforce completed-handover restrictions on financial changes. Confirm permitted post-handover refund scenarios before enabling them.
+  - [ ] Confirm how upward corrections, rejected executed refunds, and price revision cases where agreement evidence does not apply should be handled. The current workflow supports downward corrections, preserves rejected execution evidence for resolution, and requires evidence for price revision approval.
+  - [ ] Phase 14: Finalize customer-ready statement and refund voucher PDFs with approved branding and legal review.
 - [ ] Phase 13: Handovers
   - [ ] Acceptance: checklist, review/CEO approval, atomic full settlement guard, linked import completion
   - [ ] Relevant checks pass; commit and record evidence.

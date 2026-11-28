@@ -245,3 +245,33 @@ npm.cmd exec -- wrangler dev --config wrangler.local.jsonc --local --local-proto
 - **Confirmed cancellation and access.** Authorize cancellation as CEO on a separate confirmed sale. Verify that the sale appears under **Cancellation pending**, its reason and invoice remain visible, and the vehicle still cannot be allocated to another sale. As Manager, confirm that authorization and price revision controls are unavailable. As Staff or Admin, verify that the protected sales and invoice URLs return `403`.
 
 Record the tested commit, migration and foreign key results, automated test count, build result, and browser outcomes in [PROGRESS.md](PROGRESS.md).
+
+### Phase 12 payments and refunds verification
+
+Use synthetic records. Stop the local Worker before installing dependencies, then run these commands in PowerShell from the repository root.
+
+```powershell
+git rev-parse --short HEAD
+npm.cmd ci
+npm.cmd test -- tests/integration/import-down-payment-migration.spec.ts
+npm.cmd exec -- wrangler d1 migrations apply DB --config wrangler.local.jsonc --local
+npm.cmd exec -- wrangler d1 execute DB --config wrangler.local.jsonc --local --command 'PRAGMA foreign_key_check;'
+npm.cmd run lint
+npm.cmd run typecheck
+npm.cmd test
+npm.cmd run build
+```
+
+Expect no foreign key violations. After the build, start the local Worker.
+
+```powershell
+npm.cmd exec -- wrangler dev --config wrangler.local.jsonc --local --local-protocol https --ip 127.0.0.1 --port 8787
+```
+
+- **Import installments and transfers.** Record separate advance and down payment installments and verify that only the advance unlocks purchase. Test a bank transfer with private PDF evidence and a cheque with a valid clearance date. Transfer both stages as CEO and check that the linked sale shows each original `PAY` and `REC` once. Verify that a refunded advance can be restored through a verified replacement and a CEO transfer.
+- **Sale installments and settlement.** On a confirmed sale with a mixed final settlement plan, record customer and finance company payments. Check that pending funds do not change verified balances, an ineligible payer is rejected, and a Manager cannot verify their own payment. Verify all required stages and check that inventory shows **Sold**. Verify a partial refund and check that the vehicle returns to **Sale in progress** with its allocation retained.
+- **Refunds and corrections.** Authorize a partial refund, record execution with evidence, and verify it. Check that only verification changes the balance and makes a voucher preview available. Cancel a separate refund before execution and check that its amount is available again. Record a description correction, reduction, and eligible reversal on synthetic payments. Check the original references and the resulting net amounts.
+- **Statements and invoice revisions.** Compare the manually downloaded sale and standalone import statement previews with their payment screens. A confirmed linked import should use the consolidated sale statement. Check that Manager can download a verified voucher while Staff receives `403` on protected downloads. Approve a price revision with agreement evidence and compare both invoice versions and their common `INV` reference. Verify the public listing price stays unchanged.
+- **Cancellation settlement.** On separate ordinary sales, linked sales, and customer imports, check that pending funds and unresolved refunds block release. Resolve pending entries, refund verified funds, and finalize as CEO. Check that ordinary sale allocations are released, linked sale allocations return to the import, and a cancelled customer import retains its allocation until its separate CEO release.
+
+Record the tested commit, populated migration result, foreign key check, automated test count, build, and browser outcomes in [PROGRESS.md](PROGRESS.md).
