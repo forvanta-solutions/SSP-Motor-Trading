@@ -148,6 +148,8 @@ export default defineEventHandler(async (event) => {
     ? await db.select({
       id: salePriceRevisionRequests.id,
       sellingPriceMinor: salePriceRevisionRequests.sellingPriceMinor,
+      downPaymentMinor: salePriceRevisionRequests.downPaymentMinor,
+      finalSettlementSource: salePriceRevisionRequests.finalSettlementSource,
       requestedAt: salePriceRevisionRequests.requestedAt,
       decision: salePriceRevisionDecisions.decision,
       decisionReason: salePriceRevisionDecisions.reason,

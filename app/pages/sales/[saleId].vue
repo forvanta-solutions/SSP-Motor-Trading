@@ -17,8 +17,8 @@ const agreementOpen = ref(false)
 const transferOpen = ref(false)
 const priceRevisionOpen = ref(false)
 const revisionEvidenceOpen = ref(false)
-const rejectionOpen = ref(false)
-const rejectionReason = ref('')
+const revisionDecision = ref<'approve' | 'reject' | null>(null)
+const revisionDecisionReason = ref('')
 type ApprovalKind = 'manager_draft' | 'negotiated_price'
 const approval = ref<{
   id: string
@@ -64,7 +64,7 @@ const dateFormatter = new Intl.DateTimeFormat('en-GB', {
 })
 
 function canLeave() {
-  const hasReason = reason.value.trim() || approval.value?.reason.trim() || rejectionReason.value.trim()
+  const hasReason = reason.value.trim() || approval.value?.reason.trim() || revisionDecisionReason.value.trim()
   return !saving.value && (!hasReason || window.confirm('Discard the unsaved reason?'))
 }
 
@@ -88,8 +88,8 @@ async function reloadSale() {
   transferOpen.value = false
   priceRevisionOpen.value = false
   revisionEvidenceOpen.value = false
-  rejectionOpen.value = false
-  rejectionReason.value = ''
+  revisionDecision.value = null
+  revisionDecisionReason.value = ''
   closeCancellation()
   closeApproval()
   await refresh()
@@ -115,25 +115,31 @@ async function revisionEvidenceUploaded() {
   await reloadSale()
 }
 
-async function rejectPriceRevision() {
+async function submitRevisionDecision() {
   const current = sale.value
   const request = current?.latestPriceRevisionRequest
-  const reason = rejectionReason.value.trim()
-  if (!current?.canRequestPriceRevision || !request || request.decision || saving.value || reloadRequired.value || !reason) return
-  if (!window.confirm('Reject this price revision request and keep the current invoice?')) return
+  const reason = revisionDecisionReason.value.trim()
+  const decision = revisionDecision.value
+  if (!current?.canRequestPriceRevision || !request || request.decision || !decision || saving.value || reloadRequired.value || !reason) return
+  if (decision === 'approve' && !current.latestPriceRevisionEvidence) return
+  if (!window.confirm(decision === 'approve' ? 'Approve the proposed price and payment plan and issue a revised invoice?' : 'Reject this request and keep the current invoice?')) return
 
   saving.value = true
   actionError.value = ''
   notice.value = ''
   try {
-    await $fetch(`/api/sales/${current.id}/price-revision-rejection`, {
-      method: 'POST', body: { requestId: request.id, reason }, retry: 0,
-    })
-    notice.value = 'Price revision request rejected.'
+    const options = { method: 'POST' as const, body: { requestId: request.id, reason }, retry: 0 as const }
+    if (decision === 'approve') {
+      await $fetch(`/api/sales/${current.id}/price-revision-approval`, options)
+      notice.value = 'Price revision approved and revised invoice issued.'
+    } else {
+      await $fetch(`/api/sales/${current.id}/price-revision-rejection`, options)
+      notice.value = 'Price revision request rejected.'
+    }
     await reloadSale()
   } catch {
     reloadRequired.value = true
-    actionError.value = 'Reload the sale to check the latest decision before trying again.'
+    actionError.value = 'Reload the sale and check the latest decision, agreement evidence, and pending payments before retrying.'
   } finally {
     saving.value = false
   }
@@ -384,23 +390,28 @@ async function finalizeCancellation() {
               Latest proposed price LKR {{ formatLkrMinorUnits(sale.latestPriceRevisionRequest.sellingPriceMinor) }}
               · {{ dateFormatter.format(sale.latestPriceRevisionRequest.requestedAt) }} (Sri Lanka time)
             </p>
+            <p v-if="sale.latestPriceRevisionRequest && !sale.latestPriceRevisionRequest.decision">
+              Proposed down payment LKR {{ formatLkrMinorUnits(sale.latestPriceRevisionRequest.downPaymentMinor) }}
+              · Final payer {{ settlementLabels[sale.latestPriceRevisionRequest.finalSettlementSource] }}
+            </p>
             <p v-if="sale.latestPriceRevisionRequest?.decision === 'reject'" class="whitespace-pre-wrap break-words">Rejected · {{ sale.latestPriceRevisionRequest.decisionReason }}</p>
             <p v-if="sale.latestPriceRevisionEvidence">
               <a :href="`/api/sales/${sale.id}/price-revision-evidence?evidenceId=${sale.latestPriceRevisionEvidence.id}`" download class="text-primary underline">Download latest agreement evidence</a>
               · {{ dateFormatter.format(sale.latestPriceRevisionEvidence.submittedAt) }} (Sri Lanka time)
             </p>
-            <div v-if="!cancelling && !priceRevisionOpen && !revisionEvidenceOpen && !rejectionOpen && !transferOpen" class="flex flex-wrap gap-2">
+            <div v-if="!cancelling && !priceRevisionOpen && !revisionEvidenceOpen && !revisionDecision && !transferOpen" class="flex flex-wrap gap-2">
               <UButton variant="outline" @click="priceRevisionOpen = true">Request price revision</UButton>
               <UButton v-if="sale.latestPriceRevisionRequest && !sale.latestPriceRevisionRequest.decision" variant="outline" @click="revisionEvidenceOpen = true">Upload agreement evidence</UButton>
-              <UButton v-if="sale.latestPriceRevisionRequest && !sale.latestPriceRevisionRequest.decision" color="error" variant="outline" @click="rejectionOpen = true">Reject request</UButton>
+              <UButton v-if="sale.latestPriceRevisionRequest && !sale.latestPriceRevisionRequest.decision && sale.latestPriceRevisionEvidence" variant="outline" @click="revisionDecision = 'approve'">Approve and revise invoice</UButton>
+              <UButton v-if="sale.latestPriceRevisionRequest && !sale.latestPriceRevisionRequest.decision" color="error" variant="outline" @click="revisionDecision = 'reject'">Reject request</UButton>
             </div>
-            <form v-if="rejectionOpen" class="space-y-3" @submit.prevent="rejectPriceRevision">
-              <UFormField label="Rejection reason" required>
-                <UTextarea v-model="rejectionReason" :maxlength="500" :disabled="saving || reloadRequired" required />
+            <form v-if="revisionDecision" class="space-y-3" @submit.prevent="submitRevisionDecision">
+              <UFormField :label="revisionDecision === 'approve' ? 'Approval reason' : 'Rejection reason'" required>
+                <UTextarea v-model="revisionDecisionReason" :maxlength="500" :disabled="saving || reloadRequired" required />
               </UFormField>
               <p v-if="actionError" role="alert" class="text-error">{{ actionError }}</p>
               <UButton v-if="reloadRequired" type="button" variant="outline" @click="reloadSale">Reload sale</UButton>
-              <UButton v-else type="submit" color="error" :loading="saving" :disabled="saving || !rejectionReason.trim()">Confirm rejection</UButton>
+              <UButton v-else type="submit" :color="revisionDecision === 'approve' ? 'primary' : 'error'" :loading="saving" :disabled="saving || !revisionDecisionReason.trim()">{{ revisionDecision === 'approve' ? 'Approve revision' : 'Confirm rejection' }}</UButton>
               <UButton type="button" variant="ghost" :disabled="saving || reloadRequired" @click="canLeave() && reloadSale()">Close form</UButton>
             </form>
           </div>
@@ -460,7 +471,7 @@ async function finalizeCancellation() {
         <template #header><h2 class="font-semibold">Import payment transfers</h2></template>
         <p>Advance transferred LKR {{ formatLkrMinorUnits(sale.transferredAdvanceMinor) }} of LKR {{ formatLkrMinorUnits(sale.advanceMinor) }} required.</p>
         <p v-if="sale.status === 'draft'">Down payment transferred LKR {{ formatLkrMinorUnits(sale.transferredDownPaymentMinor) }} of LKR {{ formatLkrMinorUnits(sale.downPaymentMinor) }} agreed.</p>
-        <UButton v-if="sale.canTransferImportPayments && !transferOpen" class="mt-3" variant="outline" :disabled="draftFormOpen || saving || reloadRequired || priceRevisionOpen || revisionEvidenceOpen || rejectionOpen" @click="transferOpen = true">
+        <UButton v-if="sale.canTransferImportPayments && !transferOpen" class="mt-3" variant="outline" :disabled="draftFormOpen || saving || reloadRequired || priceRevisionOpen || revisionEvidenceOpen || !!revisionDecision" @click="transferOpen = true">
           Select verified payments
         </UButton>
       </UCard>
@@ -529,7 +540,7 @@ async function finalizeCancellation() {
       <UButton v-if="sale.status === 'draft' && !sale.hasImportPaymentTransfers && !draftFormOpen" :disabled="saving || reloadRequired" color="error" variant="outline" @click="cancelling = true">
         Cancel draft
       </UButton>
-      <UButton v-if="sale.canAuthorizeCancellation && !cancelling && !priceRevisionOpen && !revisionEvidenceOpen && !rejectionOpen && !transferOpen" :disabled="saving || reloadRequired" color="error" variant="outline" @click="cancelling = true">
+      <UButton v-if="sale.canAuthorizeCancellation && !cancelling && !priceRevisionOpen && !revisionEvidenceOpen && !revisionDecision && !transferOpen" :disabled="saving || reloadRequired" color="error" variant="outline" @click="cancelling = true">
         Authorize cancellation
       </UButton>
       <UCard v-if="cancelling">

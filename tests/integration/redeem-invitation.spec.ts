@@ -27,6 +27,7 @@ import { saleInvoicePaymentPlans } from '../../database/schema/sale-invoice-paym
 import { confirmSale } from '../../server/services/sales/confirm-sale'
 import { findSaleInvoiceVersion } from '../../server/services/sales/find-sale-invoice-version'
 import { requestSalePriceRevision } from '../../server/services/sales/request-sale-price-revision'
+import { approveSalePriceRevision } from '../../server/services/sales/approve-sale-price-revision'
 import { recordPriceRevisionEvidence } from '../../server/services/sales/record-price-revision-evidence'
 import { rejectSalePriceRevision } from '../../server/services/sales/reject-sale-price-revision'
 import { authorizeSaleCancellation } from '../../server/services/sales/authorize-sale-cancellation'
@@ -796,6 +797,34 @@ it('transfers verified original import advances once and rejects mixed eligibili
     expect.objectContaining({ reference: 'REC-2025-999996', stage: 'advance', amountMinor: 20 }),
   ])
   expect(await findSaleInvoiceVersion(db, saleId)).toEqual(confirmedInvoice)
+  const revision = await requestSalePriceRevision(db, sessionId, saleId, {
+    invoiceVersion: 1, sellingPriceMinor: 110, downPaymentMinor: 40,
+    finalSettlementSource: 'finance_company', reason: 'Synthetic revised agreement',
+  })
+  if (!revision) throw new Error('Expected a price revision request')
+  expect(await approveSalePriceRevision(db, sessionId, saleId, revision.id, 'Synthetic approval')).toBeNull()
+  expect(await recordPriceRevisionEvidence(db, sessionId, {
+    id: crypto.randomUUID(), requestId: revision.id, saleId, objectKey: 'synthetic-approval-evidence.pdf', sizeBytes: 100,
+  })).toMatchObject({ requestId: revision.id })
+  const incompatible = await recordSalePayment(db, sessionId, saleId, {
+    submissionId: crypto.randomUUID(), stage: 'final_balance', payer: 'customer', method: 'cash', amountMinor: 1, paymentDate,
+  })
+  if (!incompatible) throw new Error('Expected a pending payment under the original plan')
+  expect(await approveSalePriceRevision(db, sessionId, saleId, revision.id, 'Synthetic approval')).toBeNull()
+  await decideSalePayment(db, sessionId, saleId, incompatible.id, { decision: 'reject', reason: 'Synthetic payment not received' })
+  const approvals = await Promise.all([
+    approveSalePriceRevision(db, sessionId, saleId, revision.id, 'Synthetic approval'),
+    approveSalePriceRevision(db, sessionId, saleId, revision.id, 'Competing approval'),
+  ])
+  expect(approvals.filter(Boolean)).toEqual([{ requestId: revision.id, decision: 'approve' }])
+  expect(await findSaleInvoiceVersion(db, saleId, 1)).toEqual(confirmedInvoice)
+  expect(await findSaleInvoiceVersion(db, saleId)).toMatchObject({
+    reference: confirmedInvoice?.reference, version: 2, sellingPriceMinor: 110, previousSellingPriceMinor: 100,
+  })
+  expect(await db.select().from(sales).where(eq(sales.id, saleId)).get())
+    .toMatchObject({ version: 2, sellingPriceMinor: 110, downPaymentMinor: 40, finalSettlementSource: 'finance_company' })
+  expect(await db.select().from(customerImportFinalPrices).where(eq(customerImportFinalPrices.id, approvedPriceId)).get())
+    .toMatchObject({ amountMinor: 100 })
 }, 15_000)
 
 it('saves local and import quotations and guards revision creation and decisions', async () => {
