@@ -4,7 +4,7 @@ import { importPaymentDecisions } from '../../../database/schema/import-payment-
 import { importPayments } from '../../../database/schema/import-payments'
 import { vehicleImports } from '../../../database/schema/vehicle-imports'
 import { importAdvanceLookupSchema } from '../../../shared/validation/import-advance-payment'
-import { importAdvanceCollectionSql, importDownPaymentCollectionSql } from '../../services/imports/import-advance-collection-sql'
+import { importAdvanceCollectionSql, importDownPaymentCollectionSql, importPaymentReviewSql } from '../../services/imports/import-advance-collection-sql'
 import { importPaymentNetAmountSql } from '../../services/imports/import-payment-net-amount-sql'
 import { requireLocalRole } from '../../utils/local-role-guard'
 
@@ -33,6 +33,8 @@ export default defineEventHandler(async (event) => {
       cancelledAt: vehicleImports.cancelledAt,
       canCollectAdvance: sql<boolean>`${sql.raw(importAdvanceCollectionSql)}`.mapWith(Boolean),
       canCollectDownPayment: sql<boolean>`${sql.raw(importAdvanceCollectionSql)} AND ${sql.raw(importDownPaymentCollectionSql)}`.mapWith(Boolean),
+      canReviewPayments: sql<boolean>`${sql.raw(importPaymentReviewSql)}`.mapWith(Boolean),
+      canVerifyDownPayment: sql<boolean>`${sql.raw(importPaymentReviewSql)} AND ${sql.raw(importDownPaymentCollectionSql)}`.mapWith(Boolean),
       requiredMinor: stage === 'advance' ? customerImportTerms.advanceMinor : customerImportTerms.downPaymentMinor,
       verifiedMinor: sql<number>`COALESCE(SUM(CASE WHEN ${importPayments.status} = 'verified' THEN ${sql.raw(importPaymentNetAmountSql)} END), 0)`.mapWith(Number),
       pendingMinor: sql<number>`COALESCE(SUM(CASE WHEN ${importPayments.status} = 'pending' THEN ${importPayments.amountMinor} END), 0)`.mapWith(Number),

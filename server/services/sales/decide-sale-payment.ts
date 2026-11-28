@@ -48,7 +48,6 @@ export async function decideSalePayment(
           AND ((payment.method = 'cheque' AND review.cheque_cleared_at BETWEEN payment.paid_at AND ?)
             OR (payment.method <> 'cheque' AND review.cheque_cleared_at IS NULL))
           AND sales.status = 'draft'
-          AND NOT EXISTS (SELECT 1 FROM sale_cancellation_authorizations WHERE sale_id = sales.id)
           AND EXISTS (
             SELECT 1 FROM vehicle_allocations WHERE vehicle_id = sales.vehicle_id
               AND owner_type = 'sale' AND owner_id = sales.id

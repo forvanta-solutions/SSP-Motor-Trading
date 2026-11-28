@@ -4,7 +4,7 @@ import type { z } from 'zod'
 import { importPayments } from '../../../database/schema/import-payments'
 import type { decideImportPaymentSchema } from '../../../shared/validation/import-advance-payment'
 import { deriveReceiptReference } from '../references/derive-reference'
-import { importAdvanceCollectionSql, importDownPaymentCollectionSql } from './import-advance-collection-sql'
+import { importPaymentReviewSql, importDownPaymentCollectionSql } from './import-advance-collection-sql'
 import { importPaymentNetAmountSql } from './import-payment-net-amount-sql'
 
 type Database = ReturnType<typeof drizzle>
@@ -41,7 +41,7 @@ export async function decideImportPayment(
       WHERE payment.id = ? AND payment.import_id = ? AND payment.reference = ?
         AND payment.payer = 'customer'
         AND payment.status = 'pending'
-        AND ${importAdvanceCollectionSql}
+        AND ${importPaymentReviewSql}
         AND (
           (users.role = 'ceo' AND user_sessions.mfa_verified_at IS NOT NULL)
           OR (users.role = 'manager' AND users.id <> payment.recorded_by)

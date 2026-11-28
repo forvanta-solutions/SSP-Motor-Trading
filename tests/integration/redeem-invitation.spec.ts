@@ -589,6 +589,10 @@ it('creates one direct sale and allocation for competing draft requests and reco
   expect(await saleVerifiedPaymentTotals(db, finalDraft.id)).toMatchObject({
     finalBalanceMinor: 100, correctionReductionMinor: '100',
   })
+  const receivedBeforeCancellation = await recordSalePayment(db, sessionId, finalDraft.id, {
+    ...finalPayment, submissionId: crypto.randomUUID(), amountMinor: 10,
+  })
+  if (!receivedBeforeCancellation) throw new Error('Expected a pending payment before sale cancellation')
   const cancellationAuthorizations = await Promise.all([
     authorizeSaleCancellation(db, sessionId, finalDraft.id, 'Synthetic confirmed cancellation'),
     authorizeSaleCancellation(db, sessionId, finalDraft.id, 'Competing synthetic cancellation'),
@@ -606,8 +610,15 @@ it('creates one direct sale and allocation for competing draft requests and reco
   expect(await readSaleCancellationSettlement(db, finalDraft.id)).toEqual({
     pendingPayments: true, unsettledPayments: true, unresolvedRefunds: true,
   })
+  expect(await decideSalePayment(db, sessionId, finalDraft.id, receivedBeforeCancellation.id, verification))
+    .toMatchObject({ status: 'verified' })
   const finalRefunds = [reservedRefund]
-  for (const payment of [{ reference: replacementPayment.reference, amountMinor: downPayment.amountMinor }, { reference: cheque.reference, amountMinor: chequePayment.amountMinor }]) {
+  const paymentsToRefund = [
+    { reference: replacementPayment.reference, amountMinor: downPayment.amountMinor },
+    { reference: cheque.reference, amountMinor: chequePayment.amountMinor },
+    { reference: receivedBeforeCancellation.reference, amountMinor: 10 },
+  ]
+  for (const payment of paymentsToRefund) {
     const authorization = await authorizePaymentRefund(db, sessionId, {
       ...refund, submissionId: crypto.randomUUID(), paymentReference: payment.reference, amountMinor: payment.amountMinor,
     })
@@ -1263,6 +1274,11 @@ it('confirms eligible customer-specific imports and guards cash advance recordin
     eq(businessAuditEvents.entityId, draft.id),
     eq(businessAuditEvents.action, 'revoke_tracking'),
   ))).toMatchObject([{ reason: revocation.reason, actorId: userId }])
+  const pendingDownInput = {
+    ...importDownPayment, method: 'cash', submissionId: crypto.randomUUID(), amountMinor: 25,
+  } as const
+  const pendingDownPayment = await recordImportPayment(db, sessionId, draft.id, pendingDownInput)
+  if (!pendingDownPayment) throw new Error('Expected a pending payment before cancellation')
   const cancellation = { version: revoked.version, reason: 'Synthetic customer cancellation' }
   const cancellations = await Promise.all([
     cancelImport(db, sessionId, draft.id, cancellation),
@@ -1287,9 +1303,12 @@ it('confirms eligible customer-specific imports and guards cash advance recordin
   ))).toMatchObject([{ reason: cancellation.reason, actorId: userId, resultingVersion: cancelled.version }])
   const release = { version: cancelled.version, reason: 'Synthetic import settlement complete' }
   expect(await releaseCancelledCustomerImport(db, sessionId, draft.id, release)).toBeNull()
+  expect(await recordImportPayment(db, sessionId, draft.id, { ...pendingDownInput, submissionId: crypto.randomUUID() })).toBeNull()
+  expect(await decideImportPayment(db, sessionId, draft.id, pendingDownPayment.id, verify)).toMatchObject({ status: 'verified' })
   expect(await db.select().from(vehicleAllocations).where(eq(vehicleAllocations.vehicleId, purchased.vehicleId)).get())
     .toMatchObject({ ownerType: 'customer-import', ownerId: draft.id })
   const remainingAdvances = [
+    { reference: pendingDownPayment.reference, amountMinor: pendingDownInput.amountMinor },
     { reference: recordedDownPayment.reference, amountMinor: importDownPayment.amountMinor - 25 },
     { reference: winner.reference, amountMinor: payment.amountMinor },
     { reference: replacement.reference, amountMinor: 199_999_900 },

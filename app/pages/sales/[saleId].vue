@@ -363,6 +363,7 @@ async function finalizeCancellation() {
         :key="sale.id"
         :sale-id="sale.id"
         :can-record="sale.status === 'confirmed'"
+        :can-verify="sale.status === 'confirmed' || sale.status === 'cancellation_pending'"
         :final-settlement-source="sale.finalSettlementSource"
         @reload="reloadSale"
         @decision-saved="refresh()"

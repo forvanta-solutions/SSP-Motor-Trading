@@ -7,6 +7,7 @@ import { decideSalePaymentSchema } from '../../shared/validation/sale-payment'
 const props = defineProps<{
   saleId: string
   canRecord: boolean
+  canVerify: boolean
   finalSettlementSource: 'customer' | 'finance_company' | 'both'
 }>()
 const emit = defineEmits<{ reload: [], decisionSaved: [] }>()
@@ -36,7 +37,7 @@ function canLeaveReview() {
 onBeforeRouteLeave(canLeaveReview)
 
 function openReview(payment: SalePaymentHistoryRow, decision: 'verify' | 'reject') {
-  if (!payment.canDecide || (decision === 'verify' && !props.canRecord) || recording.value || review.value) return
+  if (!payment.canDecide || (decision === 'verify' && !props.canVerify) || recording.value || review.value) return
   review.value = { payment, decision, reason: '', chequeClearedDate: '' }
   notice.value = ''
 }
@@ -134,7 +135,7 @@ function reloadSale() {
             <p>LKR {{ formatLkrMinorUnits(payment.amountMinor) }}</p>
             <UBadge :color="statusColors[payment.status]" variant="subtle" class="capitalize">{{ payment.status }}</UBadge>
             <div v-if="payment.canDecide" class="flex flex-wrap gap-2">
-              <UButton v-if="canRecord" type="button" variant="outline" :disabled="recording || !!review || deciding || !!paymentPanel" @click="openReview(payment, 'verify')">Verify</UButton>
+              <UButton v-if="canVerify" type="button" variant="outline" :disabled="recording || !!review || deciding || !!paymentPanel" @click="openReview(payment, 'verify')">Verify</UButton>
               <UButton type="button" variant="outline" color="error" :disabled="recording || !!review || deciding || !!paymentPanel" @click="openReview(payment, 'reject')">Reject</UButton>
             </div>
             <div v-if="payment.status === 'verified' && payment.receiptReference" class="flex flex-wrap gap-2">

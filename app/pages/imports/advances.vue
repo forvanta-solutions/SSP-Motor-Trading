@@ -54,6 +54,8 @@ const availableMinor = computed(() => data.value
 const stageLabel = computed(() => data.value?.import.stage === 'down_payment' ? 'down payment' : 'advance')
 const canCollect = computed(() => data.value?.import.stage === 'down_payment'
   ? data.value.import.canCollectDownPayment : !!data.value?.import.canCollectAdvance)
+const canVerify = computed(() => data.value?.import.stage === 'down_payment'
+  ? data.value.import.canVerifyDownPayment : !!data.value?.import.canReviewPayments)
 
 function openPaymentForm() {
   today.value = formatColomboDateInput(Date.now())
@@ -66,7 +68,7 @@ function openPaymentForm() {
 
 function openDecisionForm(payment: Payment) {
   today.value = formatColomboDateInput(Date.now())
-  decisionDraft.value = { payment, decision: canCollect.value ? 'verify' : 'reject', reason: '', clearanceDate: '' }
+  decisionDraft.value = { payment, decision: canVerify.value ? 'verify' : 'reject', reason: '', clearanceDate: '' }
   notice.value = ''
 }
 
@@ -169,8 +171,8 @@ async function recordPayment() {
 async function decidePayment() {
   const draft = decisionDraft.value
   const importOrder = data.value?.import
-  if (!draft || !importOrder?.canCollectAdvance || !canView.value || saving.value || needsReload.value) return
-  if (draft.decision === 'verify' && !canCollect.value) return
+  if (!draft || !importOrder?.canReviewPayments || !canView.value || saving.value || needsReload.value) return
+  if (draft.decision === 'verify' && !canVerify.value) return
 
   const input = decideImportPaymentSchema.safeParse({
     decision: draft.decision, reason: draft.reason,
@@ -299,7 +301,7 @@ const dateFormatter = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', ti
             <p>LKR {{ formatLkrMinorUnits(decisionDraft.payment.amountMinor) }}</p>
             <fieldset class="space-y-4" :disabled="saving || needsReload">
               <UFormField label="Decision" required>
-                <USelect v-model="decisionDraft.decision" :items="canCollect ? decisionOptions : decisionOptions.filter(option => option.value === 'reject')" />
+                <USelect v-model="decisionDraft.decision" :items="canVerify ? decisionOptions : decisionOptions.filter(option => option.value === 'reject')" />
               </UFormField>
               <UFormField v-if="decisionDraft.decision === 'verify' && decisionDraft.payment.method === 'cheque'" label="Cheque clearance date" hint="Sri Lanka date" required>
                 <UInput v-model="decisionDraft.clearanceDate" type="date" :min="formatColomboDateInput(decisionDraft.payment.paidAt)" :max="today" required />
@@ -330,7 +332,7 @@ const dateFormatter = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', ti
               <a v-if="payment.hasEvidence" :href="`/api/imports/${data.import.id}/payments/${payment.id}/evidence`" download class="text-primary underline">Download evidence</a>
             </div>
             <UButton
-              v-if="data.import.canCollectAdvance && payment.status === 'pending' && (session?.role === 'ceo' || !payment.recordedByCurrentUser)"
+              v-if="data.import.canReviewPayments && payment.status === 'pending' && (session?.role === 'ceo' || !payment.recordedByCurrentUser)"
               variant="outline"
               :disabled="activeForm || saving"
               @click="openDecisionForm(payment)"
