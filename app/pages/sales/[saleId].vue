@@ -359,6 +359,7 @@ async function finalizeCancellation() {
           </div>
         </dl>
       </UCard>
+      <SaleHandoverPreparation v-if="sale.status === 'confirmed'" :key="sale.id" :sale-id="sale.id" />
       <SalePaymentHistory
         v-if="sale.paymentTargets"
         :key="sale.id"

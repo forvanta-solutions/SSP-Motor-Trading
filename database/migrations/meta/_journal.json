@@ -547,6 +547,13 @@
       "when": 1797104182308,
       "tag": "0077_import_noncash_payments",
       "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "6",
+      "when": 1797107548791,
+      "tag": "0078_sale_handovers",
+      "breakpoints": true
     }
   ]
 }
