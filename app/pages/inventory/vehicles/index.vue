@@ -79,7 +79,7 @@ function clearSearch() {
               </td>
               <td class="p-3">{{ vehicle.make }} {{ vehicle.model }} {{ vehicle.grade }}</td>
               <td class="p-3">{{ vehicle.branch }}</td>
-              <td class="p-3">{{ vehicle.saleFinancialStatus === 'sold' ? 'Sold' : vehicle.saleFinancialStatus === 'sale_in_progress' ? 'Sale in progress' : '—' }}</td>
+              <td class="p-3">{{ vehicle.saleFinancialStatus === 'handed_over' ? 'Handed over' : vehicle.saleFinancialStatus === 'sold' ? 'Sold' : vehicle.saleFinancialStatus === 'sale_in_progress' ? 'Sale in progress' : '—' }}</td>
             </tr>
           </tbody>
         </table>

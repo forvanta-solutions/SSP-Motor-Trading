@@ -11,6 +11,7 @@ interface ReadinessRow {
   delivered: number
   advanceMinor: number
   downPaymentMinor: number
+  finalBalanceMinor: number
   totalMinor: number
   requiredAdvanceMinor: number
   requiredDownPaymentMinor: number
@@ -26,6 +27,7 @@ export async function readHandoverReadiness(db: ReturnType<typeof drizzle>, sale
     ), totals AS (
       SELECT COALESCE(SUM(CASE WHEN stage = 'advance' THEN net_minor END), 0) AS advance_minor,
         COALESCE(SUM(CASE WHEN stage = 'down_payment' THEN net_minor END), 0) AS down_payment_minor,
+        COALESCE(SUM(CASE WHEN stage = 'final_balance' THEN net_minor END), 0) AS final_balance_minor,
         COALESCE(SUM(net_minor), 0) AS total_minor
       FROM verified
     )
@@ -40,6 +42,7 @@ export async function readHandoverReadiness(db: ReturnType<typeof drizzle>, sale
         THEN 1 ELSE 0 END AS checklistComplete,
       CASE WHEN handover.delivered_at IS NOT NULL THEN 1 ELSE 0 END AS delivered,
       totals.advance_minor AS advanceMinor, totals.down_payment_minor AS downPaymentMinor,
+      totals.final_balance_minor AS finalBalanceMinor,
       totals.total_minor AS totalMinor, COALESCE(sale.advance_minor, 0) AS requiredAdvanceMinor,
       sale.down_payment_minor AS requiredDownPaymentMinor, sale.selling_price_minor AS sellingPriceMinor
     FROM sales AS sale
@@ -64,9 +67,10 @@ export async function readHandoverReadiness(db: ReturnType<typeof drizzle>, sale
     reviewed: row.reviewed === 1,
     checklist: row.checklistComplete === 1,
     deliveryTime: row.delivered === 1,
-    advance: row.advanceMinor >= row.requiredAdvanceMinor,
-    downPayment: row.downPaymentMinor >= row.requiredDownPaymentMinor,
-    exactSettlement: row.totalMinor === row.sellingPriceMinor,
+    advance: row.advanceMinor === row.requiredAdvanceMinor,
+    downPayment: row.downPaymentMinor === row.requiredDownPaymentMinor,
+    exactSettlement: row.totalMinor === row.sellingPriceMinor
+      && row.finalBalanceMinor === row.sellingPriceMinor - row.requiredAdvanceMinor - row.requiredDownPaymentMinor,
   }
   return { checks, ready: Object.values(checks).every(Boolean) }
 }

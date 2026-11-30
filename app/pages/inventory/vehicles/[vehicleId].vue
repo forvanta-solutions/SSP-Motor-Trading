@@ -278,7 +278,7 @@ async function cancelEdit() {
         <dd class="break-all">{{ vehicle.reference }}</dd>
         <template v-if="vehicle.saleFinancialStatus">
           <dt>Sale status</dt>
-          <dd>{{ vehicle.saleFinancialStatus === 'sold' ? 'Sold' : 'Sale in progress' }}</dd>
+          <dd>{{ vehicle.saleFinancialStatus === 'handed_over' ? 'Handed over' : vehicle.saleFinancialStatus === 'sold' ? 'Sold' : 'Sale in progress' }}</dd>
         </template>
         <dt>Availability restriction</dt>
         <dd class="capitalize">{{ vehicle.availabilityRestriction ?? 'None' }}</dd>

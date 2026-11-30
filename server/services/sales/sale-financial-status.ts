@@ -2,12 +2,17 @@ import { sql } from 'drizzle-orm'
 import type { SQL } from 'drizzle-orm'
 import { saleVerifiedPaymentTotalsQuerySql } from './sale-verified-payment-totals'
 
-export type SaleFinancialStatus = 'sale_in_progress' | 'sold'
+export type SaleFinancialStatus = 'sale_in_progress' | 'sold' | 'handed_over'
 
 // Reuse the verified ledger totals so refunds, corrections and revisions immediately change sold eligibility.
 export function vehicleSaleFinancialStatus(vehicleId: SQL): SQL<SaleFinancialStatus | null> {
   return sql<SaleFinancialStatus | null>`(
-    SELECT CASE WHEN EXISTS (SELECT 1 FROM sale_confirmations WHERE sale_id = allocated_sale.id)
+    SELECT CASE WHEN EXISTS (
+      SELECT 1 FROM sale_handovers AS handover
+      JOIN sale_handover_completions AS completion ON completion.handover_id = handover.id
+      WHERE handover.sale_id = allocated_sale.id
+    ) THEN 'handed_over'
+    WHEN EXISTS (SELECT 1 FROM sale_confirmations WHERE sale_id = allocated_sale.id)
       AND NOT EXISTS (SELECT 1 FROM sale_cancellation_authorizations WHERE sale_id = allocated_sale.id)
       AND EXISTS (
         WITH payment_scope (sale_id) AS (SELECT allocated_sale.id), totals AS (

@@ -24,16 +24,20 @@ const saving = ref(false)
 const submitting = ref(false)
 const reviewing = ref(false)
 const approvingFinalization = ref(false)
+const finalizing = ref(false)
 const selectedManager = ref('')
-const { data: managers } = await useFetch(
-  () => session.value?.role === 'ceo' ? `/api/sales/${props.saleId}/handover/managers` : null,
-  { server: false },
+const { data: managers, execute: loadManagers } = await useFetch(
+  () => `/api/sales/${props.saleId}/handover/managers` as const,
+  { server: false, immediate: false },
 )
-const { data: readiness, refresh: refreshReadiness } = await useFetch(
-  () => session.value?.role === 'ceo' || session.value?.role === 'manager'
-    ? `/api/sales/${props.saleId}/handover/readiness` : null,
-  { server: false },
+const { data: readiness, execute: loadReadiness, refresh: refreshReadiness } = await useFetch(
+  () => `/api/sales/${props.saleId}/handover/readiness` as const,
+  { server: false, immediate: false },
 )
+watch(() => session.value?.role, (role) => {
+  if (role === 'ceo') void loadManagers()
+  if (role === 'ceo' || role === 'manager') void loadReadiness()
+}, { immediate: true })
 const readinessLabels = {
   confirmed: 'Confirmed sale', allocated: 'Sale vehicle allocation', arrived: 'Branch arrival',
   clearance: 'Customs clearance', reviewed: 'Approved handover review',
@@ -159,6 +163,28 @@ async function approveManagerFinalization() {
     approvingFinalization.value = false
   }
 }
+
+async function finalize() {
+  if (finalizing.value || !readiness.value?.ready || data.value?.draft?.completed) return
+  if (!window.confirm('Finalize this handover and record vehicle delivery?')) return
+  finalizing.value = true
+  try {
+    await $fetch(`/api/sales/${props.saleId}/handover/finalize`, {
+      method: 'POST', body: { version: draftVersion.value },
+    })
+    await refresh()
+    failed.value = false
+    message.value = 'Handover finalized.'
+  }
+  catch {
+    failed.value = true
+    message.value = 'Finalization blocked. Reload and check settlement, documents, and approvals.'
+    await refreshReadiness()
+  }
+  finally {
+    finalizing.value = false
+  }
+}
 </script>
 
 <template>
@@ -170,11 +196,12 @@ async function approveManagerFinalization() {
       <p v-if="submitted" role="status">Submitted for review.</p>
       <p v-if="data?.draft?.reviewDecision === 'reject'" role="status">Review rejected. {{ data.draft.reviewReason }}</p>
       <p v-if="data?.draft?.reviewDecision === 'approve'" role="status">Review approved.</p>
+      <p v-if="data?.draft?.completed" role="status">Handover completed.</p>
       <div v-if="readiness && (session?.role === 'ceo' || session?.role === 'manager')" class="space-y-2">
         <p class="font-medium">Finalization readiness</p>
         <ul class="grid gap-1 sm:grid-cols-2">
           <li v-for="(met, key) in readiness.checks" :key="key">
-            {{ met ? '✓' : 'Pending' }} {{ readinessLabels[key] }}
+            {{ met ? '✓' : 'Pending' }} {{ readinessLabels[key as keyof typeof readinessLabels] }}
           </li>
         </ul>
       </div>
@@ -211,6 +238,9 @@ async function approveManagerFinalization() {
           Approve Manager finalization
         </UButton>
       </div>
+      <UButton
+        v-if="readiness?.ready && !data?.draft?.completed && (session?.role === 'ceo' || session?.role === 'manager')"
+        type="button" color="primary" :loading="finalizing" @click="finalize">Finalize handover</UButton>
       <p v-if="message" :role="failed ? 'alert' : 'status'">{{ message }}</p>
     </form>
     <UButton v-if="status === 'error' || failed" class="mt-3" variant="outline" :disabled="saving" @click="refresh()">

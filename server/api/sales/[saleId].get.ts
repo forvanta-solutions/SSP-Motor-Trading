@@ -34,7 +34,7 @@ export default defineEventHandler(async (event) => {
 
   const sale = await db.select({
     id: sales.id,
-    saleFinancialStatus: sql<'sale_in_progress' | 'sold' | null>`CASE WHEN EXISTS (
+    saleFinancialStatus: sql<'sale_in_progress' | 'sold' | 'handed_over' | null>`CASE WHEN EXISTS (
       SELECT 1 FROM ${vehicleAllocations} WHERE ${vehicleAllocations.ownerType} = 'sale' AND ${vehicleAllocations.ownerId} = ${sales.id}
     ) THEN ${vehicleSaleFinancialStatus(sql`${sales.vehicleId}`)} ELSE NULL END`,
     reference: sales.reference,

@@ -29,6 +29,9 @@ export default defineEventHandler(async (event) => {
       SELECT reason FROM sale_handover_reviews
       WHERE handover_id = ${saleHandovers.id} AND handover_version = ${saleHandovers.version}
     )`,
+    completed: sql<boolean>`EXISTS (
+      SELECT 1 FROM sale_handover_completions WHERE handover_id = ${saleHandovers.id}
+    )`.mapWith(Boolean),
   }).from(saleHandovers).where(eq(saleHandovers.saleId, id.data)).get()
 
   return { draft: draft ?? null }
