@@ -16,7 +16,19 @@ export default defineEventHandler(async (event) => {
     mileage: saleHandovers.mileage,
     deliveredAt: saleHandovers.deliveredAt,
     checklist: saleHandovers.checklist,
-    submitted: sql<boolean>`EXISTS (SELECT 1 FROM sale_handover_submissions WHERE handover_id = ${saleHandovers.id})`.mapWith(Boolean),
+    submitted: sql<boolean>`EXISTS (
+      SELECT 1 FROM sale_handover_submissions AS submission
+      WHERE submission.handover_id = ${saleHandovers.id}
+        AND submission.handover_version = ${saleHandovers.version}
+    )`.mapWith(Boolean),
+    reviewDecision: sql<'approve' | 'reject' | null>`(
+      SELECT decision FROM sale_handover_reviews
+      WHERE handover_id = ${saleHandovers.id} AND handover_version = ${saleHandovers.version}
+    )`,
+    reviewReason: sql<string | null>`(
+      SELECT reason FROM sale_handover_reviews
+      WHERE handover_id = ${saleHandovers.id} AND handover_version = ${saleHandovers.version}
+    )`,
   }).from(saleHandovers).where(eq(saleHandovers.saleId, id.data)).get()
 
   return { draft: draft ?? null }

@@ -22,12 +22,19 @@ export async function submitHandover(db: ReturnType<typeof drizzle>, sessionId: 
           OR vehicles.customs_cleared_at IS NOT NULL)
         AND handover.delivered_at IS NOT NULL
         AND NOT EXISTS (SELECT 1 FROM sale_cancellation_authorizations WHERE sale_id = sales.id)
-        AND NOT EXISTS (SELECT 1 FROM sale_handover_submissions WHERE handover_id = handover.id)
+        AND NOT EXISTS (
+          SELECT 1 FROM sale_handover_submissions
+          WHERE handover_id = handover.id AND handover_version = handover.version
+        )
         AND NOT EXISTS (SELECT 1 FROM json_each(handover.checklist) WHERE value = 'pending')
         AND users.role IN ('ceo', 'manager', 'staff')
         AND users.activated_at IS NOT NULL AND users.disabled_at IS NULL
         AND (users.role <> 'ceo' OR user_sessions.mfa_verified_at IS NOT NULL)
         AND user_sessions.revoked_at IS NULL AND user_sessions.created_at <= ? AND user_sessions.expires_at > ?
+      ON CONFLICT(handover_id) DO UPDATE SET
+        handover_version = excluded.handover_version,
+        submitted_by = excluded.submitted_by,
+        submitted_at = excluded.submitted_at
     `).bind(now, sessionId, saleId, version, now, now),
     binding.prepare(`
       INSERT INTO business_audit_events (id, entity_type, entity_id, action, actor_id, occurred_at, resulting_version)

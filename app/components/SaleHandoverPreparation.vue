@@ -4,6 +4,7 @@ import type { HandoverChecklist } from '../../shared/validation/handover'
 import { businessTimeZone } from '../../shared/time/colombo'
 
 const props = defineProps<{ saleId: string }>()
+const { data: session } = useNuxtData<{ role: string }>('account-layout-session')
 const endpoint = computed(() => `/api/sales/${props.saleId}/handover` as const)
 const { data, status, refresh } = await useFetch(endpoint, { server: false })
 const options = [
@@ -21,7 +22,16 @@ const delivery = ref('')
 const checklist = reactive(Object.fromEntries(handoverChecklistKeys.map(key => [key, 'pending'])) as HandoverChecklist)
 const saving = ref(false)
 const submitting = ref(false)
-const submitted = computed(() => data.value?.draft?.submitted === true)
+const reviewing = ref(false)
+const approvingFinalization = ref(false)
+const selectedManager = ref('')
+const { data: managers } = await useFetch(
+  () => session.value?.role === 'ceo' ? `/api/sales/${props.saleId}/handover/managers` : null,
+  { server: false },
+)
+const reviewDecision = ref<'approve' | 'reject'>('approve')
+const reviewReason = ref('')
+const submitted = computed(() => data.value?.draft?.submitted === true && data.value.draft.reviewDecision !== 'reject')
 const message = ref('')
 const failed = ref(false)
 const deliveryFormat = new Intl.DateTimeFormat('sv-SE', {
@@ -94,6 +104,47 @@ async function submit() {
     submitting.value = false
   }
 }
+
+async function review() {
+  if (reviewing.value || !submitted.value || data.value?.draft?.reviewDecision) return
+  reviewing.value = true
+  try {
+    await $fetch(`/api/sales/${props.saleId}/handover/review`, {
+      method: 'POST',
+      body: { version: draftVersion.value, decision: reviewDecision.value, reason: reviewReason.value },
+    })
+    await refresh()
+    failed.value = false
+    message.value = reviewDecision.value === 'approve' ? 'Review approved.' : 'Review rejected. Preparation can resume.'
+    reviewReason.value = ''
+  }
+  catch {
+    failed.value = true
+    message.value = 'Review failed. Enter a reason for rejection and reload if this version was already reviewed.'
+  }
+  finally {
+    reviewing.value = false
+  }
+}
+
+async function approveManagerFinalization() {
+  if (!selectedManager.value || approvingFinalization.value) return
+  approvingFinalization.value = true
+  try {
+    await $fetch(`/api/sales/${props.saleId}/handover/finalization-approval`, {
+      method: 'POST', body: { version: draftVersion.value, managerId: selectedManager.value },
+    })
+    failed.value = false
+    message.value = 'Manager finalization approved for this handover version.'
+  }
+  catch {
+    failed.value = true
+    message.value = 'Approval failed. Reload and check the Manager and current handover review.'
+  }
+  finally {
+    approvingFinalization.value = false
+  }
+}
 </script>
 
 <template>
@@ -103,6 +154,8 @@ async function submit() {
     <p v-else-if="status === 'error'" role="alert">Handover draft could not be loaded.</p>
     <form v-else class="space-y-4" @submit.prevent="save">
       <p v-if="submitted" role="status">Submitted for review.</p>
+      <p v-if="data?.draft?.reviewDecision === 'reject'" role="status">Review rejected. {{ data.draft.reviewReason }}</p>
+      <p v-if="data?.draft?.reviewDecision === 'approve'" role="status">Review approved.</p>
       <fieldset :disabled="saving || submitted" class="grid gap-4 sm:grid-cols-2">
         <UFormField label="Collector name" required><UInput v-model="collectorName" autocomplete="off" /></UFormField>
         <UFormField label="Collector ID" :required="draftVersion === 0" :hint="draftVersion ? 'Leave blank to retain saved ID' : undefined">
@@ -123,6 +176,19 @@ async function submit() {
       </fieldset>
       <UButton v-if="!submitted" type="submit" :loading="saving">Save draft</UButton>
       <UButton v-if="draftVersion && !submitted" type="button" variant="outline" :loading="submitting" @click="submit">Submit for review</UButton>
+      <div v-if="submitted && !data?.draft?.reviewDecision && (session?.role === 'ceo' || session?.role === 'manager')" class="space-y-3">
+        <UFormField label="Review decision"><USelect v-model="reviewDecision" :items="[{ label: 'Approve', value: 'approve' }, { label: 'Reject', value: 'reject' }]" /></UFormField>
+        <UFormField label="Review reason" :required="reviewDecision === 'reject'"><UTextarea v-model="reviewReason" /></UFormField>
+        <UButton type="button" :loading="reviewing" @click="review">Record review</UButton>
+      </div>
+      <div v-if="data?.draft?.reviewDecision === 'approve' && session?.role === 'ceo'" class="space-y-3">
+        <UFormField label="Manager authorized to finalize">
+          <USelect v-model="selectedManager" :items="managers?.managers.map(manager => ({ label: manager.name, value: manager.id })) ?? []" />
+        </UFormField>
+        <UButton type="button" variant="outline" :disabled="!selectedManager" :loading="approvingFinalization" @click="approveManagerFinalization">
+          Approve Manager finalization
+        </UButton>
+      </div>
       <p v-if="message" :role="failed ? 'alert' : 'status'">{{ message }}</p>
     </form>
     <UButton v-if="status === 'error' || failed" class="mt-3" variant="outline" :disabled="saving" @click="refresh()">

@@ -561,6 +561,20 @@
       "when": 1797107837482,
       "tag": "0079_sale_handover_submissions",
       "breakpoints": true
+    },
+    {
+      "idx": 80,
+      "version": "6",
+      "when": 1797109542319,
+      "tag": "0080_sale_handover_reviews",
+      "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "6",
+      "when": 1797109795065,
+      "tag": "0081_sale_handover_finalization_approvals",
+      "breakpoints": true
     }
   ]
 }

@@ -24,7 +24,15 @@ export async function saveHandover(db: ReturnType<typeof drizzle>, sessionId: st
       WHERE sales.id = ? AND sales.status = 'draft' AND COALESCE(draft.version, 0) = ?
         AND COALESCE(?, draft.collector_id) IS NOT NULL
         AND NOT EXISTS (SELECT 1 FROM sale_cancellation_authorizations WHERE sale_id = sales.id)
-        AND NOT EXISTS (SELECT 1 FROM sale_handover_submissions WHERE handover_id = draft.id)
+        AND NOT EXISTS (
+          SELECT 1 FROM sale_handover_submissions AS submission
+          WHERE submission.handover_id = draft.id AND submission.handover_version = draft.version
+            AND NOT EXISTS (
+              SELECT 1 FROM sale_handover_reviews AS review
+              WHERE review.handover_id = draft.id AND review.handover_version = draft.version
+                AND review.decision = 'reject'
+            )
+        )
         AND users.role IN ('ceo', 'manager', 'staff')
         AND users.activated_at IS NOT NULL AND users.disabled_at IS NULL
         AND (users.role <> 'ceo' OR user_sessions.mfa_verified_at IS NOT NULL)

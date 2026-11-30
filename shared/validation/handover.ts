@@ -32,3 +32,11 @@ export const saveHandoverSchema = z.strictObject({
 
 export type HandoverChecklist = z.output<typeof handoverChecklistSchema>
 export type SaveHandover = z.output<typeof saveHandoverSchema>
+
+export const reviewHandoverSchema = z.strictObject({
+  version: z.number().int().positive(),
+  decision: z.enum(['approve', 'reject']),
+  reason: z.string().trim().max(500),
+}).refine(input => input.decision !== 'reject' || input.reason.length > 0, {
+  path: ['reason'], message: 'Explain the rejection.',
+})
