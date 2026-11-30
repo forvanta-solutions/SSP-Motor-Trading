@@ -20,6 +20,8 @@ const mileage = ref<number | undefined>()
 const delivery = ref('')
 const checklist = reactive(Object.fromEntries(handoverChecklistKeys.map(key => [key, 'pending'])) as HandoverChecklist)
 const saving = ref(false)
+const submitting = ref(false)
+const submitted = computed(() => data.value?.draft?.submitted === true)
 const message = ref('')
 const failed = ref(false)
 const deliveryFormat = new Intl.DateTimeFormat('sv-SE', {
@@ -40,7 +42,7 @@ watch(data, (result) => {
 }, { immediate: true })
 
 async function save() {
-  if (saving.value || status.value !== 'success') return
+  if (saving.value || submitted.value || status.value !== 'success') return
   const input = saveHandoverSchema.safeParse({
     version: draftVersion.value,
     collectorName: collectorName.value,
@@ -71,6 +73,27 @@ async function save() {
     saving.value = false
   }
 }
+
+async function submit() {
+  if (submitting.value || submitted.value || !draftVersion.value) return
+  if (!window.confirm('Submit this handover for review? The draft will be locked.')) return
+  submitting.value = true
+  try {
+    await $fetch(`/api/sales/${props.saleId}/handover/submit`, {
+      method: 'POST', body: { version: draftVersion.value },
+    })
+    await refresh()
+    failed.value = false
+    message.value = 'Handover submitted for review.'
+  }
+  catch {
+    failed.value = true
+    message.value = 'Submission failed. Reload and check the completed checklist, arrival, clearance, and delivery time.'
+  }
+  finally {
+    submitting.value = false
+  }
+}
 </script>
 
 <template>
@@ -79,7 +102,8 @@ async function save() {
     <p v-if="status === 'idle' || status === 'pending'" role="status">Loading handover draft…</p>
     <p v-else-if="status === 'error'" role="alert">Handover draft could not be loaded.</p>
     <form v-else class="space-y-4" @submit.prevent="save">
-      <fieldset :disabled="saving" class="grid gap-4 sm:grid-cols-2">
+      <p v-if="submitted" role="status">Submitted for review.</p>
+      <fieldset :disabled="saving || submitted" class="grid gap-4 sm:grid-cols-2">
         <UFormField label="Collector name" required><UInput v-model="collectorName" autocomplete="off" /></UFormField>
         <UFormField label="Collector ID" :required="draftVersion === 0" :hint="draftVersion ? 'Leave blank to retain saved ID' : undefined">
           <UInput v-model="collectorId" autocomplete="off" />
@@ -91,13 +115,14 @@ async function save() {
           <UInput v-model="delivery" type="datetime-local" />
         </UFormField>
       </fieldset>
-      <fieldset :disabled="saving" class="grid gap-4 sm:grid-cols-2">
+      <fieldset :disabled="saving || submitted" class="grid gap-4 sm:grid-cols-2">
         <legend class="mb-2 font-medium">Checklist</legend>
         <UFormField v-for="key in handoverChecklistKeys" :key="key" :label="handoverChecklistLabels[key]">
           <USelect v-model="checklist[key]" :items="options" />
         </UFormField>
       </fieldset>
-      <UButton type="submit" :loading="saving">Save draft</UButton>
+      <UButton v-if="!submitted" type="submit" :loading="saving">Save draft</UButton>
+      <UButton v-if="draftVersion && !submitted" type="button" variant="outline" :loading="submitting" @click="submit">Submit for review</UButton>
       <p v-if="message" :role="failed ? 'alert' : 'status'">{{ message }}</p>
     </form>
     <UButton v-if="status === 'error' || failed" class="mt-3" variant="outline" :disabled="saving" @click="refresh()">

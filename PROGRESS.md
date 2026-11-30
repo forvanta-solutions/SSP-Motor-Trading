@@ -86,7 +86,7 @@ Status: Phases 1–5 complete. The implemented Phase 6 inventory flows passed lo
   - [ ] Phase 14: Finalize customer-ready statement and refund voucher PDFs with approved branding and legal review.
 - [ ] Phase 13: Handovers
   - [ ] Acceptance: checklist, review/CEO approval, atomic full settlement guard, linked import completion
-  - Added the preparation schema, guarded draft API, sale-page checklist and a D1 integration test. Migration generation and local verification are pending. Staff-facing navigation, submission, review and finalization are pending.
+  - The preparation schema, guarded draft API, sale-page checklist and D1 integration test were committed at `bbcc4db`. Submission for review is now implemented but awaits migration generation and local verification. Staff-facing navigation, review and finalization are pending.
   - [ ] Relevant checks pass; commit and record evidence.
 - [ ] Phase 14: Commissions and customer PDF completion
   - [ ] Acceptance: historical bracket policy, earned/payout/recovery, all six document variants and permissions

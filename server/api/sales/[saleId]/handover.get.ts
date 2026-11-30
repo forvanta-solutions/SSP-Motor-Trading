@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { saleHandovers } from '../../../../database/schema/sale-handovers'
 import { requireLocalRole } from '../../../utils/local-role-guard'
@@ -16,6 +16,7 @@ export default defineEventHandler(async (event) => {
     mileage: saleHandovers.mileage,
     deliveredAt: saleHandovers.deliveredAt,
     checklist: saleHandovers.checklist,
+    submitted: sql<boolean>`EXISTS (SELECT 1 FROM sale_handover_submissions WHERE handover_id = ${saleHandovers.id})`.mapWith(Boolean),
   }).from(saleHandovers).where(eq(saleHandovers.saleId, id.data)).get()
 
   return { draft: draft ?? null }
