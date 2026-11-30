@@ -29,6 +29,18 @@ const { data: managers } = await useFetch(
   () => session.value?.role === 'ceo' ? `/api/sales/${props.saleId}/handover/managers` : null,
   { server: false },
 )
+const { data: readiness, refresh: refreshReadiness } = await useFetch(
+  () => session.value?.role === 'ceo' || session.value?.role === 'manager'
+    ? `/api/sales/${props.saleId}/handover/readiness` : null,
+  { server: false },
+)
+const readinessLabels = {
+  confirmed: 'Confirmed sale', allocated: 'Sale vehicle allocation', arrived: 'Branch arrival',
+  clearance: 'Customs clearance', reviewed: 'Approved handover review',
+  checklist: 'Completed checklist', deliveryTime: 'Delivery time',
+  advance: 'Verified advance', downPayment: 'Verified down payment',
+  exactSettlement: 'Exact full verified settlement',
+}
 const reviewDecision = ref<'approve' | 'reject'>('approve')
 const reviewReason = ref('')
 const submitted = computed(() => data.value?.draft?.submitted === true && data.value.draft.reviewDecision !== 'reject')
@@ -93,6 +105,7 @@ async function submit() {
       method: 'POST', body: { version: draftVersion.value },
     })
     await refresh()
+    await refreshReadiness()
     failed.value = false
     message.value = 'Handover submitted for review.'
   }
@@ -114,6 +127,7 @@ async function review() {
       body: { version: draftVersion.value, decision: reviewDecision.value, reason: reviewReason.value },
     })
     await refresh()
+    await refreshReadiness()
     failed.value = false
     message.value = reviewDecision.value === 'approve' ? 'Review approved.' : 'Review rejected. Preparation can resume.'
     reviewReason.value = ''
@@ -156,6 +170,14 @@ async function approveManagerFinalization() {
       <p v-if="submitted" role="status">Submitted for review.</p>
       <p v-if="data?.draft?.reviewDecision === 'reject'" role="status">Review rejected. {{ data.draft.reviewReason }}</p>
       <p v-if="data?.draft?.reviewDecision === 'approve'" role="status">Review approved.</p>
+      <div v-if="readiness && (session?.role === 'ceo' || session?.role === 'manager')" class="space-y-2">
+        <p class="font-medium">Finalization readiness</p>
+        <ul class="grid gap-1 sm:grid-cols-2">
+          <li v-for="(met, key) in readiness.checks" :key="key">
+            {{ met ? '✓' : 'Pending' }} {{ readinessLabels[key] }}
+          </li>
+        </ul>
+      </div>
       <fieldset :disabled="saving || submitted" class="grid gap-4 sm:grid-cols-2">
         <UFormField label="Collector name" required><UInput v-model="collectorName" autocomplete="off" /></UFormField>
         <UFormField label="Collector ID" :required="draftVersion === 0" :hint="draftVersion ? 'Leave blank to retain saved ID' : undefined">
