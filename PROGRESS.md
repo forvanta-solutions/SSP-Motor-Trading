@@ -90,7 +90,7 @@ Status: Phases 1–5 complete. The implemented Phase 6 inventory flows passed lo
   - [x] Relevant checks reported passed and phase changes committed. The customer-ready acknowledgement PDF is scheduled with Phase 14 documents.
 - [ ] Phase 14: Commissions and customer PDF completion
   - [ ] Acceptance: historical bracket policy, earned/payout/recovery, all six document variants and permissions
-  - CEO commission policies, confirmation snapshots, Representative assignment, calculation and inactive entitlement decisions were committed through `2f6ee49`. CEO approval of the full earned payout is implemented but awaits migration and local verification. Payout recording, verification and recovery remain pending.
+  - CEO commission policies, confirmation snapshots, Representative assignment, calculation, inactive entitlement decisions and full-payout approval were committed through `51d4b21`. Full-payout recording and verification with private evidence are implemented locally; migration and user-run checks remain pending. Recovery remains pending.
   - [ ] Relevant checks pass; commit and record evidence.
 ### Public website and engagement
 

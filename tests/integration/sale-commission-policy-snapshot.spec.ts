@@ -7,6 +7,9 @@ import { assignSaleRepresentative } from '../../server/services/commissions/assi
 import { readSaleCommission } from '../../server/services/commissions/read-sale-commission'
 import { decideInactiveEntitlement } from '../../server/services/commissions/decide-inactive-entitlement'
 import { approveCommissionPayout } from '../../server/services/commissions/approve-commission-payout'
+import { recordCommissionPayout } from '../../server/services/commissions/record-commission-payout'
+import { decideCommissionPayout } from '../../server/services/commissions/decide-commission-payout'
+import { formatColomboDateInput } from '../../shared/time/colombo'
 
 it('captures the applicable commission policy at original sale confirmation', async ({ onTestFinished }) => {
   const emulator = new Miniflare(convertV4MiniflareOptions({
@@ -141,4 +144,32 @@ it('captures the applicable commission policy at original sale confirmation', as
   expect(approvals.filter(Boolean)).toEqual([{ amountMinor: 200_000_000 }])
   expect(await binding.prepare("SELECT representative_id, policy_id, approved_amount_minor FROM commission_payout_approvals WHERE sale_id = 'sale'").first())
     .toEqual({ representative_id: 'rep', policy_id: 'policy-2', approved_amount_minor: 200_000_000 })
+
+  await binding.batch([
+    binding.prepare(`INSERT INTO users (id, name, username, email, phone, role, password_hash, activated_at)
+      VALUES ('manager', 'Synthetic Manager', 'policy-manager', 'manager@example.test',
+        '0000000000', 'manager', 'test', 1)`),
+    binding.prepare(`INSERT INTO user_sessions (id, user_id, token_digest, created_at, expires_at)
+      VALUES ('manager-session', 'manager', 'manager-synthetic-digest', ?, ?)`)
+      .bind(now, now + 8 * 60 * 60 * 1000),
+  ])
+  const payout = await recordCommissionPayout(db, 'manager-session', 'sale', {
+    method: 'bank_transfer', paymentDate: formatColomboDateInput(now), transactionReference: 'SYNTHETIC-TRANSFER',
+  }, 'synthetic-payout-evidence.pdf')
+  expect(payout?.reference).toMatch(/^COM-\d{4}-\d{6}$/)
+  expect(await recordCommissionPayout(db, 'manager-session', 'sale', {
+    method: 'bank_transfer', paymentDate: formatColomboDateInput(now), transactionReference: 'REPLAY',
+  }, 'synthetic-replay.pdf')).toBeNull()
+  if (!payout) throw new Error('Expected a recorded commission payout')
+  expect(await decideCommissionPayout(db, 'manager-session', 'sale', payout.id, {
+    decision: 'verify', reason: 'Self verification should fail',
+  })).toBe(false)
+  expect(await decideCommissionPayout(db, 'session', 'sale', payout.id, {
+    decision: 'verify', reason: 'Synthetic evidence reviewed',
+  })).toBe(true)
+  expect(await decideCommissionPayout(db, 'session', 'sale', payout.id, {
+    decision: 'reject', reason: 'Replay',
+  })).toBe(false)
+  expect(await binding.prepare('SELECT status, amount_minor FROM commission_payouts WHERE id = ?').bind(payout.id).first())
+    .toEqual({ status: 'verified', amount_minor: 200_000_000 })
 }, 30_000)

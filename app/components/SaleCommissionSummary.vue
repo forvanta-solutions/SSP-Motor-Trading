@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { formatLkrMinorUnits } from '../../shared/money/lkr'
+import { formatColomboDateInput } from '../../shared/time/colombo'
 
 const props = defineProps<{ saleId: string }>()
 const { data: session } = useNuxtData<{ role: string }>('account-layout-session')
@@ -7,6 +8,21 @@ const { data, status, refresh } = await useFetch(
   () => `/api/sales/${props.saleId}/commission` as const,
   { server: false },
 )
+const page = ref(1)
+const { data: payoutHistory, refresh: refreshPayouts } = await useFetch(
+  () => `/api/sales/${props.saleId}/commission/payouts` as const,
+  { query: { page }, server: false },
+)
+const method = ref<'cash' | 'bank_transfer' | 'cheque'>('bank_transfer')
+const paymentDate = ref(formatColomboDateInput(Date.now()))
+const transactionReference = ref('')
+const evidence = ref<File | null>(null)
+const recording = ref(false)
+const reviewPayoutId = ref('')
+const payoutDecision = ref<'verify' | 'reject'>('verify')
+const payoutReason = ref('')
+const reviewingPayout = ref(false)
+const hasActivePayout = computed(() => payoutHistory.value?.payouts.some(payout => payout.status !== 'rejected') ?? false)
 const decision = ref<'preserve' | 'reject'>('preserve')
 const reason = ref('')
 const deciding = ref(false)
@@ -54,6 +70,58 @@ async function approvePayout() {
     approvingPayout.value = false
   }
 }
+
+function selectEvidence(event: Event) {
+  evidence.value = (event.target as HTMLInputElement).files?.[0] ?? null
+}
+
+async function recordPayout() {
+  if (recording.value || !evidence.value || !data.value?.approvedAmountMinor) return
+  if (!window.confirm('Record this full commission payout for verification?')) return
+  recording.value = true
+  try {
+    const body = new FormData()
+    body.set('details', JSON.stringify({ method: method.value, paymentDate: paymentDate.value,
+      transactionReference: transactionReference.value }))
+    body.set('evidence', evidence.value)
+    const result = await $fetch(`/api/sales/${props.saleId}/commission/payout`, { method: 'POST', body })
+    await refreshPayouts()
+    evidence.value = null
+    transactionReference.value = ''
+    failed.value = false
+    message.value = `Payout ${result.reference} recorded for verification.`
+  }
+  catch {
+    failed.value = true
+    message.value = 'Payout could not be confirmed. Reload the history before retrying.'
+  }
+  finally {
+    recording.value = false
+  }
+}
+
+async function decidePayout() {
+  if (reviewingPayout.value || !reviewPayoutId.value || !payoutReason.value.trim()) return
+  if (!window.confirm(`${payoutDecision.value === 'verify' ? 'Verify' : 'Reject'} this payout?`)) return
+  reviewingPayout.value = true
+  try {
+    await $fetch(`/api/sales/${props.saleId}/commission/payouts/${reviewPayoutId.value}/decision`, {
+      method: 'POST', body: { decision: payoutDecision.value, reason: payoutReason.value.trim() },
+    })
+    await refreshPayouts()
+    reviewPayoutId.value = ''
+    payoutReason.value = ''
+    failed.value = false
+    message.value = 'Payout decision recorded.'
+  }
+  catch {
+    failed.value = true
+    message.value = 'Decision failed. Reload the payout and check its current status.'
+  }
+  finally {
+    reviewingPayout.value = false
+  }
+}
 </script>
 
 <template>
@@ -77,6 +145,43 @@ async function approvePayout() {
         </UFormField>
         <UFormField label="Reason" required><UTextarea v-model="reason" :maxlength="500" /></UFormField>
         <UButton type="submit" :disabled="!reason.trim()" :loading="deciding">Record decision</UButton>
+      </form>
+      <form v-if="data.status === 'earned' && data.approvedAmountMinor && page === 1 && payoutHistory && !hasActivePayout
+        && (session?.role === 'ceo' || session?.role === 'manager')"
+        class="space-y-3 pt-3" @submit.prevent="recordPayout">
+        <UFormField label="Payout method"><USelect v-model="method" :items="[
+          { label: 'Cash', value: 'cash' }, { label: 'Bank transfer', value: 'bank_transfer' },
+          { label: 'Cheque', value: 'cheque' },
+        ]" /></UFormField>
+        <UFormField label="Payment date in Sri Lanka" required><UInput v-model="paymentDate" type="date" /></UFormField>
+        <UFormField label="Transaction reference"><UInput v-model="transactionReference" /></UFormField>
+        <UFormField label="Private PDF evidence" required>
+          <input type="file" accept="application/pdf" @change="selectEvidence">
+        </UFormField>
+        <UButton type="submit" :disabled="!evidence || !paymentDate" :loading="recording">Record full payout</UButton>
+      </form>
+      <div v-if="payoutHistory?.payouts.length" class="space-y-3 pt-3">
+        <h3 class="font-medium">Payout history</h3>
+        <div v-for="payout in payoutHistory.payouts" :key="payout.id" class="space-y-2 border-t border-default pt-2">
+          <p>{{ payout.reference }} · LKR {{ formatLkrMinorUnits(payout.amountMinor) }} · {{ payout.status }}</p>
+          <UButton v-if="session?.role === 'ceo' || session?.role === 'manager'"
+            :to="`/api/sales/${saleId}/commission/payouts/${payout.id}/evidence`" target="_blank" variant="link">
+            View evidence
+          </UButton>
+          <UButton v-if="payout.status === 'pending' && payout.canVerify && (session?.role === 'ceo' || session?.role === 'manager')"
+            type="button" variant="outline" @click="reviewPayoutId = payout.id">Review payout</UButton>
+        </div>
+        <div class="flex gap-2">
+          <UButton variant="outline" :disabled="page === 1" @click="page--">Previous</UButton>
+          <UButton variant="outline" :disabled="!payoutHistory.hasNextPage" @click="page++">Next</UButton>
+        </div>
+      </div>
+      <form v-if="reviewPayoutId" class="space-y-3 pt-3" @submit.prevent="decidePayout">
+        <UFormField label="Decision"><USelect v-model="payoutDecision" :items="[
+          { label: 'Verify', value: 'verify' }, { label: 'Reject', value: 'reject' },
+        ]" /></UFormField>
+        <UFormField label="Reason" required><UTextarea v-model="payoutReason" :maxlength="500" /></UFormField>
+        <UButton type="submit" :disabled="!payoutReason.trim()" :loading="reviewingPayout">Save payout decision</UButton>
       </form>
       <p v-if="message" :role="failed ? 'alert' : 'status'">{{ message }}</p>
     </div>
