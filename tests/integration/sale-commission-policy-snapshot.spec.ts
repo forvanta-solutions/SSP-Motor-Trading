@@ -3,6 +3,8 @@ import { drizzle } from 'drizzle-orm/d1'
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare'
 import { expect, it } from 'vitest'
 import { confirmSale } from '../../server/services/sales/confirm-sale'
+import { assignSaleRepresentative } from '../../server/services/commissions/assign-sale-representative'
+import { readSaleCommission } from '../../server/services/commissions/read-sale-commission'
 
 it('captures the applicable commission policy at original sale confirmation', async ({ onTestFinished }) => {
   const emulator = new Miniflare(convertV4MiniflareOptions({
@@ -67,6 +69,9 @@ it('captures the applicable commission policy at original sale confirmation', as
   expect(await confirmSale(db, 'session', 'sale', 1)).not.toBeNull()
   expect(await binding.prepare("SELECT commission_policy_id FROM sale_confirmations WHERE sale_id = 'sale'").first())
     .toEqual({ commission_policy_id: 'policy-1' })
+  expect(await readSaleCommission(db, 'sale')).toMatchObject({
+    representativeId: 'rep', policyVersion: 1, amountMinor: 50_000_000, status: 'estimated',
+  })
 
   await binding.prepare(`INSERT INTO commission_policies
     (id, version, effective_date, brackets, created_by, created_at)
@@ -74,4 +79,33 @@ it('captures the applicable commission policy at original sale confirmation', as
     .bind('[{"minPriceMinor":1,"maxPriceMinor":null,"ratePartsPerMillion":50000}]', now).run()
   expect(await binding.prepare("SELECT commission_policy_id FROM sale_confirmations WHERE sale_id = 'sale'").first())
     .toEqual({ commission_policy_id: 'policy-1' })
+  await binding.prepare(`INSERT INTO users (id, name, username, email, phone, role, password_hash, activated_at)
+    VALUES ('rep-2', 'Second Representative', 'policy-rep-2', 'rep-2@example.test',
+      '0000000000', 'representative', 'test', 1)`).run()
+  const assignments = await Promise.all([
+    assignSaleRepresentative(db, 'session', 'sale', {
+      previousRepresentativeId: 'rep', representativeId: 'rep-2', reason: 'Synthetic reassignment',
+    }),
+    assignSaleRepresentative(db, 'session', 'sale', {
+      previousRepresentativeId: 'rep', representativeId: 'rep-2', reason: 'Competing reassignment',
+    }),
+  ])
+  expect(assignments.filter(Boolean)).toHaveLength(1)
+  expect(await binding.prepare("SELECT representative_id FROM sales WHERE id = 'sale'").first())
+    .toEqual({ representative_id: 'rep-2' })
+  expect(await binding.prepare("SELECT COUNT(*) AS count FROM sale_representative_assignments WHERE sale_id = 'sale'").first())
+    .toEqual({ count: 1 })
+  expect(await binding.prepare("SELECT commission_policy_id FROM sale_confirmations WHERE sale_id = 'sale'").first())
+    .toEqual({ commission_policy_id: 'policy-1' })
+  expect(await readSaleCommission(db, 'sale')).toMatchObject({
+    representativeId: 'rep-2', policyVersion: 1, amountMinor: 50_000_000, status: 'estimated',
+  })
+
+  // Simulate a confirmed legacy sale whose historical policy was not captured.
+  await binding.prepare("UPDATE sale_confirmations SET commission_policy_id = NULL WHERE sale_id = 'sale'").run()
+  expect(await assignSaleRepresentative(db, 'session', 'sale', {
+    previousRepresentativeId: 'rep-2', representativeId: 'rep', reason: 'Synthetic historical assignment',
+  })).toBe(true)
+  expect(await binding.prepare("SELECT commission_policy_id FROM sale_confirmations WHERE sale_id = 'sale'").first())
+    .toEqual({ commission_policy_id: 'policy-2' })
 }, 30_000)

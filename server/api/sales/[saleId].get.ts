@@ -61,6 +61,11 @@ export default defineEventHandler(async (event) => {
       SELECT 1 FROM ${vehicleImports} AS vehicle_import WHERE vehicle_import.vehicle_id = ${vehicles.id}
     )`.mapWith(Boolean),
     hasRepresentative: sql<boolean>`${sales.representativeId} IS NOT NULL`.mapWith(Boolean),
+    representativeId: sales.representativeId,
+    hasCommissionPolicy: sql<boolean>`EXISTS (
+      SELECT 1 FROM sale_confirmations AS confirmation
+      WHERE confirmation.sale_id = ${sales.id} AND confirmation.commission_policy_id IS NOT NULL
+    )`.mapWith(Boolean),
     representativeName: users.name,
     approvedPriceBasisMinor: sql<number>`COALESCE(${vehicleApprovedPrices.amountMinor}, ${customerImportFinalPrices.amountMinor})`.mapWith(Number),
     importReference: vehicleImports.reference,

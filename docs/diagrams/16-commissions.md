@@ -4,8 +4,8 @@ CEO-configured flat brackets apply to final approved selling price; no below-cos
 
 ```mermaid
 flowchart TD
- A[Optional Representative assigned before handover] --> B[Confirm sale or assign later]
- B --> C[Capture policy effective at original sale confirmation]
+ A[CEO or Manager assigns or changes Representative before handover with audit reason] --> B[Confirm sale or assign later]
+ B --> C[Capture CEO policy effective at original confirmation date, including later assignment]
  C --> D[Calculate estimated commission]
  D --> E{Full verified payment AND completed handover?}
  E -->|No| F[Remain estimated]

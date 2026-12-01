@@ -39,6 +39,7 @@ Source: [Requirements](REQUIREMENTS.md) and diagrams 04–17, 23–25. Deny by d
 | Approve Manager finalization / cancel attempt | — | Y | — | — | — |
 | Finalize handover | — | Y | Y* | — | — |
 | Configure commission policy / approve payout | — | Y | — | — | — |
+| Assign/change sale Representative before handover, with audit reason | — | Y | Y | — | — |
 | Record/verify payout | — | Y | Y* | — | — |
 | View commission details | — | Y | Y | — | O |
 | View representative leaderboard | — | Y | Y | — | Y |
@@ -74,4 +75,4 @@ Proposed PDF field-level rules must be reviewed before enabling Staff access. Pa
 
 ## Open
 
-Exact CMS editing delegation, Staff PDF visibility, representative assignment changes and technical bootstrap/operator recovery access require review. Do not infer permission from role hierarchy.
+Exact CMS editing delegation, Staff PDF visibility and technical bootstrap/operator recovery access require review. Do not infer permission from role hierarchy.

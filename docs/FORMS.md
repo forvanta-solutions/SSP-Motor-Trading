@@ -109,7 +109,7 @@ Enquiries start as **New**. CEO, Manager, and Staff can move New enquiries to **
 | Form | Inputs | Validation / behavior |
 |---|---|---|
 | Policy version | effective date, flat bracket boundaries/rates | CEO; nonoverlap/coverage; no assumed rates; whole approved price basis |
-| Assign Representative | sale, Rep selector | authorized before handover; policy at original confirmation |
+| Assign Representative | sale, Rep selector, audit reason | CEO/Manager before handover; capture a CEO policy effective on the original confirmation date if none was retained, then preserve it |
 | Inactive entitlement | commission, decision/reason | CEO |
 | Payout approval | commission, full per-sale amount, approval | CEO; earned only after settlement and handover |
 | Record/verify payout | COM, amount, date, method/evidence, decision/reason | CEO/Manager; Manager not own; retain history |
