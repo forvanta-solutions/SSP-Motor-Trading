@@ -6,6 +6,7 @@ import { confirmSale } from '../../server/services/sales/confirm-sale'
 import { assignSaleRepresentative } from '../../server/services/commissions/assign-sale-representative'
 import { readSaleCommission } from '../../server/services/commissions/read-sale-commission'
 import { decideInactiveEntitlement } from '../../server/services/commissions/decide-inactive-entitlement'
+import { approveCommissionPayout } from '../../server/services/commissions/approve-commission-payout'
 
 it('captures the applicable commission policy at original sale confirmation', async ({ onTestFinished }) => {
   const emulator = new Miniflare(convertV4MiniflareOptions({
@@ -113,6 +114,7 @@ it('captures the applicable commission policy at original sale confirmation', as
   expect(await decideInactiveEntitlement(db, 'session', 'sale', {
     decision: 'preserve', reason: 'Synthetic CEO decision',
   })).toBe(false)
+  expect(await approveCommissionPayout(db, 'session', 'sale')).toBeNull()
   await binding.prepare(`INSERT INTO sale_handovers
     (id, sale_id, branch_id, version, collector_name, collector_id, collector_phone,
       collector_relationship, mileage, delivered_at, checklist, saved_by, saved_at)
@@ -132,4 +134,11 @@ it('captures the applicable commission policy at original sale confirmation', as
     decision: 'reject', reason: 'Repeated decision',
   })).toBe(false)
   expect(await readSaleCommission(db, 'sale')).toMatchObject({ status: 'earned' })
+  const approvals = await Promise.all([
+    approveCommissionPayout(db, 'session', 'sale'),
+    approveCommissionPayout(db, 'session', 'sale'),
+  ])
+  expect(approvals.filter(Boolean)).toEqual([{ amountMinor: 200_000_000 }])
+  expect(await binding.prepare("SELECT representative_id, policy_id, approved_amount_minor FROM commission_payout_approvals WHERE sale_id = 'sale'").first())
+    .toEqual({ representative_id: 'rep', policy_id: 'policy-2', approved_amount_minor: 200_000_000 })
 }, 30_000)

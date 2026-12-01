@@ -10,6 +10,7 @@ const { data, status, refresh } = await useFetch(
 const decision = ref<'preserve' | 'reject'>('preserve')
 const reason = ref('')
 const deciding = ref(false)
+const approvingPayout = ref(false)
 const message = ref('')
 const failed = ref(false)
 
@@ -34,6 +35,25 @@ async function decideEntitlement() {
     deciding.value = false
   }
 }
+
+async function approvePayout() {
+  if (approvingPayout.value || data.value?.status !== 'earned' || data.value.approvedAmountMinor !== null) return
+  if (!window.confirm('Approve the full earned commission for payout?')) return
+  approvingPayout.value = true
+  try {
+    await $fetch(`/api/sales/${props.saleId}/commission/payout-approval`, { method: 'POST' })
+    await refresh()
+    failed.value = false
+    message.value = 'Full commission payout approved.'
+  }
+  catch {
+    failed.value = true
+    message.value = 'Approval could not be recorded. Reload the commission and check its eligibility.'
+  }
+  finally {
+    approvingPayout.value = false
+  }
+}
 </script>
 
 <template>
@@ -47,6 +67,9 @@ async function decideEntitlement() {
       <p>{{ data.representativeName }} · Policy version {{ data.policyVersion }}</p>
       <p class="font-medium">LKR {{ formatLkrMinorUnits(data.amountMinor) }}</p>
       <p class="capitalize">{{ data.status.replaceAll('_', ' ') }}</p>
+      <p v-if="data.approvedAmountMinor !== null">Approved payout LKR {{ formatLkrMinorUnits(data.approvedAmountMinor) }}</p>
+      <UButton v-if="data.status === 'earned' && data.approvedAmountMinor === null && session?.role === 'ceo'"
+        type="button" :loading="approvingPayout" @click="approvePayout">Approve full payout</UButton>
       <form v-if="data.status === 'inactive_entitlement_pending' && session?.role === 'ceo'"
         class="space-y-3 pt-3" @submit.prevent="decideEntitlement">
         <UFormField label="Entitlement decision">

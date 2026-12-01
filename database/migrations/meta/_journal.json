@@ -610,6 +610,13 @@
       "when": 1797138427099,
       "tag": "0086_inactive_commission_entitlements",
       "breakpoints": true
+    },
+    {
+      "idx": 87,
+      "version": "6",
+      "when": 1797138758198,
+      "tag": "0087_commission_payout_approvals",
+      "breakpoints": true
     }
   ]
 }

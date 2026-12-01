@@ -15,6 +15,7 @@ export default defineEventHandler(async (event) => {
     representativeName: commission.representativeName,
     policyVersion: commission.policyVersion,
     amountMinor: commission.amountMinor,
+    approvedAmountMinor: commission.approvedAmountMinor,
     status: commission.status,
   }
 })
