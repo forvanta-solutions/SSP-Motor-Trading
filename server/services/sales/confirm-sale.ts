@@ -1,11 +1,13 @@
 import type { drizzle } from 'drizzle-orm/d1'
 import { allocateReference } from '../references/allocate-reference'
 import { importPaymentNetAmountSql } from '../imports/import-payment-net-amount-sql'
+import { formatColomboDateInput } from '../../../shared/time/colombo'
 
 type Database = ReturnType<typeof drizzle>
 
 export async function confirmSale(db: Database, sessionId: string, saleId: string, version: number) {
   const now = Date.now()
+  const confirmationDate = formatColomboDateInput(now)
   const invoiceReference = await allocateReference(db, 'INV', now)
   const auditId = crypto.randomUUID()
   const invoiceId = crypto.randomUUID()
@@ -36,7 +38,9 @@ export async function confirmSale(db: Database, sessionId: string, saleId: strin
         AND length(trim(vehicles.chassis)) > 0 AND vehicles.branch_arrived_at <= ?
         AND (NOT EXISTS (SELECT 1 FROM vehicle_imports WHERE vehicle_id = vehicles.id)
           OR vehicles.customs_cleared_at <= vehicles.branch_arrived_at)
-        AND sales.representative_id IS NULL
+        AND (sales.representative_id IS NULL OR EXISTS (
+          SELECT 1 FROM commission_policies WHERE effective_date <= ?
+        ))
         AND sales.down_payment_minor BETWEEN 1 AND sales.selling_price_minor - COALESCE(sales.advance_minor, 0)
         AND EXISTS (
           SELECT 1 FROM sale_agreements WHERE sale_id = sales.id AND sale_version = sales.version
@@ -76,11 +80,14 @@ export async function confirmSale(db: Database, sessionId: string, saleId: strin
               )
           )
         ))
-    `).bind(auditId, now, sessionId, saleId, version, now, now, now, now),
+    `).bind(auditId, now, sessionId, saleId, version, now, now, now, now, confirmationDate),
     binding.prepare(`
-      INSERT INTO sale_confirmations (sale_id, confirmed_by, confirmed_at)
-      SELECT entity_id, actor_id, occurred_at FROM business_audit_events WHERE id = ?
-    `).bind(auditId),
+      INSERT INTO sale_confirmations (sale_id, confirmed_by, confirmed_at, commission_policy_id)
+      SELECT entity_id, actor_id, occurred_at, (
+        SELECT id FROM commission_policies WHERE effective_date <= ?
+        ORDER BY effective_date DESC LIMIT 1
+      ) FROM business_audit_events WHERE id = ?
+    `).bind(confirmationDate, auditId),
     binding.prepare(`
       INSERT INTO sale_invoices (id, sale_id, reference)
       SELECT ?, entity_id, ? FROM business_audit_events WHERE id = ?

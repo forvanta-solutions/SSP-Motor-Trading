@@ -90,7 +90,7 @@ Status: Phases 1–5 complete. The implemented Phase 6 inventory flows passed lo
   - [x] Relevant checks reported passed and phase changes committed. The customer-ready acknowledgement PDF is scheduled with Phase 14 documents.
 - [ ] Phase 14: Commissions and customer PDF completion
   - [ ] Acceptance: historical bracket policy, earned/payout/recovery, all six document variants and permissions
-  - CEO commission policy version storage, validation, API and form are implemented but await migration generation and user verification. Sale confirmation policy capture and commission eligibility are pending.
+  - CEO commission policy versions were committed at `a4adc27`. Sale confirmation now captures the effective policy for historical pricing and permits an assigned Representative when a policy exists. Migration and local verification are pending. Later Representative assignment, commission eligibility and payouts remain pending.
   - [ ] Relevant checks pass; commit and record evidence.
 ### Public website and engagement
 

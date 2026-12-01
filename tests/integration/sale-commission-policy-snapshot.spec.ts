@@ -1,0 +1,77 @@
+import { readdir, readFile } from 'node:fs/promises'
+import { drizzle } from 'drizzle-orm/d1'
+import { convertV4MiniflareOptions, Miniflare } from 'miniflare'
+import { expect, it } from 'vitest'
+import { confirmSale } from '../../server/services/sales/confirm-sale'
+
+it('captures the applicable commission policy at original sale confirmation', async ({ onTestFinished }) => {
+  const emulator = new Miniflare(convertV4MiniflareOptions({
+    modules: true,
+    script: 'export default { fetch() { return new Response("test") } }',
+    d1Databases: ['DB'],
+  }))
+  onTestFinished(() => emulator.dispose())
+  const binding = await emulator.getD1Database('DB')
+  const directory = new URL('../../database/migrations/', import.meta.url)
+  const files = (await readdir(directory)).filter(name => /^\d{4}_.+\.sql$/.test(name)).sort()
+  for (const file of files) {
+    const migration = await readFile(new URL(file, directory), 'utf8')
+    const statements = migration.split('--> statement-breakpoint').map(statement => statement.trim()).filter(Boolean)
+    await binding.batch(statements.map(statement => binding.prepare(statement)))
+  }
+
+  const now = Date.now()
+  const db = drizzle(binding)
+  await binding.batch([
+    binding.prepare(`INSERT INTO users (id, name, username, email, phone, role, password_hash, activated_at)
+      VALUES ('ceo', 'Synthetic CEO', 'policy-ceo', 'ceo@example.test', '0000000000', 'ceo', 'test', 1),
+        ('rep', 'Synthetic Representative', 'policy-rep', 'rep@example.test', '0000000000', 'representative', 'test', 1)`),
+    binding.prepare(`INSERT INTO user_sessions (id, user_id, token_digest, created_at, expires_at, mfa_verified_at)
+      VALUES ('session', 'ceo', 'policy-synthetic-digest', ?, ?, ?)`)
+      .bind(now, now + 8 * 60 * 60 * 1000, now),
+    binding.prepare("INSERT INTO branches (id, name) VALUES ('branch', 'Synthetic branch')"),
+    binding.prepare(`INSERT INTO customers (id, reference, name, phone, email, identity_type, identity_number, address)
+      VALUES ('customer', 'CUS-000001', 'Synthetic customer', '+94771234099', 'customer@example.test',
+        'passport', 'TEST-POLICY', 'Synthetic address')`),
+    binding.prepare(`INSERT INTO customer_id_documents
+      (id, customer_id, version, object_key, size_bytes, submitted_by, submitted_at)
+      VALUES ('document', 'customer', 1, 'synthetic-policy-id.pdf', 100, 'ceo', ?)`)
+      .bind(now),
+    binding.prepare(`INSERT INTO vehicles (id, reference, branch_id, make, model, chassis, branch_arrived_at)
+      VALUES ('vehicle', 'VEH-2026-000001', 'branch', 'Synthetic', 'Stock', 'TEST-POLICY-CHASSIS', ?)`)
+      .bind(now),
+    binding.prepare(`INSERT INTO vehicle_approved_prices
+      (id, vehicle_id, vehicle_version, amount_minor, approved_by, approved_at, reason)
+      VALUES ('price', 'vehicle', 1, 4000000000, 'ceo', ?, 'Synthetic price')`)
+      .bind(now),
+    binding.prepare(`INSERT INTO sales (id, reference, customer_id, vehicle_id, representative_id,
+      approved_vehicle_price_id, selling_price_minor, down_payment_minor, final_settlement_source,
+      created_by, created_by_role, created_at, expires_at)
+      VALUES ('sale', 'SAL-2026-000001', 'customer', 'vehicle', 'rep', 'price', 4000000000,
+        3500000000, 'customer', 'ceo', 'ceo', ?, ?)`)
+      .bind(now, now + 24 * 60 * 60 * 1000),
+    binding.prepare(`INSERT INTO vehicle_allocations (vehicle_id, owner_type, owner_id, acquired_at)
+      VALUES ('vehicle', 'sale', 'sale', ?)`)
+      .bind(now),
+    binding.prepare(`INSERT INTO sale_agreements
+      (id, sale_id, sale_version, upload_version, signed_at, object_key, size_bytes, submitted_by, submitted_at)
+      VALUES ('agreement', 'sale', 1, 1, ?, 'synthetic-policy-agreement.pdf', 100, 'ceo', ?)`)
+      .bind(now, now),
+  ])
+  expect(await confirmSale(db, 'session', 'sale', 1)).toBeNull()
+
+  await binding.prepare(`INSERT INTO commission_policies
+    (id, version, effective_date, brackets, created_by, created_at)
+    VALUES ('policy-1', 1, '2020-01-01', ?, 'ceo', ?)`)
+    .bind('[{"minPriceMinor":1,"maxPriceMinor":null,"ratePartsPerMillion":12500}]', now).run()
+  expect(await confirmSale(db, 'session', 'sale', 1)).not.toBeNull()
+  expect(await binding.prepare("SELECT commission_policy_id FROM sale_confirmations WHERE sale_id = 'sale'").first())
+    .toEqual({ commission_policy_id: 'policy-1' })
+
+  await binding.prepare(`INSERT INTO commission_policies
+    (id, version, effective_date, brackets, created_by, created_at)
+    VALUES ('policy-2', 2, '2025-01-01', ?, 'ceo', ?)`)
+    .bind('[{"minPriceMinor":1,"maxPriceMinor":null,"ratePartsPerMillion":50000}]', now).run()
+  expect(await binding.prepare("SELECT commission_policy_id FROM sale_confirmations WHERE sale_id = 'sale'").first())
+    .toEqual({ commission_policy_id: 'policy-1' })
+}, 30_000)

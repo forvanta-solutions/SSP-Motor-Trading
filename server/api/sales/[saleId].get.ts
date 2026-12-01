@@ -1,9 +1,10 @@
-import { and, desc, eq, sql } from 'drizzle-orm'
+import { and, desc, eq, lte, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { businessAuditEvents } from '../../../database/schema/business-audit-events'
 import { customers } from '../../../database/schema/customers'
 import { customerIdDocuments } from '../../../database/schema/customer-id-documents'
 import { customerImportFinalPrices } from '../../../database/schema/customer-import-final-prices'
+import { commissionPolicies } from '../../../database/schema/commission-policies'
 import { importPayments } from '../../../database/schema/import-payments'
 import { saleDraftDecisions } from '../../../database/schema/sale-draft-decisions'
 import { saleAgreements } from '../../../database/schema/sale-agreements'
@@ -19,6 +20,7 @@ import { vehicleAllocations } from '../../../database/schema/vehicle-allocations
 import { vehicleImports } from '../../../database/schema/vehicle-imports'
 import { vehicles } from '../../../database/schema/vehicles'
 import { saleDraftStatusAt } from '../../services/sales/sale-draft-status'
+import { formatColomboDateInput } from '../../../shared/time/colombo'
 import { importPaymentNetAmountSql } from '../../services/imports/import-payment-net-amount-sql'
 import { salePaymentTargets } from '../../services/sales/sale-payment-targets'
 import { saleVerifiedPaymentTotals } from '../../services/sales/sale-verified-payment-totals'
@@ -134,7 +136,8 @@ export default defineEventHandler(async (event) => {
     .where(eq(saleAgreements.saleId, sale.id))
     .orderBy(desc(saleAgreements.uploadVersion))
     .get()
-  const invoice = sale.status === 'confirmed' || sale.status === 'cancellation_pending' || sale.status === 'cancelled'
+  const invoice = sale.status === 'confirmed' || sale.status === 'completed'
+    || sale.status === 'cancellation_pending' || sale.status === 'cancelled'
     ? await db.select({
       id: saleInvoiceVersions.id,
       reference: saleInvoices.reference,
@@ -177,6 +180,12 @@ export default defineEventHandler(async (event) => {
   const negotiatedPriceApproved = !requiresNegotiatedPriceApproval
     || decisions.some(row => row.kind === 'negotiated_price' && row.decision === 'approve')
   const now = Date.now()
+  const applicablePolicy = sale.hasRepresentative
+    ? await db.select({ id: commissionPolicies.id }).from(commissionPolicies)
+      .where(lte(commissionPolicies.effectiveDate, formatColomboDateInput(now)))
+      .orderBy(desc(commissionPolicies.effectiveDate)).get()
+    : null
+  const hasApplicableCommissionPolicy = applicablePolicy !== null
   const branchArrivalRecorded = sale.branchArrivedAt !== null && sale.branchArrivedAt <= now
   const customsClearanceRecorded = sale.customsClearedAt !== null && sale.customsClearedAt <= now
     && (sale.branchArrivedAt === null || sale.customsClearedAt <= sale.branchArrivedAt)
@@ -222,7 +231,7 @@ export default defineEventHandler(async (event) => {
         { label: 'Transferred down payments within the agreed target', met: sale.transferredDownPaymentMinor <= sale.downPaymentMinor },
         { label: 'All verified import payments transferred', met: !sale.hasUntransferredVerifiedImportPayments },
       ] : []),
-      ...(sale.hasRepresentative ? [{ label: 'Applicable commission policy', met: false }] : []),
+      ...(sale.hasRepresentative ? [{ label: 'Applicable commission policy', met: hasApplicableCommissionPolicy }] : []),
     ],
   }
 })

@@ -589,6 +589,13 @@
       "when": 1797136941466,
       "tag": "0083_commission_policies",
       "breakpoints": true
+    },
+    {
+      "idx": 84,
+      "version": "6",
+      "when": 1797137278459,
+      "tag": "0084_sale_commission_policy_snapshot",
+      "breakpoints": true
     }
   ]
 }

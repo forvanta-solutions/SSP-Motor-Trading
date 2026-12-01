@@ -1,0 +1,1 @@
+ALTER TABLE `sale_confirmations` ADD `commission_policy_id` text REFERENCES commission_policies(id);
