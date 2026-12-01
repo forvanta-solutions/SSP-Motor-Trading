@@ -86,7 +86,8 @@ Status: Phases 1–5 complete. The implemented Phase 6 inventory flows passed lo
   - [ ] Phase 14: Finalize customer-ready statement and refund voucher PDFs with approved branding and legal review.
 - [ ] Phase 13: Handovers
   - [ ] Acceptance: checklist, review/CEO approval, atomic full settlement guard, linked import completion
-  - Preparation through finalization was committed through `0dac9d2`. Staff-facing navigation and a limited handover list are implemented but await local verification. The customer-ready acknowledgement PDF remains pending.
+  - Preparation through finalization and Staff navigation were committed through `f096cca`. The [Phase 13 verification checklist](README.md#phase-13-handover-verification) is ready. The customer-ready acknowledgement PDF is scheduled with Phase 14 documents.
+  - [ ] Run the Phase 13 checklist, record actual results, and fast-forward the verified branch into local `main` before Phase 14.
   - [ ] Relevant checks pass; commit and record evidence.
 - [ ] Phase 14: Commissions and customer PDF completion
   - [ ] Acceptance: historical bracket policy, earned/payout/recovery, all six document variants and permissions

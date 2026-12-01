@@ -275,3 +275,33 @@ npm.cmd exec -- wrangler dev --config wrangler.local.jsonc --local --local-proto
 - **Cancellation settlement.** On separate ordinary sales, linked sales, and customer imports, check that pending funds and unresolved refunds block release. Resolve pending entries, refund verified funds, and finalize as CEO. Check that ordinary sale allocations are released, linked sale allocations return to the import, and a cancelled customer import retains its allocation until its separate CEO release.
 
 Record the tested commit, populated migration result, foreign key check, automated test count, build, and browser outcomes in [PROGRESS.md](PROGRESS.md).
+
+### Phase 13 handover verification
+
+Use synthetic sales and customers. From the repository root in PowerShell, stop any local Worker before the clean install.
+
+```powershell
+git rev-parse --short HEAD
+git status --short
+npm.cmd ci
+npm.cmd exec -- wrangler d1 migrations apply DB --config wrangler.local.jsonc --local
+npm.cmd exec -- wrangler d1 migrations list DB --config wrangler.local.jsonc --local
+npm.cmd exec -- wrangler d1 execute DB --config wrangler.local.jsonc --local --command 'PRAGMA foreign_key_check;'
+npm.cmd run lint
+npm.cmd run typecheck
+npm.cmd test
+npm.cmd run build
+```
+
+Expect no outstanding migrations or foreign key violations. Then start the local Worker and open `https://127.0.0.1:8787/handovers`.
+
+```powershell
+npm.cmd exec -- wrangler dev --config wrangler.local.jsonc --local --local-protocol https --ip 127.0.0.1 --port 8787
+```
+
+- **Preparation and roles.** As Staff, find a confirmed synthetic sale, save the collector details and checklist, reload, and confirm they persist. Check that Staff can submit but cannot review, authorize Manager finalization, view financial readiness, or open the financial sale page. Check that Admin and Representative receive `403` from protected handover endpoints.
+- **Review and versioning.** Submit a complete checklist after branch arrival and applicable customs clearance. Reject it as Manager with a reason. Edit and resubmit, then approve as CEO or Manager. Check that a stale draft version and a repeated review cannot succeed.
+- **Financial guard.** On a separate sale, leave a required down payment or final balance pending and confirm finalization is blocked. Verify the exact stage amounts and check that readiness becomes eligible. A CEO may finalize an eligible handover directly. A Manager must have CEO approval for the same Manager and current handover version. Check that a second finalization is blocked.
+- **Completed state.** Confirm the sale shows Completed, the vehicle shows Handed over, and the derived `HND` reference is recorded. For a linked customer import, confirm completion and disabled tracking. Check that payment, refund, correction, price, sale status and allocation changes are blocked after completion. The automated D1 scenario checks incomplete settlement, one successful completion, a repeated attempt and a blocked payment update.
+
+Record the tested commit, migration and foreign key results, automated test count, build result and browser outcomes in [PROGRESS.md](PROGRESS.md). Customer-ready handover acknowledgement PDF work is scheduled with Phase 14 documents.
