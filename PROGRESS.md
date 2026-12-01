@@ -84,11 +84,10 @@ Status: Phases 1–5 complete. The implemented Phase 6 inventory flows passed lo
   - [ ] Phase 13: Reuse the verified ledger in atomic handover finalization and enforce completed-handover restrictions on financial changes. Confirm permitted post-handover refund scenarios before enabling them.
   - [ ] Confirm how upward corrections, rejected executed refunds, and price revision cases where agreement evidence does not apply should be handled. The current workflow supports downward corrections, preserves rejected execution evidence for resolution, and requires evidence for price revision approval.
   - [ ] Phase 14: Finalize customer-ready statement and refund voucher PDFs with approved branding and legal review.
-- [ ] Phase 13: Handovers
-  - [ ] Acceptance: checklist, review/CEO approval, atomic full settlement guard, linked import completion
-  - Preparation through finalization and Staff navigation were committed through `f096cca`. The [Phase 13 verification checklist](README.md#phase-13-handover-verification) is ready. The customer-ready acknowledgement PDF is scheduled with Phase 14 documents.
-  - [ ] Run the Phase 13 checklist, record actual results, and fast-forward the verified branch into local `main` before Phase 14.
-  - [ ] Relevant checks pass; commit and record evidence.
+- [x] Phase 13: Handovers
+  - [x] Acceptance: checklist, review/CEO approval, atomic full settlement guard, linked import completion
+  - The project owner reported that the [Phase 13 verification checklist](README.md#phase-13-handover-verification) passed at `63d190b`. Individual command output and the exact test count were not supplied. Local `main` was fast-forwarded from `13d463d` to `63d190b`.
+  - [x] Relevant checks reported passed and phase changes committed. The customer-ready acknowledgement PDF is scheduled with Phase 14 documents.
 - [ ] Phase 14: Commissions and customer PDF completion
   - [ ] Acceptance: historical bracket policy, earned/payout/recovery, all six document variants and permissions
   - [ ] Relevant checks pass; commit and record evidence.
