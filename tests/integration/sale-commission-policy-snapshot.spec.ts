@@ -5,6 +5,7 @@ import { expect, it } from 'vitest'
 import { confirmSale } from '../../server/services/sales/confirm-sale'
 import { assignSaleRepresentative } from '../../server/services/commissions/assign-sale-representative'
 import { readSaleCommission } from '../../server/services/commissions/read-sale-commission'
+import { decideInactiveEntitlement } from '../../server/services/commissions/decide-inactive-entitlement'
 
 it('captures the applicable commission policy at original sale confirmation', async ({ onTestFinished }) => {
   const emulator = new Miniflare(convertV4MiniflareOptions({
@@ -108,4 +109,27 @@ it('captures the applicable commission policy at original sale confirmation', as
   })).toBe(true)
   expect(await binding.prepare("SELECT commission_policy_id FROM sale_confirmations WHERE sale_id = 'sale'").first())
     .toEqual({ commission_policy_id: 'policy-2' })
+
+  expect(await decideInactiveEntitlement(db, 'session', 'sale', {
+    decision: 'preserve', reason: 'Synthetic CEO decision',
+  })).toBe(false)
+  await binding.prepare(`INSERT INTO sale_handovers
+    (id, sale_id, branch_id, version, collector_name, collector_id, collector_phone,
+      collector_relationship, mileage, delivered_at, checklist, saved_by, saved_at)
+    VALUES ('handover', 'sale', 'branch', 1, 'Synthetic collector', 'TEST-ID', '0000000000',
+      '', 10, ?, '{}', 'ceo', ?)`)
+    .bind(now, now).run()
+  await binding.prepare(`INSERT INTO sale_handover_completions
+    (handover_id, handover_version, reference, finalized_by, finalized_at)
+    VALUES ('handover', 1, 'HND-2026-000001', 'ceo', ?)`)
+    .bind(now).run()
+  await binding.prepare("UPDATE users SET disabled_at = ? WHERE id = 'rep'").bind(now).run()
+  expect(await readSaleCommission(db, 'sale')).toMatchObject({ status: 'inactive_entitlement_pending' })
+  expect(await decideInactiveEntitlement(db, 'session', 'sale', {
+    decision: 'preserve', reason: 'Synthetic CEO decision',
+  })).toBe(true)
+  expect(await decideInactiveEntitlement(db, 'session', 'sale', {
+    decision: 'reject', reason: 'Repeated decision',
+  })).toBe(false)
+  expect(await readSaleCommission(db, 'sale')).toMatchObject({ status: 'earned' })
 }, 30_000)

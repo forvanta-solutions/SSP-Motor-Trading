@@ -1,6 +1,7 @@
 import { and, eq, sql } from 'drizzle-orm'
 import type { drizzle } from 'drizzle-orm/d1'
 import { commissionPolicies } from '../../../database/schema/commission-policies'
+import { inactiveCommissionEntitlements } from '../../../database/schema/inactive-commission-entitlements'
 import { saleConfirmations } from '../../../database/schema/sale-confirmations'
 import { sales } from '../../../database/schema/sales'
 import { users } from '../../../database/schema/users'
@@ -14,6 +15,7 @@ export async function readSaleCommission(db: ReturnType<typeof drizzle>, saleId:
     sellingPriceMinor: sales.sellingPriceMinor,
     policyVersion: commissionPolicies.version,
     brackets: commissionPolicies.brackets,
+    entitlementDecision: inactiveCommissionEntitlements.decision,
     completed: sql<boolean>`EXISTS (
       SELECT 1 FROM sale_handovers AS handover
       JOIN sale_handover_completions AS completion ON completion.handover_id = handover.id
@@ -23,6 +25,10 @@ export async function readSaleCommission(db: ReturnType<typeof drizzle>, saleId:
     .innerJoin(saleConfirmations, eq(saleConfirmations.saleId, sales.id))
     .innerJoin(commissionPolicies, eq(commissionPolicies.id, saleConfirmations.commissionPolicyId))
     .innerJoin(users, eq(users.id, sales.representativeId))
+    .leftJoin(inactiveCommissionEntitlements, and(
+      eq(inactiveCommissionEntitlements.saleId, sales.id),
+      eq(inactiveCommissionEntitlements.representativeId, users.id),
+    ))
     .where(and(eq(sales.id, saleId), eq(sales.status, 'draft')))
     .get()
   if (!row) return null
@@ -31,8 +37,9 @@ export async function readSaleCommission(db: ReturnType<typeof drizzle>, saleId:
     representativeName: row.representativeName,
     policyVersion: row.policyVersion,
     amountMinor: calculateCommissionMinor(row.sellingPriceMinor, row.brackets),
-    status: row.completed
-      ? row.representativeDisabledAt === null ? 'earned' as const : 'inactive_entitlement_pending' as const
-      : 'estimated' as const,
+    status: !row.completed ? 'estimated' as const
+      : row.entitlementDecision === 'reject' ? 'not_earned' as const
+        : row.entitlementDecision === 'preserve' || row.representativeDisabledAt === null
+          ? 'earned' as const : 'inactive_entitlement_pending' as const,
   }
 }
