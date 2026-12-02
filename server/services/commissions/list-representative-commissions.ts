@@ -19,6 +19,12 @@ export async function listRepresentativeCommissions(
       WHERE payout.sale_id = ${sales.id}
       ORDER BY payout.recorded_at DESC, payout.id DESC LIMIT 1
     )`,
+    recoveryAmountMinor: sql<number>`COALESCE((
+      SELECT SUM(recovery.amount_minor)
+      FROM commission_recoveries AS recovery
+      JOIN commission_payouts AS payout ON payout.id = recovery.payout_id
+      WHERE payout.sale_id = ${sales.id} AND payout.status = 'verified'
+    ), 0)`,
   }).from(sales)
     .innerJoin(vehicles, eq(vehicles.id, sales.vehicleId))
     .where(and(eq(sales.representativeId, representativeId), eq(sales.status, 'draft')))
@@ -36,6 +42,7 @@ export async function listRepresentativeCommissions(
       amountMinor: commission.amountMinor,
       status: commission.status,
       payoutStatus: row.payoutStatus,
+      recoveryAmountMinor: row.recoveryAmountMinor,
     }
   }))
   return { commissions: commissions.filter(item => item !== null), hasNextPage: rows.length > pageSize }

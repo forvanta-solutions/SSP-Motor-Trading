@@ -359,9 +359,11 @@ async function finalizeCancellation() {
           </div>
         </dl>
       </UCard>
-      <SaleRepresentativeAssignment v-if="sale.status === 'confirmed'" :sale-id="sale.id"
+      <SaleRepresentativeAssignment
+        v-if="sale.status === 'confirmed'" :sale-id="sale.id"
         :current-representative-id="sale.representativeId" :has-commission-policy="sale.hasCommissionPolicy" @updated="refresh" />
-      <SaleCommissionSummary v-if="sale.representativeId && (sale.status === 'confirmed' || sale.status === 'completed')"
+      <SaleCommissionSummary
+        v-if="sale.representativeId && (sale.status === 'confirmed' || sale.status === 'completed')"
         :key="sale.representativeId" :sale-id="sale.id" />
       <SaleHandoverPreparation v-if="sale.status === 'confirmed' || sale.status === 'completed'" :key="sale.id" :sale-id="sale.id" />
       <SalePaymentHistory

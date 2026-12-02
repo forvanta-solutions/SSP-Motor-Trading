@@ -20,12 +20,14 @@ const { data, status, refresh } = await useFetch('/api/commissions/mine', {
     </p>
     <UCard v-else-if="data">
       <p v-if="!data.commissions.length" role="status">No assigned commissions on this page.</p>
-      <div v-for="commission in data.commissions" :key="commission.saleReference"
+      <div
+        v-for="commission in data.commissions" :key="commission.saleReference"
         class="space-y-1 border-b border-default py-3 last:border-0">
         <p class="font-medium">{{ commission.saleReference }} · {{ commission.vehicle }}</p>
         <p>Policy version {{ commission.policyVersion }} · LKR {{ formatLkrMinorUnits(commission.amountMinor) }}</p>
         <p class="capitalize">{{ commission.status.replaceAll('_', ' ') }}</p>
         <p v-if="commission.payoutStatus" class="capitalize">Payout: {{ commission.payoutStatus }}</p>
+        <p v-if="commission.recoveryAmountMinor > 0">CEO-authorized recovery: LKR {{ formatLkrMinorUnits(commission.recoveryAmountMinor) }}</p>
       </div>
       <div class="mt-4 flex gap-2">
         <UButton variant="outline" :disabled="page === 1" @click="page--">Previous</UButton>

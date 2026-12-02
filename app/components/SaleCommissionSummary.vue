@@ -136,9 +136,11 @@ async function decidePayout() {
       <p class="font-medium">LKR {{ formatLkrMinorUnits(data.amountMinor) }}</p>
       <p class="capitalize">{{ data.status.replaceAll('_', ' ') }}</p>
       <p v-if="data.approvedAmountMinor !== null">Approved payout LKR {{ formatLkrMinorUnits(data.approvedAmountMinor) }}</p>
-      <UButton v-if="data.status === 'earned' && data.approvedAmountMinor === null && session?.role === 'ceo'"
+      <UButton
+        v-if="data.status === 'earned' && data.approvedAmountMinor === null && session?.role === 'ceo'"
         type="button" :loading="approvingPayout" @click="approvePayout">Approve full payout</UButton>
-      <form v-if="data.status === 'inactive_entitlement_pending' && session?.role === 'ceo'"
+      <form
+        v-if="data.status === 'inactive_entitlement_pending' && session?.role === 'ceo'"
         class="space-y-3 pt-3" @submit.prevent="decideEntitlement">
         <UFormField label="Entitlement decision">
           <USelect v-model="decision" :items="[{ label: 'Preserve entitlement', value: 'preserve' }, { label: 'Reject entitlement', value: 'reject' }]" />
@@ -146,10 +148,12 @@ async function decidePayout() {
         <UFormField label="Reason" required><UTextarea v-model="reason" :maxlength="500" /></UFormField>
         <UButton type="submit" :disabled="!reason.trim()" :loading="deciding">Record decision</UButton>
       </form>
-      <form v-if="data.status === 'earned' && data.approvedAmountMinor && page === 1 && payoutHistory && !hasActivePayout
+      <form
+        v-if="data.status === 'earned' && data.approvedAmountMinor && page === 1 && payoutHistory && !hasActivePayout
         && (session?.role === 'ceo' || session?.role === 'manager')"
         class="space-y-3 pt-3" @submit.prevent="recordPayout">
-        <UFormField label="Payout method"><USelect v-model="method" :items="[
+        <UFormField label="Payout method"><USelect
+          v-model="method" :items="[
           { label: 'Cash', value: 'cash' }, { label: 'Bank transfer', value: 'bank_transfer' },
           { label: 'Cheque', value: 'cheque' },
         ]" /></UFormField>
@@ -164,13 +168,16 @@ async function decidePayout() {
         <h3 class="font-medium">Payout history</h3>
         <div v-for="payout in payoutHistory.payouts" :key="payout.id" class="space-y-2 border-t border-default pt-2">
           <p>{{ payout.reference }} · LKR {{ formatLkrMinorUnits(payout.amountMinor) }} · {{ payout.status }}</p>
-          <UButton v-if="session?.role === 'ceo' || session?.role === 'manager'"
+          <UButton
+            v-if="session?.role === 'ceo' || session?.role === 'manager'"
             :to="`/api/sales/${saleId}/commission/payouts/${payout.id}/evidence`" target="_blank" variant="link">
             View evidence
           </UButton>
-          <UButton v-if="payout.status === 'pending' && payout.canVerify && (session?.role === 'ceo' || session?.role === 'manager')"
+          <UButton
+            v-if="payout.status === 'pending' && payout.canVerify && (session?.role === 'ceo' || session?.role === 'manager')"
             type="button" variant="outline" @click="reviewPayoutId = payout.id">Review payout</UButton>
-          <SaleCommissionRecoveries v-if="payout.status === 'verified' && (session?.role === 'ceo' || session?.role === 'manager')" :sale-id="saleId" :payout-id="payout.id"
+          <SaleCommissionRecoveries
+            v-if="payout.status === 'verified' && (session?.role === 'ceo' || session?.role === 'manager')" :sale-id="saleId" :payout-id="payout.id"
             :payout-amount-minor="payout.amountMinor" :status="payout.status" />
         </div>
         <div class="flex gap-2">
@@ -179,7 +186,8 @@ async function decidePayout() {
         </div>
       </div>
       <form v-if="reviewPayoutId" class="space-y-3 pt-3" @submit.prevent="decidePayout">
-        <UFormField label="Decision"><USelect v-model="payoutDecision" :items="[
+        <UFormField label="Decision"><USelect
+          v-model="payoutDecision" :items="[
           { label: 'Verify', value: 'verify' }, { label: 'Reject', value: 'reject' },
         ]" /></UFormField>
         <UFormField label="Reason" required><UTextarea v-model="payoutReason" :maxlength="500" /></UFormField>

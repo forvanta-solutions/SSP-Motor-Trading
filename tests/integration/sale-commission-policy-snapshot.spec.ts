@@ -219,4 +219,7 @@ it('captures the applicable commission policy at original sale confirmation', as
   }, 'synthetic-recovery-excess.pdf')).toBeNull()
   expect(await binding.prepare('SELECT SUM(amount_minor) AS total FROM commission_recoveries WHERE payout_id = ?')
     .bind(replacement.id).first()).toEqual({ total: 200_000_000 })
+  expect((await listRepresentativeCommissions(db, 'rep', 1)).commissions[0]).toMatchObject({
+    payoutStatus: 'verified', recoveryAmountMinor: 200_000_000,
+  })
 }, 30_000)

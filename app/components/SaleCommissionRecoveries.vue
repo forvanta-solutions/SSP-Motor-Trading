@@ -50,10 +50,12 @@ async function authorize() {
     <p v-if="data">CEO-authorized recovery: LKR {{ formatLkrMinorUnits(total) }} · Remaining eligible: LKR {{ formatLkrMinorUnits(remaining) }}</p>
     <div v-for="row in data?.recoveries ?? []" :key="row.id" class="text-sm">
       LKR {{ formatLkrMinorUnits(row.amountMinor) }} · {{ row.reason }}
-      <UButton :to="`/api/sales/${saleId}/commission/payouts/${payoutId}/recoveries/${row.id}/evidence`"
+      <UButton
+        :to="`/api/sales/${saleId}/commission/payouts/${payoutId}/recoveries/${row.id}/evidence`"
         target="_blank" variant="link">View evidence</UButton>
     </div>
-    <form v-if="session?.role === 'ceo' && status === 'verified' && data && remaining > 0"
+    <form
+      v-if="session?.role === 'ceo' && status === 'verified' && data && remaining > 0"
       class="space-y-2" @submit.prevent="authorize">
       <UFormField label="Recovery amount (LKR)" required><UInput v-model="amount" inputmode="decimal" /></UFormField>
       <UFormField label="Reason" required><UTextarea v-model="reason" :maxlength="500" /></UFormField>
