@@ -197,6 +197,12 @@ async function finalize() {
       <p v-if="data?.draft?.reviewDecision === 'reject'" role="status">Review rejected. {{ data.draft.reviewReason }}</p>
       <p v-if="data?.draft?.reviewDecision === 'approve'" role="status">Review approved.</p>
       <p v-if="data?.draft?.completed" role="status">Handover completed.</p>
+      <UButton
+        v-if="data?.draft?.completed && (session?.role === 'ceo' || session?.role === 'manager')"
+        :to="`/api/sales/${saleId}/handover/acknowledgement-preview.pdf`"
+        target="_blank"
+        variant="outline"
+      >Download internal acknowledgement preview</UButton>
       <div v-if="readiness && (session?.role === 'ceo' || session?.role === 'manager')" class="space-y-2">
         <p class="font-medium">Finalization readiness</p>
         <ul class="grid gap-1 sm:grid-cols-2">

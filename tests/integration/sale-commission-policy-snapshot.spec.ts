@@ -12,6 +12,7 @@ import { decideCommissionPayout } from '../../server/services/commissions/decide
 import { authorizeCommissionRecovery } from '../../server/services/commissions/authorize-commission-recovery'
 import { listRepresentativeCommissions } from '../../server/services/commissions/list-representative-commissions'
 import { formatColomboDateInput } from '../../shared/time/colombo'
+import { findHandoverAcknowledgementPreview } from '../../server/services/sales/find-handover-acknowledgement-preview'
 
 it('captures the applicable commission policy at original sale confirmation', async ({ onTestFinished }) => {
   const emulator = new Miniflare(convertV4MiniflareOptions({
@@ -129,6 +130,7 @@ it('captures the applicable commission policy at original sale confirmation', as
     decision: 'preserve', reason: 'Synthetic CEO decision',
   })).toBe(false)
   expect(await approveCommissionPayout(db, 'session', 'sale')).toBeNull()
+  expect(await findHandoverAcknowledgementPreview(db, 'sale')).toBeNull()
   await binding.prepare(`INSERT INTO sale_handovers
     (id, sale_id, branch_id, version, collector_name, collector_id, collector_phone,
       collector_relationship, mileage, delivered_at, checklist, saved_by, saved_at)
@@ -139,6 +141,10 @@ it('captures the applicable commission policy at original sale confirmation', as
     (handover_id, handover_version, reference, finalized_by, finalized_at)
     VALUES ('handover', 1, 'HND-2026-000001', 'ceo', ?)`)
     .bind(now).run()
+  expect(await findHandoverAcknowledgementPreview(db, 'sale')).toMatchObject({
+    reference: 'HND-2026-000001', branchName: 'Synthetic branch',
+    invoice: { saleReference: 'SAL-2026-000001', customerName: 'Synthetic customer' },
+  })
   await binding.prepare("UPDATE users SET disabled_at = ? WHERE id = 'rep'").bind(now).run()
   expect(await readSaleCommission(db, 'sale')).toMatchObject({ status: 'inactive_entitlement_pending' })
   expect(await decideInactiveEntitlement(db, 'session', 'sale', {
