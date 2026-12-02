@@ -27,5 +27,5 @@ export async function findHandoverAcknowledgementPreview(db: ReturnType<typeof d
   if (!handover || handover.deliveredAt === null) return null
   const invoice = await findSaleInvoiceVersion(db, saleId)
   if (!invoice) return null
-  return { ...handover, invoice }
+  return { ...handover, deliveredAt: handover.deliveredAt, invoice }
 }

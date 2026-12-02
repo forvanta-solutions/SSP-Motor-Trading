@@ -13,7 +13,7 @@ function money(amount: number | bigint) {
 }
 
 export async function renderPaymentStatement({ sale, totals, entries }: PaymentStatement, generatedAt = Date.now()) {
-  const { write, save } = await createDocumentPreview(`Customer Payment Statement | ${sale.reference}`)
+  const { write, writeTable, save } = await createDocumentPreview(`Customer Payment Statement | ${sale.reference}`)
   write(`Generated: ${dateTime.format(generatedAt)} (Sri Lanka time)`)
   write(`Status: ${sale.status}`)
   write(`Customer: ${sale.customerName} (${sale.customerReference})`)
@@ -42,15 +42,18 @@ export async function renderPaymentStatement({ sale, totals, entries }: PaymentS
   if (sale.status !== 'Cancelled') write(`${outstanding < 0 ? 'Excess verified funds' : 'Outstanding balance'}: ${money(Math.abs(outstanding))}`)
 
   write('')
-  write('Verified payment activity')
   if (!entries.length) write('No verified payment activity.')
-  for (const entry of entries) {
+  const rows: [string, string][] = entries.map((entry) => {
     const reference = entry.reference ? `${entry.paymentReference} / ${entry.reference}` : entry.paymentReference
     const payer = entry.payerName ?? (entry.payer === 'customer' ? 'Customer' : 'Finance company')
     const amount = entry.kind === 'description' ? '' : ` | ${money(entry.amountMinor)}`
-    write(`${formatColomboDateInput(entry.occurredAt)} | ${kinds[entry.kind]} | ${reference} | ${stages[entry.stage]} | ${payer}${amount}`)
-    if (entry.description) write(entry.description)
-    if (entry.reason) write(`Reason: ${entry.reason}`)
-  }
+    const details = [
+      `${kinds[entry.kind]} | ${reference} | ${stages[entry.stage]} | ${payer}${amount}`,
+      entry.description,
+      entry.reason ? `Reason: ${entry.reason}` : null,
+    ].filter(Boolean).join(' | ')
+    return [formatColomboDateInput(entry.occurredAt), details]
+  })
+  if (rows.length) writeTable(['Date', 'Verified payment activity'], rows)
   return save()
 }

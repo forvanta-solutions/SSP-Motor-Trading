@@ -62,5 +62,67 @@ export async function createDocumentPreview(heading: string) {
     y -= lineHeight
   }
 
-  return { write, save: () => pdf.save() }
+  function wrapCell(value: string, width: number) {
+    const lines: string[] = []
+    let current = ''
+    try {
+      font.encodeText(value)
+    } catch {
+      throw new DocumentPreviewFontError('The preview font cannot display some characters in this document')
+    }
+    for (const word of value.replace(/\s+/g, ' ').trim().split(' ')) {
+      const candidate = current ? `${current} ${word}` : word
+      if (font.widthOfTextAtSize(candidate, fontSize) <= width) {
+        current = candidate
+        continue
+      }
+      if (current) lines.push(current)
+      current = ''
+      for (const letter of word) {
+        if (font.widthOfTextAtSize(current + letter, fontSize) > width && current) {
+          lines.push(current)
+          current = ''
+        }
+        current += letter
+      }
+    }
+    lines.push(current)
+    return lines
+  }
+
+  function writeTable(headers: [string, string], rows: [string, string][]) {
+    const firstWidth = 105
+    const secondX = margin + firstWidth + 12
+    const secondWidth = availableWidth - firstWidth - 12
+    function header() {
+      if (y < margin + lineHeight * 3) {
+        page = newPage()
+        y = page.getHeight() - 130
+      }
+      page.drawText(headers[0], { x: margin, y, size: fontSize, font: titleFont })
+      page.drawText(headers[1], { x: secondX, y, size: fontSize, font: titleFont })
+      y -= lineHeight
+      page.drawLine({ start: { x: margin, y: y + 5 }, end: { x: margin + availableWidth, y: y + 5 } })
+    }
+    header()
+    for (const [first, second] of rows) {
+      const firstLines = wrapCell(first, firstWidth)
+      const secondLines = wrapCell(second, secondWidth)
+      for (let index = 0; index < Math.max(firstLines.length, secondLines.length); index++) {
+        if (y < margin + lineHeight) {
+          page = newPage()
+          y = page.getHeight() - 130
+          header()
+        }
+        const firstLine = firstLines[index]
+        const secondLine = secondLines[index]
+        if (firstLine) page.drawText(firstLine, { x: margin, y, size: fontSize, font })
+        if (secondLine) page.drawText(secondLine, { x: secondX, y, size: fontSize, font })
+        y -= lineHeight
+      }
+      y -= 5
+    }
+  }
+
+  return { write, writeTable, save: () => pdf.save() }
 }
