@@ -624,6 +624,13 @@
       "when": 1797140152164,
       "tag": "0088_commission_payouts",
       "breakpoints": true
+    },
+    {
+      "idx": 89,
+      "version": "6",
+      "when": 1797140634110,
+      "tag": "0089_commission_recoveries",
+      "breakpoints": true
     }
   ]
 }

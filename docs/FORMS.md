@@ -113,7 +113,7 @@ Enquiries start as **New**. CEO, Manager, and Staff can move New enquiries to **
 | Inactive entitlement | commission, decision/reason | CEO |
 | Payout approval | commission, full per-sale amount, approval | CEO; earned only after settlement and handover |
 | Record/verify payout | COM, amount, date, method/evidence, decision/reason | CEO/Manager; Manager not own; retain history |
-| Recovery/offset | commission, amount, reason, authorization | CEO; audit history; no silent mutation |
+| Recovery/offset | verified payout, correction amount, reason, evidence, authorization | CEO explicitly authorizes a commission correction; preserve original payout and audit history. Future offset authorization is separate. |
 
 ## Website, documents and operations
 

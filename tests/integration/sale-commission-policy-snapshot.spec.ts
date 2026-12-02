@@ -9,6 +9,7 @@ import { decideInactiveEntitlement } from '../../server/services/commissions/dec
 import { approveCommissionPayout } from '../../server/services/commissions/approve-commission-payout'
 import { recordCommissionPayout } from '../../server/services/commissions/record-commission-payout'
 import { decideCommissionPayout } from '../../server/services/commissions/decide-commission-payout'
+import { authorizeCommissionRecovery } from '../../server/services/commissions/authorize-commission-recovery'
 import { formatColomboDateInput } from '../../shared/time/colombo'
 
 it('captures the applicable commission policy at original sale confirmation', async ({ onTestFinished }) => {
@@ -165,11 +166,47 @@ it('captures the applicable commission policy at original sale confirmation', as
     decision: 'verify', reason: 'Self verification should fail',
   })).toBe(false)
   expect(await decideCommissionPayout(db, 'session', 'sale', payout.id, {
+    decision: 'reject', reason: 'Synthetic transfer evidence was invalid',
+  })).toBe(true)
+  expect(await binding.prepare('SELECT status FROM commission_payouts WHERE id = ?').bind(payout.id).first())
+    .toEqual({ status: 'rejected' })
+  const replacement = await recordCommissionPayout(db, 'manager-session', 'sale', {
+    method: 'bank_transfer', paymentDate: formatColomboDateInput(now), transactionReference: 'CORRECTED-TRANSFER',
+  }, 'synthetic-corrected-evidence.pdf')
+  expect(replacement?.reference).not.toBe(payout.reference)
+  if (!replacement) throw new Error('Expected a replacement payout after rejection')
+  expect(await decideCommissionPayout(db, 'session', 'sale', payout.id, {
+    decision: 'verify', reason: 'Rejected record must remain rejected',
+  })).toBe(false)
+  expect(await decideCommissionPayout(db, 'session', 'sale', replacement.id, {
     decision: 'verify', reason: 'Synthetic evidence reviewed',
   })).toBe(true)
-  expect(await decideCommissionPayout(db, 'session', 'sale', payout.id, {
+  expect(await decideCommissionPayout(db, 'session', 'sale', replacement.id, {
     decision: 'reject', reason: 'Replay',
   })).toBe(false)
-  expect(await binding.prepare('SELECT status, amount_minor FROM commission_payouts WHERE id = ?').bind(payout.id).first())
+  expect(await binding.prepare('SELECT status, amount_minor FROM commission_payouts WHERE id = ?').bind(replacement.id).first())
     .toEqual({ status: 'verified', amount_minor: 200_000_000 })
+  expect(await recordCommissionPayout(db, 'manager-session', 'sale', {
+    method: 'bank_transfer', paymentDate: formatColomboDateInput(now), transactionReference: 'ANOTHER-TRANSFER',
+  }, 'synthetic-duplicate-evidence.pdf')).toBeNull()
+  expect(await authorizeCommissionRecovery(db, 'manager-session', 'sale', replacement.id, {
+    amountMinor: 20_000_000, reason: 'Manager must not authorize recovery',
+  }, 'synthetic-manager-recovery.pdf')).toBeNull()
+  const recoveries = await Promise.all([
+    authorizeCommissionRecovery(db, 'session', 'sale', replacement.id, {
+      amountMinor: 120_000_000, reason: 'Synthetic CEO correction one',
+    }, 'synthetic-recovery-one.pdf'),
+    authorizeCommissionRecovery(db, 'session', 'sale', replacement.id, {
+      amountMinor: 120_000_000, reason: 'Synthetic CEO correction two',
+    }, 'synthetic-recovery-two.pdf'),
+  ])
+  expect(recoveries.filter(Boolean)).toHaveLength(1)
+  expect(await authorizeCommissionRecovery(db, 'session', 'sale', replacement.id, {
+    amountMinor: 80_000_000, reason: 'Synthetic remaining amount',
+  }, 'synthetic-recovery-remaining.pdf')).not.toBeNull()
+  expect(await authorizeCommissionRecovery(db, 'session', 'sale', replacement.id, {
+    amountMinor: 1, reason: 'No recoverable amount remains',
+  }, 'synthetic-recovery-excess.pdf')).toBeNull()
+  expect(await binding.prepare('SELECT SUM(amount_minor) AS total FROM commission_recoveries WHERE payout_id = ?')
+    .bind(replacement.id).first()).toEqual({ total: 200_000_000 })
 }, 30_000)

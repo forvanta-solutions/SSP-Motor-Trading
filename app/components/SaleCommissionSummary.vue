@@ -170,6 +170,8 @@ async function decidePayout() {
           </UButton>
           <UButton v-if="payout.status === 'pending' && payout.canVerify && (session?.role === 'ceo' || session?.role === 'manager')"
             type="button" variant="outline" @click="reviewPayoutId = payout.id">Review payout</UButton>
+          <SaleCommissionRecoveries v-if="payout.status === 'verified' && (session?.role === 'ceo' || session?.role === 'manager')" :sale-id="saleId" :payout-id="payout.id"
+            :payout-amount-minor="payout.amountMinor" :status="payout.status" />
         </div>
         <div class="flex gap-2">
           <UButton variant="outline" :disabled="page === 1" @click="page--">Previous</UButton>

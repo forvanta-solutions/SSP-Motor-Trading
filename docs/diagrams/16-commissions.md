@@ -22,7 +22,7 @@ flowchart TD
  M -->|Yes| O[Commission settled]
  D -->|Authorized sale price change| P[Recalculate using original policy]
  P --> E
- O -->|Refund or reduction| R[CEO review and correction]
- R --> S[Record recoverable amount if applicable]
+ O --> R[CEO explicitly authorizes commission correction with reason and evidence]
+ R --> S[Record recoverable amount without changing verified payout]
  S --> T[CEO-authorized future offset]
 ```
