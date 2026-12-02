@@ -48,6 +48,7 @@ const importForBillOfLading = ref<Draft | null>(null)
 const importForShipment = ref<Draft | null>(null)
 const importForRelease = ref<Draft | null>(null)
 const importForAgreement = ref<Draft | null>(null)
+const agreementHistoryId = ref<string | null>(null)
 const importForFinalPrice = ref<Draft | null>(null)
 const lifecycleForm = ref<{ draft: Draft, action: 'hold' | 'resume' | 'cancel' | 'revoke-tracking' } | null>(null)
 const dateMilestoneForm = ref<{
@@ -442,7 +443,12 @@ const decisionDateFormatter = new Intl.DateTimeFormat('en-GB', {
             <a v-if="draft.hasSignedAgreement" :href="`/api/imports/${draft.id}/agreement`" download class="text-sm text-primary underline">
               Download latest agreement
             </a>
+            <UButton v-if="draft.hasSignedAgreement" type="button" variant="link"
+              @click="agreementHistoryId = agreementHistoryId === draft.id ? null : draft.id">
+              {{ agreementHistoryId === draft.id ? 'Hide agreement history' : 'View agreement history' }}
+            </UButton>
           </div>
+          <AgreementVersionHistory v-if="agreementHistoryId === draft.id" kind="import" :record-id="draft.id" />
           <p class="whitespace-pre-wrap break-words">{{ draft.vehicleRequirements }}</p>
           <p class="text-sm text-muted">Created {{ createdFormatter.format(draft.createdAt) }} (Sri Lanka time)</p>
           <NuxtLink v-if="draft.vehicleId" :to="`/inventory/vehicles/${draft.vehicleId}`" class="text-sm text-primary underline">

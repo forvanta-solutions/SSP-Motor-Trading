@@ -458,6 +458,7 @@ async function finalizeCancellation() {
         <p v-if="sale.agreement && sale.agreement.saleVersion !== sale.version" class="text-sm text-muted">
           The uploaded agreement belongs to an earlier sale version.
         </p>
+        <AgreementVersionHistory v-if="sale.agreement" kind="sale" :record-id="sale.id" />
         <template #footer>
           <div class="flex flex-wrap items-center gap-3">
             <a v-if="sale.agreement" :href="`/api/sales/${sale.id}/agreement`" download class="text-primary underline">Download latest agreement</a>
