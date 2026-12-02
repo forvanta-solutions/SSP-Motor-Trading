@@ -10,6 +10,7 @@ import { approveCommissionPayout } from '../../server/services/commissions/appro
 import { recordCommissionPayout } from '../../server/services/commissions/record-commission-payout'
 import { decideCommissionPayout } from '../../server/services/commissions/decide-commission-payout'
 import { authorizeCommissionRecovery } from '../../server/services/commissions/authorize-commission-recovery'
+import { listRepresentativeCommissions } from '../../server/services/commissions/list-representative-commissions'
 import { formatColomboDateInput } from '../../shared/time/colombo'
 
 it('captures the applicable commission policy at original sale confirmation', async ({ onTestFinished }) => {
@@ -78,6 +79,12 @@ it('captures the applicable commission policy at original sale confirmation', as
   expect(await readSaleCommission(db, 'sale')).toMatchObject({
     representativeId: 'rep', policyVersion: 1, amountMinor: 50_000_000, status: 'estimated',
   })
+  expect(await listRepresentativeCommissions(db, 'rep', 1)).toMatchObject({
+    commissions: [{ saleReference: 'SAL-2026-000001', amountMinor: 50_000_000, status: 'estimated' }],
+    hasNextPage: false,
+  })
+  expect(await listRepresentativeCommissions(db, 'unassigned-representative', 1))
+    .toEqual({ commissions: [], hasNextPage: false })
 
   await binding.prepare(`INSERT INTO commission_policies
     (id, version, effective_date, brackets, created_by, created_at)
@@ -106,6 +113,9 @@ it('captures the applicable commission policy at original sale confirmation', as
   expect(await readSaleCommission(db, 'sale')).toMatchObject({
     representativeId: 'rep-2', policyVersion: 1, amountMinor: 50_000_000, status: 'estimated',
   })
+  expect(await listRepresentativeCommissions(db, 'rep', 1))
+    .toEqual({ commissions: [], hasNextPage: false })
+  expect((await listRepresentativeCommissions(db, 'rep-2', 1)).commissions).toHaveLength(1)
 
   // Simulate a confirmed legacy sale whose historical policy was not captured.
   await binding.prepare("UPDATE sale_confirmations SET commission_policy_id = NULL WHERE sale_id = 'sale'").run()
