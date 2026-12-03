@@ -305,3 +305,30 @@ npm.cmd exec -- wrangler dev --config wrangler.local.jsonc --local --local-proto
 - **Completed state.** Confirm the sale shows Completed, the vehicle shows Handed over, and the derived `HND` reference is recorded. For a linked customer import, confirm completion and disabled tracking. Check that payment, refund, correction, price, sale status and allocation changes are blocked after completion. The automated D1 scenario checks incomplete settlement, one successful completion, a repeated attempt and a blocked payment update.
 
 Record the tested commit, migration and foreign key results, automated test count, build result and browser outcomes in [PROGRESS.md](PROGRESS.md). Customer-ready handover acknowledgement PDF work is scheduled with Phase 14 documents.
+
+### Phase 14 commission and internal document verification
+
+Use synthetic accounts, completed sales, Representative assignments, payouts, recoveries, and signed PDFs. From the repository root in PowerShell, stop the local Worker before the clean install.
+
+```powershell
+git rev-parse --short HEAD
+git status --short
+npm.cmd ci
+npm.cmd exec -- wrangler d1 migrations apply DB --config wrangler.local.jsonc --local
+npm.cmd exec -- wrangler d1 migrations list DB --config wrangler.local.jsonc --local
+npm.cmd exec -- wrangler d1 execute DB --config wrangler.local.jsonc --local --command 'PRAGMA foreign_key_check;'
+npm.cmd run lint
+npm.cmd run typecheck
+npm.cmd test
+npm.cmd run build
+```
+
+Expect no pending migrations or foreign key violations. Start the local Worker with the Phase 13 command above, then check:
+
+- **Policy and earning.** Create a CEO policy version; confirm a sale keeps the policy effective at its original confirmation date after reassignment or a later policy. Check commission remains estimated until full verified settlement and handover, and that an inactive Representative needs the CEO entitlement decision.
+- **Payout and recovery.** Approve the full earned amount as CEO. Record a payout with private PDF evidence. Confirm a Manager cannot verify their own payout, rejected payouts remain in history, and an eligible replacement uses a new COM reference. Authorize a recovery correction with reason and evidence, then record and verify a separate Representative repayment as CEO. Confirm rejected repayments do not count, a pending or verified amount cannot exceed the authorized recovery, and an uncleared cheque cannot be verified. Check Manager cannot record or verify the repayment.
+- **Representative visibility.** Sign in as a Representative and check only currently assigned commissions appear. Verify that payout status, authorized recovery, verified repayments, and remaining recovery are correct and no customer details are shown. Check unauthorized commission and evidence URLs return a denial.
+- **Leaderboard.** As CEO, Manager, and Representative, check the shared ranking uses earned commission after authorized recovery corrections. Before handover, an estimated commission must not count. Check Staff and Admin are denied and no customer or individual sale details appear.
+- **Internal documents.** Confirm original and revised invoice previews preserve their versions. Download an earlier signed sale and customer-import agreement and confirm it differs from the latest upload. Download a long manual payment statement and check its activity table spans A4 pages with repeated headings. Check the refund voucher appears only after verification and the handover acknowledgement preview only after finalization. These PDFs remain internal previews until official branding, specimens, and legal verification are complete.
+
+Record the exact command results and browser observations in [PROGRESS.md](PROGRESS.md). Do not mark Phase 14 complete while customer-ready PDFs or other acceptance criteria remain open.

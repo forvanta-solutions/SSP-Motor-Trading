@@ -14,7 +14,7 @@ flowchart TD
  F --> CEO[CEO business and financial metrics]
  F --> M[Manager authorized operational and financial metrics]
  F --> S[Staff operational metrics]
- F --> R[Representative own metrics and shared leaderboard]
+ F --> R[Representative own metrics and shared leaderboard ranked by corrected earned commission]
  AD --> X[Authorized filtered operational records]
  CEO --> X
  M --> X

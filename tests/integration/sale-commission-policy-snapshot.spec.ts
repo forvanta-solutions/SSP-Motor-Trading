@@ -13,6 +13,7 @@ import { authorizeCommissionRecovery } from '../../server/services/commissions/a
 import { listRepresentativeCommissions } from '../../server/services/commissions/list-representative-commissions'
 import { recordCommissionRecoveryRepayment } from '../../server/services/commissions/record-commission-recovery-repayment'
 import { decideCommissionRecoveryRepayment } from '../../server/services/commissions/decide-commission-recovery-repayment'
+import { listRepresentativeLeaderboard } from '../../server/services/commissions/list-representative-leaderboard'
 import { formatColomboDateInput } from '../../shared/time/colombo'
 import { findHandoverAcknowledgementPreview } from '../../server/services/sales/find-handover-acknowledgement-preview'
 
@@ -82,6 +83,7 @@ it('captures the applicable commission policy at original sale confirmation', as
   expect(await readSaleCommission(db, 'sale')).toMatchObject({
     representativeId: 'rep', policyVersion: 1, amountMinor: 50_000_000, status: 'estimated',
   })
+  expect(await listRepresentativeLeaderboard(db, 1)).toEqual({ leaders: [], hasNextPage: false })
   expect(await listRepresentativeCommissions(db, 'rep', 1)).toMatchObject({
     commissions: [{ saleReference: 'SAL-2026-000001', amountMinor: 50_000_000, status: 'estimated' }],
     hasNextPage: false,
@@ -156,6 +158,10 @@ it('captures the applicable commission policy at original sale confirmation', as
     decision: 'reject', reason: 'Repeated decision',
   })).toBe(false)
   expect(await readSaleCommission(db, 'sale')).toMatchObject({ status: 'earned' })
+  expect(await listRepresentativeLeaderboard(db, 1)).toEqual({
+    leaders: [{ rank: 1, name: 'Synthetic Representative', amountMinor: '200000000' }],
+    hasNextPage: false,
+  })
   const approvals = await Promise.all([
     approveCommissionPayout(db, 'session', 'sale'),
     approveCommissionPayout(db, 'session', 'sale'),
@@ -229,6 +235,10 @@ it('captures the applicable commission policy at original sale confirmation', as
     .bind(replacement.id).first()).toEqual({ total: 200_000_000 })
   expect((await listRepresentativeCommissions(db, 'rep', 1)).commissions[0]).toMatchObject({
     payoutStatus: 'verified', recoveryAmountMinor: 200_000_000,
+  })
+  expect(await listRepresentativeLeaderboard(db, 1)).toEqual({
+    leaders: [{ rank: 1, name: 'Synthetic Representative', amountMinor: '0' }],
+    hasNextPage: false,
   })
   const recovery = recoveries.find(item => item !== null)
   if (!recovery) throw new Error('Expected a CEO-authorized recovery')
