@@ -24,5 +24,9 @@ flowchart TD
  P --> E
  O --> R[CEO explicitly authorizes commission correction with reason and evidence]
  R --> S[Record recoverable amount without changing verified payout]
- S --> T[CEO-authorized future offset]
+ S --> U[CEO records Representative repayment and evidence]
+ U --> V{CEO verifies received funds?}
+ V -->|Yes| W[Reduce outstanding recoverable amount]
+ V -->|No| X[Retain pending or rejected repayment]
+ S -.-> T[Future payout offset requires separate CEO authorization]
 ```

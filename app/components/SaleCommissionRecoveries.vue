@@ -10,6 +10,7 @@ const { data, refresh } = await useFetch(
 const amount = ref('')
 const reason = ref('')
 const evidence = ref<File | null>(null)
+const openedRecoveryId = ref('')
 const saving = ref(false)
 const message = ref('')
 const failed = ref(false)
@@ -35,7 +36,7 @@ async function authorize() {
     reason.value = ''
     evidence.value = null
     failed.value = false
-    message.value = 'Recovery amount authorized. Collection or offset is tracked separately.'
+    message.value = 'Recovery amount authorized. Record Representative repayments separately.'
   } catch {
     failed.value = true
     message.value = 'Recovery could not be confirmed. Reload the history before retrying.'
@@ -53,6 +54,14 @@ async function authorize() {
       <UButton
         :to="`/api/sales/${saleId}/commission/payouts/${payoutId}/recoveries/${row.id}/evidence`"
         target="_blank" variant="link">View evidence</UButton>
+      <UButton
+        type="button" variant="link"
+        @click="openedRecoveryId = openedRecoveryId === row.id ? '' : row.id">
+        {{ openedRecoveryId === row.id ? 'Hide repayments' : 'View repayments' }}
+      </UButton>
+      <CommissionRecoveryRepayments
+        v-if="openedRecoveryId === row.id"
+        :recovery-id="row.id" :authorized-minor="row.amountMinor" />
     </div>
     <form
       v-if="session?.role === 'ceo' && status === 'verified' && data && remaining > 0"

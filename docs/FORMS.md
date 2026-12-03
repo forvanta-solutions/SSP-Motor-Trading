@@ -114,6 +114,7 @@ Enquiries start as **New**. CEO, Manager, and Staff can move New enquiries to **
 | Payout approval | commission, full per-sale amount, approval | CEO; earned only after settlement and handover |
 | Record/verify payout | COM, amount, date, method/evidence, decision/reason | CEO/Manager; Manager not own; retain history |
 | Recovery/offset | verified payout, correction amount, reason, evidence, authorization | CEO explicitly authorizes a commission correction; preserve original payout and audit history. Future offset authorization is separate. |
+| Representative recovery repayment | authorized recovery, amount, date, method, transaction reference, evidence, verification decision/reason | CEO records and verifies; preserve rejected and verified history; future payout offsets are separate. |
 
 ## Website, documents and operations
 

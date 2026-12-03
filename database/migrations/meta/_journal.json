@@ -631,6 +631,13 @@
       "when": 1797140634110,
       "tag": "0089_commission_recoveries",
       "breakpoints": true
+    },
+    {
+      "idx": 90,
+      "version": "6",
+      "when": 1797147243170,
+      "tag": "0090_commission_recovery_repayments",
+      "breakpoints": true
     }
   ]
 }

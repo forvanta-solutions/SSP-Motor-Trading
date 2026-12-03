@@ -28,6 +28,8 @@ const { data, status, refresh } = await useFetch('/api/commissions/mine', {
         <p class="capitalize">{{ commission.status.replaceAll('_', ' ') }}</p>
         <p v-if="commission.payoutStatus" class="capitalize">Payout: {{ commission.payoutStatus }}</p>
         <p v-if="commission.recoveryAmountMinor > 0">CEO-authorized recovery: LKR {{ formatLkrMinorUnits(commission.recoveryAmountMinor) }}</p>
+        <p v-if="commission.recoveryAmountMinor > 0">Verified repayments: LKR {{ formatLkrMinorUnits(commission.repaidMinor) }}</p>
+        <p v-if="commission.recoveryAmountMinor > 0">Remaining recovery: LKR {{ formatLkrMinorUnits(commission.recoveryAmountMinor - commission.repaidMinor) }}</p>
       </div>
       <div class="mt-4 flex gap-2">
         <UButton variant="outline" :disabled="page === 1" @click="page--">Previous</UButton>

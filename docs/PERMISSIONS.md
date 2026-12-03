@@ -46,6 +46,7 @@ Source: [Requirements](REQUIREMENTS.md) and diagrams 04–17, 23–25. Deny by d
 | Manage public CMS content | — | Y | P | P | — |
 | Approve privacy/terms | — | Y | — | — | — |
 | Authorize destructive recovery | — | Y | — | — | — |
+| Record/verify Representative recovery repayment | — | Y | — | — | — |
 
 * Manager cannot verify own payment or payout; CEO approval required for Manager finalizing handover. CEO may verify own payment/payout. No handover override for anyone. Manager financial and operational access remains within authorized records. Staff preparation does not grant sensitive financial/ID access. Representative sees only own assigned sales/commission and permitted leaderboard fields, not customer ID or broad financial records.
 

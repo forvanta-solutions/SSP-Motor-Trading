@@ -11,6 +11,8 @@ import { recordCommissionPayout } from '../../server/services/commissions/record
 import { decideCommissionPayout } from '../../server/services/commissions/decide-commission-payout'
 import { authorizeCommissionRecovery } from '../../server/services/commissions/authorize-commission-recovery'
 import { listRepresentativeCommissions } from '../../server/services/commissions/list-representative-commissions'
+import { recordCommissionRecoveryRepayment } from '../../server/services/commissions/record-commission-recovery-repayment'
+import { decideCommissionRecoveryRepayment } from '../../server/services/commissions/decide-commission-recovery-repayment'
 import { formatColomboDateInput } from '../../shared/time/colombo'
 import { findHandoverAcknowledgementPreview } from '../../server/services/sales/find-handover-acknowledgement-preview'
 
@@ -228,4 +230,59 @@ it('captures the applicable commission policy at original sale confirmation', as
   expect((await listRepresentativeCommissions(db, 'rep', 1)).commissions[0]).toMatchObject({
     payoutStatus: 'verified', recoveryAmountMinor: 200_000_000,
   })
-}, 30_000)
+  const recovery = recoveries.find(item => item !== null)
+  if (!recovery) throw new Error('Expected a CEO-authorized recovery')
+  const repaymentInput = {
+    amountMinor: 100_000_000, method: 'bank_transfer' as const,
+    receivedDate: formatColomboDateInput(now), transactionReference: 'SYNTHETIC-REPAYMENT',
+    chequeClearedDate: null,
+  }
+  expect(await recordCommissionRecoveryRepayment(db, 'manager-session', recovery.id,
+    repaymentInput, 'synthetic-manager-repayment.pdf')).toBeNull()
+  const competingRepayments = await Promise.all([
+    recordCommissionRecoveryRepayment(db, 'session', recovery.id, repaymentInput, 'synthetic-repayment-one.pdf'),
+    recordCommissionRecoveryRepayment(db, 'session', recovery.id, repaymentInput, 'synthetic-repayment-two.pdf'),
+  ])
+  expect(competingRepayments.filter(Boolean)).toHaveLength(1)
+  const pendingRepayment = competingRepayments.find(item => item !== null)
+  if (!pendingRepayment) throw new Error('Expected a pending repayment')
+  expect(await decideCommissionRecoveryRepayment(db, 'manager-session', recovery.id, pendingRepayment.id, {
+    decision: 'verify', reason: 'Manager cannot verify',
+  })).toBe(false)
+  expect(await decideCommissionRecoveryRepayment(db, 'session', recovery.id, pendingRepayment.id, {
+    decision: 'reject', reason: 'Synthetic transfer was not received',
+  })).toBe(true)
+  const replacementRepayment = await recordCommissionRecoveryRepayment(db, 'session', recovery.id, {
+    ...repaymentInput, amountMinor: 120_000_000, transactionReference: 'SYNTHETIC-CORRECTED-REPAYMENT',
+  }, 'synthetic-corrected-repayment.pdf')
+  if (!replacementRepayment) throw new Error('Expected a replacement repayment')
+  expect(await decideCommissionRecoveryRepayment(db, 'session', recovery.id, replacementRepayment.id, {
+    decision: 'verify', reason: 'Synthetic transfer confirmed',
+  })).toBe(true)
+  expect(await decideCommissionRecoveryRepayment(db, 'session', recovery.id, replacementRepayment.id, {
+    decision: 'verify', reason: 'Replay',
+  })).toBe(false)
+  expect(await recordCommissionRecoveryRepayment(db, 'session', recovery.id, {
+    ...repaymentInput, amountMinor: 1,
+  }, 'synthetic-excess-repayment.pdf')).toBeNull()
+  expect(await binding.prepare(`SELECT COALESCE(SUM(amount_minor), 0) AS total
+    FROM commission_recovery_repayments WHERE recovery_id = ? AND status = 'verified'`)
+    .bind(recovery.id).first()).toEqual({ total: 120_000_000 })
+  expect((await listRepresentativeCommissions(db, 'rep', 1)).commissions[0]).toMatchObject({
+    recoveryAmountMinor: 200_000_000, repaidMinor: 120_000_000,
+  })
+  const secondRecovery = await binding.prepare(`SELECT id FROM commission_recoveries
+    WHERE payout_id = ? AND id <> ?`).bind(replacement.id, recovery.id).first<{ id: string }>()
+  if (!secondRecovery) throw new Error('Expected a second recovery')
+  const cheque = await recordCommissionRecoveryRepayment(db, 'session', secondRecovery.id, {
+    amountMinor: 80_000_000, method: 'cheque', receivedDate: formatColomboDateInput(now),
+    chequeClearedDate: formatColomboDateInput(now + 2 * 86_400_000), transactionReference: 'SYNTHETIC-CHEQUE',
+  }, 'synthetic-cheque-repayment.pdf')
+  if (!cheque) throw new Error('Expected a pending cheque repayment')
+  expect(await decideCommissionRecoveryRepayment(db, 'session', secondRecovery.id, cheque.id, {
+    decision: 'verify', reason: 'Cheque is not clear yet',
+  })).toBe(false)
+  expect(await decideCommissionRecoveryRepayment(db, 'session', secondRecovery.id, cheque.id, {
+    decision: 'reject', reason: 'Cheque returned',
+  })).toBe(true)
+}, 45_000)
