@@ -90,8 +90,9 @@ Status: Phases 1–5 complete. The implemented Phase 6 inventory flows passed lo
   - [x] Relevant checks reported passed and phase changes committed. The customer-ready acknowledgement PDF is scheduled with Phase 14 documents.
 - [ ] Phase 14: Commissions and customer PDF completion
   - [ ] Acceptance: historical bracket policy, earned/payout/recovery, all six document variants and permissions
-  - CEO commission policies, confirmation snapshots, Representative assignment, calculation, inactive entitlement decisions, approval, recording, verification, evidenced recovery, the Representative-only commission list, the completed-handover internal acknowledgement preview, signed agreement version access, paginated internal payment statement previews and CEO-only recovery repayments were committed through `eec2273`. A shared leaderboard ranked by earned commission after CEO-authorized recovery corrections is implemented locally and awaits user-run checks. The owner confirmed official branding and customer PDF specimens are not yet available; customer-ready PDFs and future payout offsets remain pending.
-  - [ ] Relevant checks pass; commit and record evidence.
+  - Commission policies, historical snapshots, Representative assignment, earning, payout, evidenced recovery, CEO-verified Representative repayments and the corrected-earnings leaderboard are committed through `40109aa`. Signed agreement version access, internal handover acknowledgement and paginated payment statement previews are also committed. Future payout offsets and customer-ready PDFs remain open; official branding, specimens, and legal review are not yet available.
+  - [x] The project owner reported that the complete [Phase 14 verification checklist](README.md#phase-14-commission-and-internal-document-verification) passed at `40109aa`, including local migration, foreign key check, lint, typecheck, tests, build and browser checks. Exact command output and test count were not supplied. These checks verify the implemented workflows, not the open acceptance items.
+  - [x] Verified committed work was fast-forwarded from `phase-14-commissions-documents` into local `main` at `40109aa`. No push or deployment was performed.
 ### Public website and engagement
 
 - [ ] Phase 15: Public website shell/CMS
