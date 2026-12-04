@@ -11,6 +11,7 @@
           SSP <span class="font-normal">Motor Trading</span>
         </NuxtLink>
         <nav aria-label="Public navigation" class="flex flex-wrap items-center gap-x-6 gap-y-3 text-sm font-medium">
+          <NuxtLink to="/vehicles" class="hover:underline hover:underline-offset-4">Vehicles</NuxtLink>
           <a href="/#services" class="hover:underline hover:underline-offset-4">What we do</a>
           <a href="/#approach" class="hover:underline hover:underline-offset-4">Our approach</a>
           <NuxtLink to="/sign-in" class="rounded-full border border-[#202522] px-4 py-2 hover:bg-[#e7e8e2]">
