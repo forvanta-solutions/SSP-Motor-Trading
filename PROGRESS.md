@@ -98,8 +98,9 @@ Status: Phases 1–5 complete. The implemented Phase 6 inventory flows passed lo
 - [ ] Phase 15: Public website shell/CMS
   - [ ] Acceptance: premium light English pages, revisions and consent
   - The responsive public layout and SSP home page were committed at `7ab9ab1`. CEO-only home hero text revisions and explicit publication were committed at `c95377f`; the user reported migration 0091, the CMS integration test, lint, typecheck, build, and CEO draft/publish browser checks passed.
-  - Shared CEO-only revision and publication flow for the home hero and "Our approach" sections is implemented locally. Section isolation and permissions have integration assertions. User-run checks and commit remain pending. CMS media, remaining sections, consent, and public forms remain pending.
-  - [ ] Relevant checks pass; commit and record evidence.
+  - Shared CEO-only revision and publication flow for the home hero and "Our approach" sections was committed at `c665723`. The user reported that lint, typecheck, the CMS integration test, build, and CEO/Manager browser checks passed. Section isolation and permissions have integration assertions.
+  - Home text CMS is verified. CMS media awaits official assets; public form consent belongs with the Phase 17 forms; FAQ, testimonials, privacy, and terms are in Phase 18. These dependencies do not block the Phase 16 catalogue. Phase 15 remains open for its remaining acceptance checks.
+  - [x] Home text CMS checks passed and evidence recorded.
 - [ ] Phase 16: Public vehicle catalogue
   - [ ] Acceptance: 12/page, filters, correct labels, no private inventory or video
   - [ ] Relevant checks pass; commit and record evidence.
