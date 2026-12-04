@@ -1,5 +1,6 @@
 <script setup lang="ts">
 definePageMeta({ layout: 'public' })
+const { data: publishedHero } = await useFetch('/api/public/home-hero')
 useSeoMeta({
   title: 'SSP Motor Trading | Vehicles and imports in Sri Lanka',
   description: 'Explore vehicle trading and customer-specific import services from SSP Motor Trading (Pvt) Ltd in Sri Lanka.',
@@ -30,10 +31,10 @@ const services = [
         <div class="max-w-3xl space-y-7">
           <p class="text-xs font-semibold tracking-[0.32em] text-[#d5cba9] uppercase">Sri Lanka · Vehicle trading</p>
           <h1 class="text-5xl font-semibold leading-tight tracking-tight sm:text-6xl lg:text-7xl">
-            SSP Motor Trading
+            {{ publishedHero?.title || 'SSP Motor Trading' }}
           </h1>
           <p class="max-w-xl text-lg leading-relaxed text-[#e1e7e0] sm:text-xl">
-            Explore vehicles, discuss a customer-specific import, or plan a showroom visit with our team.
+            {{ publishedHero?.body || 'Explore vehicles, discuss a customer-specific import, or plan a showroom visit with our team.' }}
           </p>
           <a
             href="#services"

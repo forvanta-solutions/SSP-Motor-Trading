@@ -44,6 +44,9 @@ async function signOut() {
           <UButton v-if="session.role === 'ceo'" to="/commissions/policies" color="neutral" variant="ghost">
             Commission policies
           </UButton>
+          <UButton v-if="session.role === 'ceo'" to="/cms/home-hero" color="neutral" variant="ghost">
+            Public content
+          </UButton>
           <UButton v-if="session.role === 'representative'" to="/commissions/mine" color="neutral" variant="ghost">
             My commissions
           </UButton>

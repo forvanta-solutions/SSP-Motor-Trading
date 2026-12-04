@@ -1,0 +1,11 @@
+import { z } from 'zod'
+import { readHomeHeroEditor } from '../../services/website/read-home-hero-editor'
+import { requireLocalRole } from '../../utils/local-role-guard'
+
+export default defineEventHandler(async (event) => {
+  const { db } = await requireLocalRole(event, ['ceo'])
+  const page = z.coerce.number().int().min(1).max(100000).safeParse(getQuery(event).page ?? 1)
+  if (!page.success) throw createError({ statusCode: 400, statusMessage: 'Invalid page' })
+  setResponseHeader(event, 'Cache-Control', 'private, no-store')
+  return readHomeHeroEditor(db, page.data)
+})

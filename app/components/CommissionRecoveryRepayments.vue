@@ -98,7 +98,8 @@ async function review() {
     </div>
     <form v-if="session?.role === 'ceo' && data && available > 0" class="space-y-2" @submit.prevent="record">
       <UFormField label="Representative repayment (LKR)" required><UInput v-model="amount" inputmode="decimal" /></UFormField>
-      <UFormField label="Method"><USelect v-model="method" :items="[
+      <UFormField label="Method"><USelect
+        v-model="method" :items="[
         { label: 'Cash', value: 'cash' }, { label: 'Bank transfer', value: 'bank_transfer' },
         { label: 'Cheque', value: 'cheque' },
       ]" /></UFormField>
@@ -113,7 +114,8 @@ async function review() {
       <UButton type="submit" :disabled="!amount || !receivedDate || !evidence" :loading="saving">Record repayment</UButton>
     </form>
     <form v-if="session?.role === 'ceo' && reviewId" class="space-y-2" @submit.prevent="review">
-      <UFormField label="Decision"><USelect v-model="decision" :items="[
+      <UFormField label="Decision"><USelect
+        v-model="decision" :items="[
         { label: 'Verify', value: 'verify' }, { label: 'Reject', value: 'reject' },
       ]" /></UFormField>
       <UFormField label="Reason" required><UTextarea v-model="reason" :maxlength="500" /></UFormField>

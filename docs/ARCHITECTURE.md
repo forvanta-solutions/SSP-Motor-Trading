@@ -36,6 +36,8 @@ tests/               # unit, integration and end-to-end
 
 Use Nuxt conventions appropriate to the selected version. Module boundaries: identity/access, inventory/pricing, customers/engagement, reservations/quotations, imports, sales/allocation, payments/refunds, handovers, commissions, documents, CMS, dashboards, notifications and operations. Public and protected layouts use the same server deployment; public endpoints return dedicated sanitized projections. Avoid cross-module writes outside shared service operations.
 
+The first CMS slice stores immutable home-page hero text revisions and separate publication events. Only the CEO edits or publishes this slice while Manager/Staff CMS delegation remains open. The public endpoint returns the currently published title and description only; media and other sections follow when their content and assets are approved.
+
 ## Request and data flow
 
 UI -> validated REST handler -> authenticated actor and permission checks -> domain service -> repository/atomic database operation -> audit/notification/document side effects -> sanitized response. UI never calculates authoritative totals or grants privileges. Proposed error contract: stable code, safe message, field errors and correlation ID; never include secrets or stack traces. Use pagination and bounded filters; index common status, reference and customer/vehicle lookups. Persist UTC instants; display Asia/Colombo; annual reference reset uses local year.

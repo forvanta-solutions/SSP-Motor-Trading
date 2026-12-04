@@ -443,7 +443,8 @@ const decisionDateFormatter = new Intl.DateTimeFormat('en-GB', {
             <a v-if="draft.hasSignedAgreement" :href="`/api/imports/${draft.id}/agreement`" download class="text-sm text-primary underline">
               Download latest agreement
             </a>
-            <UButton v-if="draft.hasSignedAgreement" type="button" variant="link"
+            <UButton
+              v-if="draft.hasSignedAgreement" type="button" variant="link"
               @click="agreementHistoryId = agreementHistoryId === draft.id ? null : draft.id">
               {{ agreementHistoryId === draft.id ? 'Hide agreement history' : 'View agreement history' }}
             </UButton>

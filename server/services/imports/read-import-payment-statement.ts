@@ -38,10 +38,10 @@ export async function readImportPaymentStatement(db: Database, importId: string)
   if (linkedSaleId) return { linkedSaleId }
 
   const entries = history.results
-  const stages = { advance: 0n, down_payment: 0n, final_balance: 0n }
-  let gross = 0n
-  let refunds = 0n
-  let corrections = 0n
+  const stages = { advance: BigInt(0), down_payment: BigInt(0), final_balance: BigInt(0) }
+  let gross = BigInt(0)
+  let refunds = BigInt(0)
+  let corrections = BigInt(0)
   for (const entry of entries) {
     const amount = BigInt(entry.amountMinor)
     stages[entry.stage] += amount
