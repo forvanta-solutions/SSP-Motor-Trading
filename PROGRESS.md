@@ -101,12 +101,12 @@ Status: Phases 1–5 complete. The implemented Phase 6 inventory flows passed lo
   - Shared CEO-only revision and publication flow for the home hero and "Our approach" sections was committed at `c665723`. The user reported that lint, typecheck, the CMS integration test, build, and CEO/Manager browser checks passed. Section isolation and permissions have integration assertions.
   - Home text CMS is verified. CMS media awaits official assets; public form consent belongs with the Phase 17 forms; FAQ, testimonials, privacy, and terms are in Phase 18. These dependencies do not block the Phase 16 catalogue. Phase 15 remains open for its remaining acceptance checks.
   - [x] Home text CMS checks passed and evidence recorded.
-- [ ] Phase 16: Public vehicle catalogue
-  - [ ] Acceptance: 12/page, filters, correct labels, no private inventory or video
+- [x] Phase 16: Public vehicle catalogue
+  - [x] Acceptance: 12/page, filters, correct labels, no private inventory or video
   - The first public list slice was committed at `718e29d`: sanitized approved/published stock, exclusion of active customer-specific imports, 12-item pagination, search, and a responsive catalogue page. The user reported lint, typecheck, integration test, build, and browser checks passed.
   - Public vehicle detail and guarded photo streaming were committed at `e9b42b6`. The user reported lint, typecheck, integration test, build, and private detail/photo URL checks passed.
-  - Attribute filters and sold labels derived from the verified payment ledger are implemented locally. D1 assertions cover full settlement and a reopened balance. User-run checks and commit are pending.
-  - [ ] Relevant checks pass; commit and record evidence.
+  - Attribute filters and sold labels derived from the verified payment ledger were committed at `39453b5`. D1 assertions cover full settlement and a reopened balance. The user reported lint, typecheck, catalogue integration test, build, and browser filter/status checks passed.
+  - [x] Verified commits were fast-forwarded from `phase-16-public-catalogue` into local `main` at `39453b5`. No push or deployment was performed.
 - [ ] Phase 17: Public engagement
   - [ ] Acceptance: enquiry, appointments, test-drive/import requests, Turnstile/rate limiting, confirmation email
   - [ ] Relevant checks pass; commit and record evidence.
