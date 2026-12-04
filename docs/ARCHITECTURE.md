@@ -36,7 +36,7 @@ tests/               # unit, integration and end-to-end
 
 Use Nuxt conventions appropriate to the selected version. Module boundaries: identity/access, inventory/pricing, customers/engagement, reservations/quotations, imports, sales/allocation, payments/refunds, handovers, commissions, documents, CMS, dashboards, notifications and operations. Public and protected layouts use the same server deployment; public endpoints return dedicated sanitized projections. Avoid cross-module writes outside shared service operations.
 
-The first CMS slice stores immutable home-page hero text revisions and separate publication events. Only the CEO edits or publishes this slice while Manager/Staff CMS delegation remains open. The public endpoint returns the currently published title and description only; media and other sections follow when their content and assets are approved.
+The home-page CMS stores immutable hero and "Our approach" text revisions with separate publication events for each section. Only the CEO edits or publishes these sections while Manager/Staff CMS delegation remains open. Public endpoints return only each section's currently published title and description; media and other sections follow when their content and assets are approved.
 
 ## Request and data flow
 
