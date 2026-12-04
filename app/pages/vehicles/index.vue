@@ -42,14 +42,21 @@ const availabilityLabels = {
     </div>
     <p v-else-if="!data?.vehicles.length" role="status">No published vehicles match your search.</p>
     <div v-else class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-      <article v-for="vehicle in data.vehicles" :key="vehicle.reference" class="space-y-3 rounded-2xl border border-[#d9dbd5] bg-white p-6">
-        <p class="text-xs font-semibold tracking-wider text-[#586b5e] uppercase">{{ vehicle.reference }}</p>
-        <h2 class="text-xl font-semibold">{{ vehicle.title }}</h2>
-        <p class="text-sm text-[#52615a]">{{ vehicle.make }} {{ vehicle.model }}<template v-if="vehicle.manufactureYear"> · {{ vehicle.manufactureYear }}</template></p>
-        <p v-if="vehicle.description" class="line-clamp-3 whitespace-pre-wrap text-sm text-[#52615a]">{{ vehicle.description }}</p>
-        <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
-          <span class="font-semibold">LKR {{ formatLkrMinorUnits(vehicle.priceMinor) }}</span>
-          <UBadge color="neutral" variant="subtle">{{ availabilityLabels[vehicle.availability] }}</UBadge>
+      <article v-for="vehicle in data.vehicles" :key="vehicle.reference" class="overflow-hidden rounded-2xl border border-[#d9dbd5] bg-white">
+        <img
+          v-if="vehicle.thumbnailId"
+          :src="`/api/public/vehicles/${vehicle.reference}/photos/${vehicle.thumbnailId}?variant=thumbnail`"
+          :alt="`${vehicle.make} ${vehicle.model}`" class="aspect-[4/3] w-full object-cover" loading="lazy">
+        <div v-else class="flex aspect-[4/3] items-center justify-center bg-[#e9ece5] text-sm text-[#52615a]">Photo unavailable</div>
+        <div class="space-y-3 p-6">
+          <p class="text-xs font-semibold tracking-wider text-[#586b5e] uppercase">{{ vehicle.reference }}</p>
+          <h2 class="text-xl font-semibold"><NuxtLink :to="`/vehicles/${vehicle.reference}`" class="hover:underline">{{ vehicle.title }}</NuxtLink></h2>
+          <p class="text-sm text-[#52615a]">{{ vehicle.make }} {{ vehicle.model }}<template v-if="vehicle.manufactureYear"> · {{ vehicle.manufactureYear }}</template></p>
+          <p v-if="vehicle.description" class="line-clamp-3 whitespace-pre-wrap text-sm text-[#52615a]">{{ vehicle.description }}</p>
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
+            <span class="font-semibold">LKR {{ formatLkrMinorUnits(vehicle.priceMinor) }}</span>
+            <UBadge color="neutral" variant="subtle">{{ availabilityLabels[vehicle.availability] }}</UBadge>
+          </div>
         </div>
       </article>
     </div>

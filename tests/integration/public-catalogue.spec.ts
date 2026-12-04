@@ -3,6 +3,8 @@ import { drizzle } from 'drizzle-orm/d1'
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare'
 import { expect, it } from 'vitest'
 import { listPublicCatalogue } from '../../server/services/public/catalogue-list'
+import { readPublicVehicle } from '../../server/services/public/catalogue-detail'
+import { readPublicPhotoKeys } from '../../server/services/public/catalogue-photo'
 
 it('paginates published stock and excludes private or unapproved vehicles', async ({ onTestFinished }) => {
   const emulator = new Miniflare(convertV4MiniflareOptions({
@@ -48,6 +50,9 @@ it('paginates published stock and excludes private or unapproved vehicles', asyn
         'Synthetic requirements', 'ceo', 1)`),
     binding.prepare(`INSERT INTO vehicle_allocations (vehicle_id, owner_type, owner_id, acquired_at)
       VALUES ('vehicle-14', 'reservation', 'synthetic-reservation', 1)`),
+    binding.prepare(`INSERT INTO vehicle_photos (id, vehicle_id, position, image_object_key, thumbnail_object_key)
+      VALUES ('11111111-1111-4111-8111-111111111111', 'vehicle-14', 1, 'private/image-14', 'private/thumb-14'),
+        ('22222222-2222-4222-8222-222222222222', 'vehicle-15', 1, 'private/image-15', 'private/thumb-15')`),
   ])
   const db = drizzle(binding)
   const first = await listPublicCatalogue(db, 1, '')
@@ -65,4 +70,15 @@ it('paginates published stock and excludes private or unapproved vehicles', asyn
     vehicles: [{ reference: 'VEH-2026-000014', availability: 'reserved' }],
   })
   expect((await listPublicCatalogue(db, 1, '%')).vehicles).toHaveLength(0)
+  const publicDetail = await readPublicVehicle(db, 'VEH-2026-000014')
+  expect(publicDetail).toMatchObject({
+    reference: 'VEH-2026-000014', photoIds: ['11111111-1111-4111-8111-111111111111'],
+  })
+  expect(Object.keys(publicDetail ?? {})).not.toContain('internalVideoUrl')
+  expect(await readPublicVehicle(db, 'VEH-2026-000015')).toBeNull()
+  expect(await readPublicVehicle(db, 'VEH-2026-000016')).toBeNull()
+  expect(await readPublicPhotoKeys(db, 'VEH-2026-000015', '22222222-2222-4222-8222-222222222222')).toBeNull()
+  expect(await readPublicPhotoKeys(db, 'VEH-2026-000014', '11111111-1111-4111-8111-111111111111')).toEqual({
+    imageKey: 'private/image-14', thumbnailKey: 'private/thumb-14',
+  })
 }, 45_000)

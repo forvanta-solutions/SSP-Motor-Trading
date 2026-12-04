@@ -103,7 +103,8 @@ Status: Phases 1–5 complete. The implemented Phase 6 inventory flows passed lo
   - [x] Home text CMS checks passed and evidence recorded.
 - [ ] Phase 16: Public vehicle catalogue
   - [ ] Acceptance: 12/page, filters, correct labels, no private inventory or video
-  - A first public list slice is implemented locally: sanitized approved/published stock, exclusion of active customer-specific imports, 12-item pagination, search, and a responsive catalogue page. The D1 integration test covers pagination, privacy, and reserved/incoming labels. User-run checks and commit are pending; richer filters, public photos, details, and sold labels remain.
+  - The first public list slice was committed at `718e29d`: sanitized approved/published stock, exclusion of active customer-specific imports, 12-item pagination, search, and a responsive catalogue page. The user reported lint, typecheck, integration test, build, and browser checks passed.
+  - A public vehicle detail page and photo streaming route are implemented locally. List, detail, and photo reads share publication/privacy eligibility. D1 assertions cover inaccessible private imports and photo keys. User-run checks and commit are pending; richer filters and sold labels remain.
   - [ ] Relevant checks pass; commit and record evidence.
 - [ ] Phase 17: Public engagement
   - [ ] Acceptance: enquiry, appointments, test-drive/import requests, Turnstile/rate limiting, confirmation email
