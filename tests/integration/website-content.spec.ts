@@ -2,12 +2,9 @@ import { readdir, readFile } from 'node:fs/promises'
 import { drizzle } from 'drizzle-orm/d1'
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare'
 import { expect, it } from 'vitest'
-import { createHomeHeroRevision } from '../../server/services/website/create-home-hero-revision'
-import { publishHomeHeroRevision } from '../../server/services/website/publish-home-hero-revision'
-import { readHomeHeroEditor } from '../../server/services/website/read-home-hero-editor'
-import { readPublishedHomeHero } from '../../server/services/website/read-published-home-hero'
+import { createHomeSectionRevision, publishHomeSectionRevision, readHomeSectionEditor, readPublishedHomeSection } from '../../server/services/website/home-section-content'
 
-it('keeps drafts private and preserves published home hero history', async ({ onTestFinished }) => {
+it('keeps drafts private and publishes each home section independently', async ({ onTestFinished }) => {
   const emulator = new Miniflare(convertV4MiniflareOptions({
     modules: true,
     script: 'export default { fetch() { return new Response("test") } }',
@@ -33,27 +30,45 @@ it('keeps drafts private and preserves published home hero history', async ({ on
       ('manager-session', 'manager', 'site-manager-digest', ?, ?, NULL)`)
       .bind(now, now + 8 * 60 * 60 * 1000, now, now, now + 8 * 60 * 60 * 1000),
   ])
-  const first = await createHomeHeroRevision(db, 'ceo-session', {
+  const first = await createHomeSectionRevision(db, 'ceo-session', 'hero', {
     title: 'Synthetic title one', body: 'Synthetic description one',
   })
-  const second = await createHomeHeroRevision(db, 'ceo-session', {
+  const second = await createHomeSectionRevision(db, 'ceo-session', 'hero', {
     title: 'Synthetic title two', body: 'Synthetic description two',
   })
   if (!first || !second) throw new Error('Expected two CEO revisions')
-  expect(await createHomeHeroRevision(db, 'manager-session', {
+  expect(await createHomeSectionRevision(db, 'manager-session', 'hero', {
     title: 'Manager title', body: 'Manager body',
   })).toBeNull()
-  expect(await readPublishedHomeHero(db)).toBeNull()
-  expect(await publishHomeHeroRevision(db, 'manager-session', first.id)).toBe(false)
-  expect(await publishHomeHeroRevision(db, 'ceo-session', first.id)).toBe(true)
-  expect(await readPublishedHomeHero(db)).toEqual({ title: 'Synthetic title one', body: 'Synthetic description one' })
-  expect(await publishHomeHeroRevision(db, 'ceo-session', first.id)).toBe(false)
-  expect(await publishHomeHeroRevision(db, 'ceo-session', second.id)).toBe(true)
-  expect(await readPublishedHomeHero(db)).toEqual({ title: 'Synthetic title two', body: 'Synthetic description two' })
-  expect(await publishHomeHeroRevision(db, 'ceo-session', first.id)).toBe(true)
-  expect(await readPublishedHomeHero(db)).toEqual({ title: 'Synthetic title one', body: 'Synthetic description one' })
-  expect(await readHomeHeroEditor(db, 1)).toMatchObject({
+  expect(await readPublishedHomeSection(db, 'hero')).toBeNull()
+  expect(await publishHomeSectionRevision(db, 'manager-session', 'hero', first.id)).toBe(false)
+  expect(await publishHomeSectionRevision(db, 'ceo-session', 'hero', first.id)).toBe(true)
+  expect(await readPublishedHomeSection(db, 'hero')).toEqual({ title: 'Synthetic title one', body: 'Synthetic description one' })
+  expect(await publishHomeSectionRevision(db, 'ceo-session', 'hero', first.id)).toBe(false)
+  expect(await publishHomeSectionRevision(db, 'ceo-session', 'hero', second.id)).toBe(true)
+  expect(await readPublishedHomeSection(db, 'hero')).toEqual({ title: 'Synthetic title two', body: 'Synthetic description two' })
+  expect(await publishHomeSectionRevision(db, 'ceo-session', 'hero', first.id)).toBe(true)
+  expect(await readPublishedHomeSection(db, 'hero')).toEqual({ title: 'Synthetic title one', body: 'Synthetic description one' })
+  expect(await readHomeSectionEditor(db, 'hero', 1)).toMatchObject({
     publishedRevisionId: first.id, hasNextPage: false,
     revisions: [{ version: 2, title: 'Synthetic title two' }, { version: 1, title: 'Synthetic title one' }],
+  })
+  const approach = await createHomeSectionRevision(db, 'ceo-session', 'approach', {
+    title: 'Synthetic approach', body: 'Synthetic approach description',
+  })
+  if (!approach) throw new Error('Expected an approach revision')
+  expect(await readPublishedHomeSection(db, 'approach')).toBeNull()
+  expect(await publishHomeSectionRevision(db, 'ceo-session', 'hero', approach.id)).toBe(false)
+  expect(await publishHomeSectionRevision(db, 'ceo-session', 'approach', first.id)).toBe(false)
+  expect(await publishHomeSectionRevision(db, 'manager-session', 'approach', approach.id)).toBe(false)
+  expect(await publishHomeSectionRevision(db, 'ceo-session', 'approach', approach.id)).toBe(true)
+  expect(await readPublishedHomeSection(db, 'approach')).toEqual({
+    title: 'Synthetic approach', body: 'Synthetic approach description',
+  })
+  expect(await readPublishedHomeSection(db, 'hero')).toEqual({
+    title: 'Synthetic title one', body: 'Synthetic description one',
+  })
+  expect(await readHomeSectionEditor(db, 'approach', 1)).toMatchObject({
+    publishedRevisionId: approach.id, revisions: [{ version: 1, title: 'Synthetic approach' }],
   })
 }, 45_000)
