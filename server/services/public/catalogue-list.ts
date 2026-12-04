@@ -1,4 +1,5 @@
 import type { drizzle } from 'drizzle-orm/d1'
+import { readPublicSaleStatuses } from './catalogue-availability'
 
 type Database = ReturnType<typeof drizzle>
 
@@ -7,11 +8,14 @@ type AvailabilityFields = {
   customsClearedAt: number | null
   importType: string | null
   allocationType: string | null
+  saleStatus?: 'sale_in_progress' | 'sold' | 'handed_over' | null
 }
 
 export function publicVehicleAvailability(row: AvailabilityFields) {
   if (row.allocationType === 'reservation') return 'reserved' as const
-  if (row.allocationType === 'sale') return 'unavailable' as const
+  if (row.allocationType === 'sale') {
+    return row.saleStatus === 'sold' || row.saleStatus === 'handed_over' ? 'sold' as const : 'unavailable' as const
+  }
   if (row.branchArrivedAt === null || (row.importType === 'company_stock' && row.customsClearedAt === null)) {
     return 'coming_soon' as const
   }
@@ -29,6 +33,7 @@ export const publicVehicleEligibilitySql = `
 `
 
 type CatalogueRow = {
+  id: string
   reference: string
   make: string
   model: string
@@ -45,10 +50,19 @@ type CatalogueRow = {
   thumbnailId: string | null
 }
 
-export async function listPublicCatalogue(db: Database, page: number, search: string) {
-  const term = `%${search.toLowerCase().replace(/[\\%_]/g, '\\$&')}%`
+export type CatalogueFilters = {
+  search: string
+  make: string
+  fuelType: string
+  transmission: string
+  minYear?: number
+  maxYear?: number
+}
+
+export async function listPublicCatalogue(db: Database, page: number, filters: CatalogueFilters) {
+  const term = `%${filters.search.toLowerCase().replace(/[\\%_]/g, '\\$&')}%`
   const result = await db.$client.prepare(`
-    SELECT vehicle.reference, vehicle.make, vehicle.model,
+    SELECT vehicle.id, vehicle.reference, vehicle.make, vehicle.model,
       vehicle.manufacture_year AS manufactureYear, vehicle.fuel_type AS fuelType,
       vehicle.transmission, vehicle.listing_title AS listingTitle,
       vehicle.listing_description AS listingDescription,
@@ -65,10 +79,22 @@ export async function listPublicCatalogue(db: Database, page: number, search: st
     WHERE ${publicVehicleEligibilitySql}
       AND (lower(vehicle.make || ' ' || vehicle.model) LIKE ? ESCAPE '\\'
         OR lower(COALESCE(vehicle.listing_title, '')) LIKE ? ESCAPE '\\')
+      AND (? = '' OR lower(vehicle.make) = ?)
+      AND (? = '' OR lower(vehicle.fuel_type) = ?)
+      AND (? = '' OR lower(vehicle.transmission) = ?)
+      AND (? IS NULL OR vehicle.manufacture_year >= ?)
+      AND (? IS NULL OR vehicle.manufacture_year <= ?)
     ORDER BY vehicle.published_at DESC, vehicle.reference DESC
     LIMIT 13 OFFSET ?
-  `).bind(term, term, (page - 1) * 12).all<CatalogueRow>()
-  const rows = result.results
+  `).bind(term, term,
+    filters.make.toLowerCase(), filters.make.toLowerCase(),
+    filters.fuelType.toLowerCase(), filters.fuelType.toLowerCase(),
+    filters.transmission.toLowerCase(), filters.transmission.toLowerCase(),
+    filters.minYear ?? null, filters.minYear ?? null,
+    filters.maxYear ?? null, filters.maxYear ?? null,
+    (page - 1) * 12).all<CatalogueRow>()
+  const rows = result.results as CatalogueRow[]
+  const saleStatuses = await readPublicSaleStatuses(db, rows.filter(row => row.allocationType === 'sale').map(row => row.id))
   return {
     vehicles: rows.slice(0, 12).map((row) => ({
       reference: row.reference,
@@ -81,7 +107,7 @@ export async function listPublicCatalogue(db: Database, page: number, search: st
       title: row.listingTitle || `${row.make} ${row.model}`,
       description: row.listingDescription,
       priceMinor: row.priceMinor,
-      availability: publicVehicleAvailability(row),
+      availability: publicVehicleAvailability({ ...row, saleStatus: saleStatuses.get(row.id) }),
     })),
     hasNextPage: rows.length > 12,
   }

@@ -3,6 +3,7 @@ import { drizzle } from 'drizzle-orm/d1'
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare'
 import { expect, it } from 'vitest'
 import { listPublicCatalogue } from '../../server/services/public/catalogue-list'
+import type { CatalogueFilters } from '../../server/services/public/catalogue-list'
 import { readPublicVehicle } from '../../server/services/public/catalogue-detail'
 import { readPublicPhotoKeys } from '../../server/services/public/catalogue-photo'
 
@@ -53,23 +54,44 @@ it('paginates published stock and excludes private or unapproved vehicles', asyn
     binding.prepare(`INSERT INTO vehicle_photos (id, vehicle_id, position, image_object_key, thumbnail_object_key)
       VALUES ('11111111-1111-4111-8111-111111111111', 'vehicle-14', 1, 'private/image-14', 'private/thumb-14'),
         ('22222222-2222-4222-8222-222222222222', 'vehicle-15', 1, 'private/image-15', 'private/thumb-15')`),
+    binding.prepare(`INSERT INTO customers (id, reference, name, phone, email, identity_type, identity_number)
+      VALUES ('customer', 'CUS-000001', 'Synthetic customer', '0000000001', 'catalogue-customer@example.test', 'passport', 'TEST-CATALOGUE')`),
+    binding.prepare(`INSERT INTO sales (id, reference, customer_id, vehicle_id, approved_vehicle_price_id,
+      selling_price_minor, down_payment_minor, final_settlement_source, created_by, created_by_role, created_at, expires_at)
+      VALUES ('sale', 'SAL-2026-000001', 'customer', 'vehicle-13', 'price-13',
+        12345600, 10000000, 'customer', 'ceo', 'ceo', 1, ?)`)
+      .bind(Date.now() + 86_400_000),
+    binding.prepare(`INSERT INTO vehicle_allocations (vehicle_id, owner_type, owner_id, acquired_at)
+      VALUES ('vehicle-13', 'sale', 'sale', 1)`),
+    binding.prepare(`INSERT INTO sale_confirmations (sale_id, confirmed_by, confirmed_at)
+      VALUES ('sale', 'ceo', 2)`),
+    binding.prepare(`INSERT INTO sale_payments (id, reference, sale_id, stage, payer, method, status,
+      amount_minor, paid_at, recorded_by, recorded_at)
+      VALUES ('down', 'PAY-2026-000001', 'sale', 'down_payment', 'customer', 'cash', 'verified',
+        10000000, 3, 'ceo', 3),
+      ('final', 'PAY-2026-000002', 'sale', 'final_balance', 'customer', 'cash', 'verified',
+        2345600, 3, 'ceo', 3)`),
   ])
   const db = drizzle(binding)
-  const first = await listPublicCatalogue(db, 1, '')
+  const emptyFilters: CatalogueFilters = { search: '', make: '', fuelType: '', transmission: '' }
+  const first = await listPublicCatalogue(db, 1, emptyFilters)
   expect(first.vehicles).toHaveLength(12)
   expect(first.hasNextPage).toBe(true)
   expect(first.vehicles.map(vehicle => vehicle.reference)).not.toContain('VEH-2026-000015')
   expect(first.vehicles.find(vehicle => vehicle.reference === 'VEH-2026-000014')?.availability).toBe('reserved')
+  expect(first.vehicles.find(vehicle => vehicle.reference === 'VEH-2026-000013')?.availability).toBe('sold')
   expect(first.vehicles.find(vehicle => vehicle.reference === 'VEH-2026-000003')?.availability).toBe('coming_soon')
   expect(Object.keys(first.vehicles[0] ?? {})).not.toContain('internalVideoUrl')
   expect(Object.keys(first.vehicles[0] ?? {})).not.toContain('id')
-  const second = await listPublicCatalogue(db, 2, '')
+  const second = await listPublicCatalogue(db, 2, emptyFilters)
   expect(second.vehicles).toHaveLength(2)
   expect(second.hasNextPage).toBe(false)
-  expect(await listPublicCatalogue(db, 1, 'Model 14')).toMatchObject({
+  expect(await listPublicCatalogue(db, 1, { ...emptyFilters, search: 'Model 14' })).toMatchObject({
     vehicles: [{ reference: 'VEH-2026-000014', availability: 'reserved' }],
   })
-  expect((await listPublicCatalogue(db, 1, '%')).vehicles).toHaveLength(0)
+  expect((await listPublicCatalogue(db, 1, { ...emptyFilters, search: '%' })).vehicles).toHaveLength(0)
+  expect((await listPublicCatalogue(db, 1, { ...emptyFilters, make: 'Unknown' })).vehicles).toHaveLength(0)
+  expect((await listPublicCatalogue(db, 1, { ...emptyFilters, minYear: 2026 })).vehicles).toHaveLength(0)
   const publicDetail = await readPublicVehicle(db, 'VEH-2026-000014')
   expect(publicDetail).toMatchObject({
     reference: 'VEH-2026-000014', photoIds: ['11111111-1111-4111-8111-111111111111'],
@@ -81,4 +103,8 @@ it('paginates published stock and excludes private or unapproved vehicles', asyn
   expect(await readPublicPhotoKeys(db, 'VEH-2026-000014', '11111111-1111-4111-8111-111111111111')).toEqual({
     imageKey: 'private/image-14', thumbnailKey: 'private/thumb-14',
   })
+  expect(await readPublicVehicle(db, 'VEH-2026-000013')).toMatchObject({ availability: 'sold' })
+  await binding.prepare("UPDATE sale_payments SET status = 'rejected' WHERE id = 'final'").run()
+  expect((await listPublicCatalogue(db, 1, emptyFilters)).vehicles
+    .find(vehicle => vehicle.reference === 'VEH-2026-000013')?.availability).toBe('unavailable')
 }, 45_000)

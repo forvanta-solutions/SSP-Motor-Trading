@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import { formatLkrMinorUnits } from '../../../shared/money/lkr'
+import type { readPublicVehicle } from '../../../server/services/public/catalogue-detail'
+
+type PublicVehicle = NonNullable<Awaited<ReturnType<typeof readPublicVehicle>>>
 
 definePageMeta({ layout: 'public' })
 const route = useRoute()
 const reference = String(route.params.reference)
-const { data: vehicle, status, error } = await useFetch(`/api/public/vehicles/${reference}`)
+const { data: vehicle, status, error } = await useFetch<PublicVehicle>(`/api/public/vehicles/${reference}`)
 if (error.value?.statusCode === 404) throw createError({ statusCode: 404, statusMessage: 'Vehicle not found' })
 useSeoMeta({
   title: () => vehicle.value ? `${vehicle.value.title} | SSP Motor Trading` : 'Vehicle | SSP Motor Trading',
@@ -15,6 +18,7 @@ const availabilityLabels = {
   coming_soon: 'Coming soon',
   reserved: 'Reserved',
   unavailable: 'Unavailable',
+  sold: 'Sold',
 } as const
 </script>
 
@@ -50,13 +54,14 @@ const availabilityLabels = {
         <section>
           <h2 class="mb-4 text-2xl font-semibold">Specifications</h2>
           <dl class="grid grid-cols-2 gap-4 text-sm">
-            <template v-for="[label, value] in Object.entries({
-              Make: vehicle.make, Model: vehicle.model, Grade: vehicle.grade,
-              Year: vehicle.manufactureYear, Category: vehicle.category,
-              Body: vehicle.bodyType, Color: vehicle.exteriorColor,
-              Fuel: vehicle.fuelType, Transmission: vehicle.transmission,
-              'Mileage (km)': vehicle.mileageKm, Seats: vehicle.seatCount,
-            })" :key="label">
+            <template
+              v-for="[label, value] in Object.entries({
+                Make: vehicle.make, Model: vehicle.model, Grade: vehicle.grade,
+                Year: vehicle.manufactureYear, Category: vehicle.category,
+                Body: vehicle.bodyType, Color: vehicle.exteriorColor,
+                Fuel: vehicle.fuelType, Transmission: vehicle.transmission,
+                'Mileage (km)': vehicle.mileageKm, Seats: vehicle.seatCount,
+              })" :key="label">
               <div v-if="value !== null" class="border-b border-[#d9dbd5] pb-2">
                 <dt class="text-[#52615a]">{{ label }}</dt><dd class="font-medium">{{ value }}</dd>
               </div>

@@ -1,9 +1,11 @@
 import type { drizzle } from 'drizzle-orm/d1'
 import { publicVehicleAvailability, publicVehicleEligibilitySql } from './catalogue-list'
+import { readPublicSaleStatuses } from './catalogue-availability'
 
 type Database = ReturnType<typeof drizzle>
 
 type DetailRow = {
+  id: string
   reference: string
   make: string
   model: string
@@ -29,7 +31,7 @@ type DetailRow = {
 
 export async function readPublicVehicle(db: Database, reference: string) {
   const row = await db.$client.prepare(`
-    SELECT vehicle.reference, vehicle.make, vehicle.model, vehicle.grade,
+    SELECT vehicle.id, vehicle.reference, vehicle.make, vehicle.model, vehicle.grade,
       vehicle.manufacture_year AS manufactureYear, vehicle.category,
       vehicle.body_type AS bodyType, vehicle.exterior_color AS exteriorColor,
       vehicle.fuel_type AS fuelType, vehicle.transmission, vehicle.mileage_km AS mileageKm,
@@ -47,6 +49,7 @@ export async function readPublicVehicle(db: Database, reference: string) {
     WHERE vehicle.reference = ? AND ${publicVehicleEligibilitySql}
   `).bind(reference).first<DetailRow>()
   if (!row) return null
+  const saleStatuses = await readPublicSaleStatuses(db, row.allocationType === 'sale' ? [row.id] : [])
   const photos = await db.$client.prepare(`
     SELECT photo.id FROM vehicle_photos AS photo
     JOIN vehicles AS vehicle ON vehicle.id = photo.vehicle_id
@@ -78,7 +81,7 @@ export async function readPublicVehicle(db: Database, reference: string) {
     features,
     negotiable: row.negotiable === 1,
     priceMinor: row.priceMinor,
-    availability: publicVehicleAvailability(row),
-    photoIds: photos.results.map(photo => photo.id),
+    availability: publicVehicleAvailability({ ...row, saleStatus: saleStatuses.get(row.id) }),
+    photoIds: (photos.results as { id: string }[]).map(photo => photo.id),
   }
 }
