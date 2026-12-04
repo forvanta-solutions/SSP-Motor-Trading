@@ -8,10 +8,16 @@ describe('home page', async () => {
     },
   })
 
-  it('serves the SSP Motor Trading heading', async () => {
+  it('serves the public landing page without the Nuxt placeholder', async () => {
     const response = await fetch('/')
 
     expect(response.status).toBe(200)
-    expect(await response.text()).toMatch(/<h1\b[^>]*>\s*SSP Motor Trading\s*<\/h1>/)
+    const html = await response.text()
+    expect(html).toMatch(/<h1\b[^>]*>\s*SSP Motor Trading\s*<\/h1>/)
+    expect(html).toContain('id="main-content"')
+    expect(html).toContain('id="services"')
+    expect(html).toContain('id="approach"')
+    expect(html).toContain('Team sign in')
+    expect(html).not.toContain('Nuxt UI foundation is running')
   })
 })

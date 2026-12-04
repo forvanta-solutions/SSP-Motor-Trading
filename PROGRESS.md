@@ -97,6 +97,7 @@ Status: Phases 1–5 complete. The implemented Phase 6 inventory flows passed lo
 
 - [ ] Phase 15: Public website shell/CMS
   - [ ] Acceptance: premium light English pages, revisions and consent
+  - A responsive public layout and SSP home page are implemented locally on `phase-15-public-site`; automated checks and browser review are pending. CMS revisions and public forms remain pending.
   - [ ] Relevant checks pass; commit and record evidence.
 - [ ] Phase 16: Public vehicle catalogue
   - [ ] Acceptance: 12/page, filters, correct labels, no private inventory or video
