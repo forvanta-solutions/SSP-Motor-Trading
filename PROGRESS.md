@@ -110,7 +110,8 @@ Status: Phases 1–5 complete. The implemented Phase 6 inventory flows passed lo
 - [ ] Phase 17: Public engagement
   - [ ] Acceptance: enquiry, appointments, test-drive/import requests, Turnstile/rate limiting, confirmation email
   - Public enquiry submission was committed at `47feead`. The user reported migration 0092, lint, typecheck, focused tests, build, and browser checks passed. The form records consent time and a website ENQ reference in the shared inbox. Privacy policy version acknowledgement remains dependent on Phase 18 content.
-  - Public showroom and test-drive requests are implemented locally with generated migration 0093, shared ENQ inbox linkage, consent, Turnstile and rate limiting. The request does not allocate inventory or send email. User-run migration, checks, browser verification, and commit remain pending; authorized decisions and manual confirmation email follow.
+  - Public showroom and test-drive requests were committed at `da19b85`. The user reported migration 0093, lint, typecheck, appointment tests, build, and browser checks passed. Requests use the shared ENQ inbox without allocation or automatic email.
+  - Versioned CEO/Manager/Staff appointment decisions and internal history are implemented locally with generated migration 0094. D1 integration assertions cover concurrent decisions, role restrictions, stale versions, and audit history. User-run migration, checks, browser verification, and commit remain pending. Manually triggered confirmation email follows.
   - [ ] Relevant checks pass; commit and record evidence.
 - [ ] Phase 18: Public import tracking and content
   - [ ] Acceptance: reference+phone sanitized milestones, disable at completion, FAQ/testimonials/privacy/terms

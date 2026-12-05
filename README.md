@@ -362,3 +362,17 @@ npm.cmd run build
 ```
 
 At `/appointments/request`, submit a synthetic showroom request with a future Sri Lanka time. From a published vehicle detail page, submit a test-drive request. Confirm both appear in the internal enquiry inbox with their preferred time, ENQ reference and correct vehicle link. Try a past time, missing consent, a private vehicle reference, and requests beyond the local rate limit. Neither submission should allocate a vehicle or send an email; decisions and manual email are subsequent workflow steps.
+
+### Phase 17 appointment decision verification
+
+From the repository root in PowerShell, apply migration 0094 and run the focused checks:
+
+```powershell
+npm.cmd exec -- wrangler d1 migrations apply DB --config wrangler.local.jsonc --local
+npm.cmd run lint
+npm.cmd run typecheck
+npm.cmd test -- tests/integration/appointment-decision.spec.ts
+npm.cmd run build
+```
+
+As CEO, Manager, and Staff, open a synthetic visit request in the enquiry inbox and record a confirmation, rejection, or reschedule with the applicable time and reason. Check that the versioned history remains visible after reload. Confirm that Admin and Representative cannot decide, and that submitting an older version is rejected. A decision must not send an email; manual confirmation delivery is a separate step.
