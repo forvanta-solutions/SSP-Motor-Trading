@@ -55,11 +55,13 @@ const formatter = new Intl.DateTimeFormat('en-GB', {
           <dd>{{ enquiry.appointment.kind === 'test_drive' ? 'Test drive' : 'Showroom visit' }}</dd>
           <dt>Preferred time</dt>
           <dd>{{ formatter.format(enquiry.appointment.preferredAt) }}</dd>
-          <dt>Request status</dt>
-          <dd>Awaiting review</dd>
         </template>
       </dl>
     </UCard>
+    <AppointmentDecisionHistory
+      v-if="status === 'success' && enquiry?.appointment"
+      :enquiry-id="enquiry.id" :preferred-at="enquiry.appointment.preferredAt"
+    />
     <EnquiryStatusHistory
       v-if="status === 'success' && enquiry"
       :key="`status-history-${enquiry.id}`"
