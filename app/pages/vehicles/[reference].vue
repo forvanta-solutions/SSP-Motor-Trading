@@ -35,6 +35,7 @@ const availabilityLabels = {
           <p class="text-xl font-semibold">LKR {{ formatLkrMinorUnits(vehicle.priceMinor) }}</p>
           <UBadge color="neutral" variant="subtle">{{ availabilityLabels[vehicle.availability] }}</UBadge>
           <span v-if="vehicle.negotiable" class="text-sm">Negotiable, subject to approval</span>
+          <NuxtLink :to="`/enquire?vehicle=${vehicle.reference}`" class="text-sm font-semibold underline">Enquire about this vehicle</NuxtLink>
         </div>
       </div>
       <div v-if="vehicle.photoIds.length" class="grid gap-4 sm:grid-cols-2">

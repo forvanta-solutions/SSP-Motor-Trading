@@ -332,3 +332,19 @@ Expect no pending migrations or foreign key violations. Start the local Worker w
 - **Internal documents.** Confirm original and revised invoice previews preserve their versions. Download an earlier signed sale and customer-import agreement and confirm it differs from the latest upload. Download a long manual payment statement and check its activity table spans A4 pages with repeated headings. Check the refund voucher appears only after verification and the handover acknowledgement preview only after finalization. These PDFs remain internal previews until official branding, specimens, and legal verification are complete.
 
 Record the exact command results and browser observations in [PROGRESS.md](PROGRESS.md). Do not mark Phase 14 complete while customer-ready PDFs or other acceptance criteria remain open.
+
+### Phase 17 public enquiry verification
+
+The public enquiry endpoint requires `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET`, and `TURNSTILE_EXPECTED_HOSTNAME` in the ignored local `.dev.vars` file, plus the `PUBLIC_ENQUIRY_LIMIT` binding in `wrangler.local.jsonc`. For local tests, use Cloudflare's documented dummy sitekey and matching secret; set the expected hostname to `example.com`, which Cloudflare returns for test keys. Never commit real keys. Production requires its own hostname and keys.
+
+From the repository root in PowerShell, apply the consent migration and run the checks:
+
+```powershell
+npm.cmd exec -- wrangler d1 migrations apply DB --config wrangler.local.jsonc --local
+npm.cmd run lint
+npm.cmd run typecheck
+npm.cmd test -- tests/integration/public-enquiry.spec.ts tests/unit/verify-turnstile.spec.ts
+npm.cmd run build
+```
+
+Start the local Worker with the Phase 13 command above. Submit a synthetic enquiry at `/enquire`; confirm the ENQ reference appears in the internal shared inbox and that the consent timestamp is stored. From a public vehicle detail page, submit an enquiry and check the vehicle link. Try missing consent, an expired or missing Turnstile token, a private vehicle reference, and repeated requests past the rate limit. The form must remain unavailable if the Turnstile configuration is missing. Privacy policy publication and its versioned acknowledgement remain in the later content phase.

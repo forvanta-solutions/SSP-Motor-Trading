@@ -13,6 +13,7 @@ export const enquiries = sqliteTable('enquiries', {
   message: text('message').notNull(),
   customerId: text('customer_id').references(() => customers.id),
   vehicleId: text('vehicle_id').references(() => vehicles.id),
+  consentAt: integer('consent_at'),
   createdAt: integer('created_at').notNull(),
 }, table => [
   uniqueIndex('enquiries_reference_unique').on(table.reference),
