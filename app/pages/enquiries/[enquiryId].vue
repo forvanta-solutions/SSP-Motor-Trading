@@ -50,6 +50,14 @@ const formatter = new Intl.DateTimeFormat('en-GB', {
         <dd>{{ enquiry.customerReference ?? 'Not linked' }}</dd>
         <dt>Vehicle</dt>
         <dd>{{ enquiry.vehicleReference ?? 'Not linked' }}</dd>
+        <template v-if="enquiry.appointment">
+          <dt>Appointment</dt>
+          <dd>{{ enquiry.appointment.kind === 'test_drive' ? 'Test drive' : 'Showroom visit' }}</dd>
+          <dt>Preferred time</dt>
+          <dd>{{ formatter.format(enquiry.appointment.preferredAt) }}</dd>
+          <dt>Request status</dt>
+          <dd>Awaiting review</dd>
+        </template>
       </dl>
     </UCard>
     <EnquiryStatusHistory

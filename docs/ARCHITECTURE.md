@@ -38,6 +38,8 @@ Use Nuxt conventions appropriate to the selected version. Module boundaries: ide
 
 The home-page CMS stores immutable hero and "Our approach" text revisions with separate publication events for each section. Only the CEO edits or publishes these sections while Manager/Staff CMS delegation remains open. Public endpoints return only each section's currently published title and description; media and other sections follow when their content and assets are approved.
 
+Public showroom and test-drive requests use the shared ENQ inbox with a linked appointment record for structured type and preferred time. A request does not allocate a vehicle. Appointment decisions and manually triggered confirmation email are separate operations; submission itself sends no email.
+
 ## Request and data flow
 
 UI -> validated REST handler -> authenticated actor and permission checks -> domain service -> repository/atomic database operation -> audit/notification/document side effects -> sanitized response. UI never calculates authoritative totals or grants privileges. Proposed error contract: stable code, safe message, field errors and correlation ID; never include secrets or stack traces. Use pagination and bounded filters; index common status, reference and customer/vehicle lookups. Persist UTC instants; display Asia/Colombo; annual reference reset uses local year.

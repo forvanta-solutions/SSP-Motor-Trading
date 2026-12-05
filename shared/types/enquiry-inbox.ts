@@ -16,4 +16,5 @@ export type EnquiryDetails = Omit<EnquiryInboxPage['enquiries'][number], 'status
   message: string
   customerReference: string | null
   vehicleReference: string | null
+  appointment: { kind: 'showroom' | 'test_drive', preferredAt: number, notes: string | null } | null
 }

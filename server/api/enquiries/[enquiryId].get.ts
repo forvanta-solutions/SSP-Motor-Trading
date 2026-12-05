@@ -1,5 +1,6 @@
 import { eq } from 'drizzle-orm'
 import { z } from 'zod'
+import { appointmentRequests } from '../../../database/schema/appointment-requests'
 import { customers } from '../../../database/schema/customers'
 import { enquiries } from '../../../database/schema/enquiries'
 import { vehicles } from '../../../database/schema/vehicles'
@@ -24,9 +25,13 @@ export default defineEventHandler(async (event): Promise<EnquiryDetails> => {
     createdAt: enquiries.createdAt,
     customerReference: customers.reference,
     vehicleReference: vehicles.reference,
+    appointmentKind: appointmentRequests.kind,
+    appointmentPreferredAt: appointmentRequests.preferredAt,
+    appointmentNotes: appointmentRequests.notes,
   }).from(enquiries)
     .leftJoin(customers, eq(customers.id, enquiries.customerId))
     .leftJoin(vehicles, eq(vehicles.id, enquiries.vehicleId))
+    .leftJoin(appointmentRequests, eq(appointmentRequests.enquiryId, enquiries.id))
     .where(eq(enquiries.id, id.data))
     .get()
 
@@ -34,5 +39,10 @@ export default defineEventHandler(async (event): Promise<EnquiryDetails> => {
     throw createError({ statusCode: 404, statusMessage: 'Enquiry not found' })
   }
 
-  return enquiry
+  const { appointmentKind, appointmentPreferredAt, appointmentNotes, ...details } = enquiry
+  return {
+    ...details,
+    appointment: appointmentKind && appointmentPreferredAt !== null
+      ? { kind: appointmentKind, preferredAt: appointmentPreferredAt, notes: appointmentNotes } : null,
+  }
 })

@@ -348,3 +348,17 @@ npm.cmd run build
 ```
 
 Start the local Worker with the Phase 13 command above. Submit a synthetic enquiry at `/enquire`; confirm the ENQ reference appears in the internal shared inbox and that the consent timestamp is stored. From a public vehicle detail page, submit an enquiry and check the vehicle link. Try missing consent, an expired or missing Turnstile token, a private vehicle reference, and repeated requests past the rate limit. The form must remain unavailable if the Turnstile configuration is missing. Privacy policy publication and its versioned acknowledgement remain in the later content phase.
+
+### Phase 17 visit request verification
+
+Keep the same ignored local Turnstile test configuration. Apply migration 0093, then verify:
+
+```powershell
+npm.cmd exec -- wrangler d1 migrations apply DB --config wrangler.local.jsonc --local
+npm.cmd run lint
+npm.cmd run typecheck
+npm.cmd test -- tests/integration/public-appointment.spec.ts tests/integration/public-enquiry.spec.ts
+npm.cmd run build
+```
+
+At `/appointments/request`, submit a synthetic showroom request with a future Sri Lanka time. From a published vehicle detail page, submit a test-drive request. Confirm both appear in the internal enquiry inbox with their preferred time, ENQ reference and correct vehicle link. Try a past time, missing consent, a private vehicle reference, and requests beyond the local rate limit. Neither submission should allocate a vehicle or send an email; decisions and manual email are subsequent workflow steps.

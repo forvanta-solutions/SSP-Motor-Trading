@@ -36,6 +36,7 @@ const availabilityLabels = {
           <UBadge color="neutral" variant="subtle">{{ availabilityLabels[vehicle.availability] }}</UBadge>
           <span v-if="vehicle.negotiable" class="text-sm">Negotiable, subject to approval</span>
           <NuxtLink :to="`/enquire?vehicle=${vehicle.reference}`" class="text-sm font-semibold underline">Enquire about this vehicle</NuxtLink>
+          <NuxtLink :to="`/appointments/request?vehicle=${vehicle.reference}`" class="text-sm font-semibold underline">Request a test drive</NuxtLink>
         </div>
       </div>
       <div v-if="vehicle.photoIds.length" class="grid gap-4 sm:grid-cols-2">

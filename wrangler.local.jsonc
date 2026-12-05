@@ -50,6 +50,11 @@
       "name": "PUBLIC_ENQUIRY_LIMIT",
       "namespace_id": "405",
       "simple": { "limit": 5, "period": 60 }
+    },
+    {
+      "name": "PUBLIC_APPOINTMENT_LIMIT",
+      "namespace_id": "406",
+      "simple": { "limit": 5, "period": 60 }
     }
   ],
 
