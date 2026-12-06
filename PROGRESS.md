@@ -107,15 +107,16 @@ Status: Phases 1–5 complete. The implemented Phase 6 inventory flows passed lo
   - Public vehicle detail and guarded photo streaming were committed at `e9b42b6`. The user reported lint, typecheck, integration test, build, and private detail/photo URL checks passed.
   - Attribute filters and sold labels derived from the verified payment ledger were committed at `39453b5`. D1 assertions cover full settlement and a reopened balance. The user reported lint, typecheck, catalogue integration test, build, and browser filter/status checks passed.
   - [x] Verified commits were fast-forwarded from `phase-16-public-catalogue` into local `main` at `39453b5`. No push or deployment was performed.
-- [ ] Phase 17: Public engagement
-  - [ ] Acceptance: enquiry, appointments, test-drive/import requests, Turnstile/rate limiting, confirmation email
+- [x] Phase 17: Public engagement
+  - [x] Acceptance: enquiry, appointments, test-drive/import requests, Turnstile/rate limiting, confirmation email
   - Public enquiry submission was committed at `47feead`. The user reported migration 0092, lint, typecheck, focused tests, build, and browser checks passed. The form records consent time and a website ENQ reference in the shared inbox. Privacy policy version acknowledgement remains dependent on Phase 18 content.
   - Public showroom and test-drive requests were committed at `da19b85`. The user reported migration 0093, lint, typecheck, appointment tests, build, and browser checks passed. Requests use the shared ENQ inbox without allocation or automatic email.
   - Versioned CEO/Manager/Staff appointment decisions were committed at `31b2952`. The user reported migration 0094, lint, typecheck, the appointment decision test, build, and browser role/history checks passed.
   - Manual appointment confirmation email was committed at `a688373`. The user reported migration 0095, lint, typecheck, email and decision tests, build, and safe browser checks passed. Provider acceptance and uncertain results remain separate from inbox delivery; no real email was sent during implementation.
   - Public import requests were committed at `bf22883`. The user reported migration 0096, lint, typecheck, focused test, build, and browser checks passed. Submission stores an ENQ inbox record without creating an import order.
-  - CEO/Staff conversion of a linked public request into a customer-specific import draft is implemented locally with generated migration 0097. The existing import draft form is prefilled from the request; D1 guarded creation links the source once and preserves normal import creation. The integration test covers concurrent conversion, authorization and payment terms. User-run migration, checks, browser verification and commit remain pending.
-  - [ ] Relevant checks pass; commit and record evidence.
+  - CEO/Staff conversion of a linked public request into a customer-specific import draft was committed at `1fcb07f`. The existing import draft form is prefilled from the request; D1 guarded creation links the source once and preserves normal import creation. The integration test covers concurrent conversion, authorization and payment terms. The user reported migration 0097, lint, typecheck, integration test, build, and CEO/Staff browser checks passed.
+  - [x] Relevant checks pass; commit and record evidence. Verified Phase 17 commits were fast-forwarded into local `main` at `2966500`; no push or deployment was performed.
+  - Real Brevo delivery remains unverified; the email test uses a mock provider. Privacy policy version acknowledgement depends on Phase 18 content.
 - [ ] Phase 18: Public import tracking and content
   - [ ] Acceptance: reference+phone sanitized milestones, disable at completion, FAQ/testimonials/privacy/terms
   - [ ] Relevant checks pass; commit and record evidence.
