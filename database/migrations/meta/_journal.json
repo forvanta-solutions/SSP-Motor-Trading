@@ -673,6 +673,13 @@
       "when": 1797170142460,
       "tag": "0095_appointment_email_attempts",
       "breakpoints": true
+    },
+    {
+      "idx": 96,
+      "version": "6",
+      "when": 1797170918071,
+      "tag": "0096_public_import_requests",
+      "breakpoints": true
     }
   ]
 }

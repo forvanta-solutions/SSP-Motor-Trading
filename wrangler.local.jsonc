@@ -55,6 +55,11 @@
       "name": "PUBLIC_APPOINTMENT_LIMIT",
       "namespace_id": "406",
       "simple": { "limit": 5, "period": 60 }
+    },
+    {
+      "name": "PUBLIC_IMPORT_REQUEST_LIMIT",
+      "namespace_id": "407",
+      "simple": { "limit": 5, "period": 60 }
     }
   ],
 

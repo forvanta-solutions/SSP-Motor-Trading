@@ -14,6 +14,7 @@
           <NuxtLink to="/vehicles" class="hover:underline hover:underline-offset-4">Vehicles</NuxtLink>
           <NuxtLink to="/enquire" class="hover:underline hover:underline-offset-4">Enquire</NuxtLink>
           <NuxtLink to="/appointments/request" class="hover:underline hover:underline-offset-4">Plan a visit</NuxtLink>
+          <NuxtLink to="/import-request" class="hover:underline hover:underline-offset-4">Request an import</NuxtLink>
           <a href="/#services" class="hover:underline hover:underline-offset-4">What we do</a>
           <a href="/#approach" class="hover:underline hover:underline-offset-4">Our approach</a>
           <NuxtLink to="/sign-in" class="rounded-full border border-[#202522] px-4 py-2 hover:bg-[#e7e8e2]">

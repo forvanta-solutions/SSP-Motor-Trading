@@ -56,6 +56,10 @@ const formatter = new Intl.DateTimeFormat('en-GB', {
           <dt>Preferred time</dt>
           <dd>{{ formatter.format(enquiry.appointment.preferredAt) }}</dd>
         </template>
+        <template v-if="enquiry.importRequest">
+          <dt>Import requirements</dt>
+          <dd class="whitespace-pre-wrap">{{ enquiry.importRequest.vehicleRequirements }}</dd>
+        </template>
       </dl>
     </UCard>
     <AppointmentDecisionHistory
