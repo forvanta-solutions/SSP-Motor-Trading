@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { formatLkrMinorUnits } from '../../../../shared/money/lkr'
 import { createCustomerImportSchema, defaultImportDownPaymentLkr } from '../../../../shared/validation/vehicle-import'
+import type { EnquiryDetails } from '../../../../shared/types/enquiry-inbox'
+import { z } from 'zod'
 
 definePageMeta({ layout: 'account' })
 useSeoMeta({ title: 'New customer-specific import', robots: 'noindex, nofollow' })
@@ -10,6 +12,12 @@ const { data: session, status } = await useFetch('/api/auth/session', {
   server: false,
 })
 const canCreate = computed(() => session.value?.role === 'ceo' || session.value?.role === 'staff')
+const route = useRoute()
+const sourceQuery = route.query.enquiryId
+const sourceEnquiryId = typeof sourceQuery === 'string' && z.uuid().safeParse(sourceQuery).success
+  ? sourceQuery : null
+const sourceReady = ref(sourceQuery === undefined)
+const sourceError = ref('')
 const customer = ref<{ id: string, name: string, reference: string } | null>(null)
 const initialFields = {
   vehicleRequirements: '',
@@ -34,6 +42,27 @@ const saving = ref(false)
 const reference = ref('')
 const errorMessage = ref('')
 
+onMounted(async () => {
+  if (sourceQuery === undefined) return
+  if (!sourceEnquiryId) {
+    sourceError.value = 'Invalid enquiry link.'
+    return
+  }
+  try {
+    const source = await $fetch<EnquiryDetails>(`/api/enquiries/${sourceEnquiryId}`)
+    if (!source.importRequest || source.importRequest.convertedImportReference
+      || !source.customerId || !source.customerName || !source.customerReference) {
+      sourceError.value = 'This request must be linked to an active customer and remain unconverted.'
+      return
+    }
+    fields.vehicleRequirements = source.importRequest.vehicleRequirements
+    customer.value = { id: source.customerId, name: source.customerName, reference: source.customerReference }
+    sourceReady.value = true
+  } catch {
+    sourceError.value = 'Could not load the linked import request.'
+  }
+})
+
 const requestBody = computed(() => ({ ...fields, type: 'customer_specific' as const, customerId: customer.value?.id }))
 const parsed = computed(() => createCustomerImportSchema.safeParse(requestBody.value))
 const plannedBalance = computed(() => parsed.value.success
@@ -51,7 +80,7 @@ onBeforeRouteLeave(() => {
 })
 
 async function submit() {
-  if (!canCreate.value || saving.value || reference.value) return
+  if (!canCreate.value || !sourceReady.value || saving.value || reference.value) return
   errorMessage.value = ''
   if (!parsed.value.success) {
     errorMessage.value = parsed.value.error.issues[0]?.path[0] === 'downPayment'
@@ -62,7 +91,8 @@ async function submit() {
 
   saving.value = true
   try {
-    const draft = await $fetch('/api/imports/customer-specific', {
+    const draft = await $fetch(sourceEnquiryId
+      ? `/api/enquiries/${sourceEnquiryId}/convert-import` : '/api/imports/customer-specific', {
       method: 'POST',
       body: requestBody.value,
       retry: 0,
@@ -87,6 +117,8 @@ async function submit() {
       </template>
       <p v-if="status === 'idle' || status === 'pending'" role="status">Checking access…</p>
       <p v-else-if="!canCreate" role="alert">Sign in with a CEO or Staff account to create imports.</p>
+      <p v-else-if="sourceError" role="alert">{{ sourceError }}</p>
+      <p v-else-if="!sourceReady" role="status">Loading import request…</p>
       <p v-else-if="reference" role="status">Import draft created as <strong>{{ reference }}</strong>.</p>
       <div v-else class="space-y-5">
         <fieldset :disabled="saving">

@@ -41,6 +41,7 @@ The home-page CMS stores immutable hero and "Our approach" text revisions with s
 Public showroom and test-drive requests use the shared ENQ inbox with a linked appointment record for structured type and preferred time. A request does not allocate a vehicle. Appointment decisions and manually triggered confirmation email are separate operations; submission itself sends no email.
 Manual appointment confirmation email claims the latest confirmed decision once before calling Brevo. Store the provider acceptance ID when available. An uncertain provider result or unrecorded receipt blocks automatic retry and requires operator reconciliation; provider acceptance is not proof of inbox delivery.
 Public vehicle import requests likewise enter the shared ENQ inbox with structured vehicle requirements and consent time. Submission does not register a customer or create an import order; CEO/Staff conversion requires a separate authorized workflow.
+Conversion links a reviewed request to one customer-specific import draft in a guarded D1 batch. The customer must already be linked to the enquiry and active, and the full import price and payment plan is entered using the existing validation. Preserve the original request and immutable conversion link; an ordinary customer-specific import can still be created independently.
 
 ## Request and data flow
 

@@ -12,6 +12,9 @@ const { data: enquiry, status, error, refresh } = await useFetch<EnquiryDetails>
   method: 'GET',
   server: false,
 })
+const { data: session } = await useFetch('/api/auth/session', {
+  key: 'account-layout-session', server: false,
+})
 const channels = { 'walk-in': 'Walk-in', 'phone': 'Phone', 'website': 'Website', 'whatsapp': 'WhatsApp' }
 const formatter = new Intl.DateTimeFormat('en-GB', {
   dateStyle: 'medium',
@@ -59,8 +62,20 @@ const formatter = new Intl.DateTimeFormat('en-GB', {
         <template v-if="enquiry.importRequest">
           <dt>Import requirements</dt>
           <dd class="whitespace-pre-wrap">{{ enquiry.importRequest.vehicleRequirements }}</dd>
+          <dt>Import draft</dt>
+          <dd>{{ enquiry.importRequest.convertedImportReference ?? 'Not converted' }}</dd>
         </template>
       </dl>
+    </UCard>
+    <UCard v-if="enquiry?.importRequest && ['ceo', 'staff'].includes(session?.role ?? '')">
+      <template #header><h2 class="font-semibold">Customer-specific import</h2></template>
+      <p v-if="!enquiry.customerId">Link or register the customer before conversion.</p>
+      <p v-else-if="enquiry.importRequest.convertedImportReference">
+        Converted to {{ enquiry.importRequest.convertedImportReference }}.
+      </p>
+      <UButton
+        v-else :to="{ path: '/imports/customer-specific/new', query: { enquiryId: enquiry.id } }"
+        variant="outline">Prepare import draft from request</UButton>
     </UCard>
     <AppointmentDecisionHistory
       v-if="status === 'success' && enquiry?.appointment"
