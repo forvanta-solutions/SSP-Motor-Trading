@@ -376,3 +376,17 @@ npm.cmd run build
 ```
 
 As CEO, Manager, and Staff, open a synthetic visit request in the enquiry inbox and record a confirmation, rejection, or reschedule with the applicable time and reason. Check that the versioned history remains visible after reload. Confirm that Admin and Representative cannot decide, and that submitting an older version is rejected. A decision must not send an email; manual confirmation delivery is a separate step.
+
+### Phase 17 manual confirmation email verification
+
+Apply migration 0095 and run the checks from the repository root in PowerShell:
+
+```powershell
+npm.cmd exec -- wrangler d1 migrations apply DB --config wrangler.local.jsonc --local
+npm.cmd run lint
+npm.cmd run typecheck
+npm.cmd test -- tests/integration/appointment-email.spec.ts tests/integration/appointment-decision.spec.ts
+npm.cmd run build
+```
+
+The integration test mocks Brevo and sends no real email. For browser review, confirm the send button appears only on the latest confirmed appointment with an email address. Inspect the recipient before clicking. A local Worker requires `BREVO_API_KEY` and `BREVO_SENDER_EMAIL` in ignored `.dev.vars` for a real send; use only an authorized synthetic recipient. Verify a second send is blocked, and that an uncertain result prompts reconciliation instead of automatic retry. Provider acceptance does not prove inbox delivery.
