@@ -390,3 +390,17 @@ npm.cmd run build
 ```
 
 The integration test mocks Brevo and sends no real email. For browser review, confirm the send button appears only on the latest confirmed appointment with an email address. Inspect the recipient before clicking. A local Worker requires `BREVO_API_KEY` and `BREVO_SENDER_EMAIL` in ignored `.dev.vars` for a real send; use only an authorized synthetic recipient. Verify a second send is blocked, and that an uncertain result prompts reconciliation instead of automatic retry. Provider acceptance does not prove inbox delivery.
+
+### Phase 17 public import request verification
+
+Keep the local Turnstile test configuration in ignored `.dev.vars`. From the repository root in PowerShell, apply migration 0096 and run:
+
+```powershell
+npm.cmd exec -- wrangler d1 migrations apply DB --config wrangler.local.jsonc --local
+npm.cmd run lint
+npm.cmd run typecheck
+npm.cmd test -- tests/integration/public-import-request.spec.ts
+npm.cmd run build
+```
+
+Submit a synthetic request at `/import-request`; confirm the ENQ reference, contact, message, consent timestamp and requested vehicle requirements in the internal enquiry inbox. Try missing contact, requirements, consent, Turnstile verification, and requests beyond the rate limit. Confirm no customer-specific import order or vehicle allocation was created automatically. Conversion is a later authorized step.
