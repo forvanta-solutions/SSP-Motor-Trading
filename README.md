@@ -404,3 +404,17 @@ npm.cmd run build
 ```
 
 Submit a synthetic request at `/import-request`; confirm the ENQ reference, contact, message, consent timestamp and requested vehicle requirements in the internal enquiry inbox. Try missing contact, requirements, consent, Turnstile verification, and requests beyond the rate limit. Confirm no customer-specific import order or vehicle allocation was created automatically. Conversion is a later authorized step.
+
+### Phase 17 import request conversion verification
+
+From the repository root in PowerShell, apply migration 0097 and run the checks:
+
+```powershell
+npm.cmd exec -- wrangler d1 migrations apply DB --config wrangler.local.jsonc --local
+npm.cmd run lint
+npm.cmd run typecheck
+npm.cmd test -- tests/integration/public-import-conversion.spec.ts tests/integration/public-import-request.spec.ts
+npm.cmd run build
+```
+
+As CEO or Staff, open a synthetic public import request in the enquiry inbox, link or register the customer, and choose **Prepare import draft from request**. Confirm the requirements are prefilled, enter the approved price/payment plan, and create one draft. Reload the enquiry to see its IMP reference. A second conversion must be blocked. Confirm a Manager cannot convert, an archived customer cannot be used, and ordinary customer-specific draft creation still works. No purchase or allocation occurs at conversion.
