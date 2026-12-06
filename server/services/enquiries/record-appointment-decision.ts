@@ -20,6 +20,11 @@ export async function recordAppointmentDecision(db: Database, sessionId: string,
       WHERE appointment.enquiry_id = ?
         AND COALESCE((SELECT MAX(version) FROM appointment_decisions
           WHERE enquiry_id = appointment.enquiry_id), 0) = ?
+        AND NOT EXISTS (
+          SELECT 1 FROM appointment_email_attempts AS email_attempt
+          JOIN appointment_decisions AS previous ON previous.id = email_attempt.decision_id
+          WHERE previous.enquiry_id = appointment.enquiry_id AND email_attempt.status = 'claimed'
+        )
         AND actor.role IN ('ceo', 'manager', 'staff')
         AND (actor.role <> 'ceo' OR session.mfa_verified_at IS NOT NULL)
         AND actor.activated_at IS NOT NULL AND actor.disabled_at IS NULL

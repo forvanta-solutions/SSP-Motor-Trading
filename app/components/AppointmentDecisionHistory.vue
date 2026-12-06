@@ -2,14 +2,16 @@
 import { businessTimeZone } from '../../shared/time/colombo'
 import { appointmentDecisionSchema } from '../../shared/validation/appointment-decision'
 
-const props = defineProps<{ enquiryId: string, preferredAt: number }>()
+const props = defineProps<{ enquiryId: string, preferredAt: number, recipientEmail: string | null }>()
 type Decision = {
+  id: string
   version: number
   decision: 'confirm' | 'reject' | 'reschedule'
   scheduledAt: number | null
   reason: string | null
   decidedAt: number
   actorName: string
+  emailStatus: 'claimed' | 'accepted' | 'uncertain' | null
 }
 type History = { decisions: Decision[], hasNextPage: boolean }
 const endpoint = computed(() => `/api/enquiries/${encodeURIComponent(props.enquiryId)}/appointment-decisions`)
@@ -19,6 +21,7 @@ const selected = ref<Decision['decision'] | null>(null)
 const reason = ref('')
 const scheduledLocal = ref('')
 const saving = ref(false)
+const emailing = ref(false)
 const feedback = ref('')
 const errorMessage = ref('')
 const dateFormatter = new Intl.DateTimeFormat('en-GB', {
@@ -68,6 +71,29 @@ async function save() {
     saving.value = false
   }
 }
+
+async function sendConfirmation() {
+  const decision = current.value
+  if (!decision || decision.decision !== 'confirm' || decision.emailStatus || !props.recipientEmail || emailing.value) return
+  if (!window.confirm(`Send the appointment confirmation to ${props.recipientEmail}? This action contacts Brevo.`)) return
+  emailing.value = true
+  feedback.value = ''
+  errorMessage.value = ''
+  try {
+    const result = await $fetch<{ emailStatus: string }>(
+      `/api/enquiries/${encodeURIComponent(props.enquiryId)}/appointment-emails`,
+      { method: 'POST', body: { decisionId: decision.id }, retry: 0 },
+    )
+    feedback.value = result.emailStatus === 'accepted'
+      ? 'Brevo accepted the confirmation request. Inbox delivery is not yet verified.'
+      : 'The send result is uncertain. Reconcile with Brevo before any further action.'
+  } catch {
+    errorMessage.value = 'The send result could not be confirmed. Review the history and Brevo before taking another action.'
+  } finally {
+    await refresh()
+    emailing.value = false
+  }
+}
 </script>
 
 <template>
@@ -78,6 +104,14 @@ async function save() {
     <template v-else-if="data">
       <p v-if="page === 1">Current status: <strong>{{ current ? statusLabels[current.decision] : 'Awaiting review' }}</strong></p>
       <p v-if="page === 1 && current?.scheduledAt">Scheduled for {{ dateFormatter.format(current.scheduledAt) }} (Sri Lanka)</p>
+      <div v-if="page === 1 && current?.decision === 'confirm'" class="space-y-2">
+        <p v-if="current.emailStatus === 'accepted'" role="status">Brevo accepted the manually sent confirmation.</p>
+        <p v-else-if="current.emailStatus" role="status">Email acceptance is uncertain. Reconcile before any resend.</p>
+        <p v-else-if="!recipientEmail">No email address is recorded for this request.</p>
+        <UButton v-else type="button" variant="outline" :loading="emailing" @click="sendConfirmation">
+          Send confirmation email manually
+        </UButton>
+      </div>
       <div v-if="page === 1 && !selected" class="flex flex-wrap gap-2">
         <UButton variant="outline" @click="choose('confirm')">Confirm</UButton>
         <UButton variant="outline" @click="choose('reschedule')">Reschedule</UButton>

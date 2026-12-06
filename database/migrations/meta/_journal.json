@@ -666,6 +666,13 @@
       "when": 1797169465046,
       "tag": "0094_appointment_decisions",
       "breakpoints": true
+    },
+    {
+      "idx": 95,
+      "version": "6",
+      "when": 1797170142460,
+      "tag": "0095_appointment_email_attempts",
+      "breakpoints": true
     }
   ]
 }

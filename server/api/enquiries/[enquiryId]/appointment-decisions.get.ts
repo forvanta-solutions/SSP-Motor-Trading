@@ -10,19 +10,21 @@ export default defineEventHandler(async (event) => {
   }
   setResponseHeader(event, 'Cache-Control', 'private, no-store')
   const result = await db.$client.prepare(`
-    SELECT decision.version, decision.decision, decision.scheduled_at AS scheduledAt,
-      decision.reason, decision.decided_at AS decidedAt, actor.name AS actorName
+    SELECT decision.id, decision.version, decision.decision, decision.scheduled_at AS scheduledAt,
+      decision.reason, decision.decided_at AS decidedAt, actor.name AS actorName,
+      email_attempt.status AS emailStatus
     FROM appointment_decisions AS decision
     JOIN users AS actor ON actor.id = decision.decided_by
+    LEFT JOIN appointment_email_attempts AS email_attempt ON email_attempt.decision_id = decision.id
     WHERE decision.enquiry_id = ?
     ORDER BY decision.version DESC LIMIT 26 OFFSET ?
   `).bind(enquiryId.data, (page.data - 1) * 25).all<{
-    version: number, decision: 'confirm' | 'reject' | 'reschedule', scheduledAt: number | null,
-    reason: string | null, decidedAt: number, actorName: string
+    id: string, version: number, decision: 'confirm' | 'reject' | 'reschedule', scheduledAt: number | null,
+    reason: string | null, decidedAt: number, actorName: string, emailStatus: 'claimed' | 'accepted' | 'uncertain' | null
   }>()
   const rows = result.results as {
-    version: number, decision: 'confirm' | 'reject' | 'reschedule', scheduledAt: number | null,
-    reason: string | null, decidedAt: number, actorName: string
+    id: string, version: number, decision: 'confirm' | 'reject' | 'reschedule', scheduledAt: number | null,
+    reason: string | null, decidedAt: number, actorName: string, emailStatus: 'claimed' | 'accepted' | 'uncertain' | null
   }[]
   return { decisions: rows.slice(0, 25), hasNextPage: rows.length > 25 }
 })

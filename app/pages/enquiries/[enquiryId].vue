@@ -60,7 +60,7 @@ const formatter = new Intl.DateTimeFormat('en-GB', {
     </UCard>
     <AppointmentDecisionHistory
       v-if="status === 'success' && enquiry?.appointment"
-      :enquiry-id="enquiry.id" :preferred-at="enquiry.appointment.preferredAt"
+      :enquiry-id="enquiry.id" :preferred-at="enquiry.appointment.preferredAt" :recipient-email="enquiry.email"
     />
     <EnquiryStatusHistory
       v-if="status === 'success' && enquiry"
