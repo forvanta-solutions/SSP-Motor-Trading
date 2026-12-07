@@ -119,6 +119,7 @@ Status: Phases 1–5 complete. The implemented Phase 6 inventory flows passed lo
   - Real Brevo delivery remains unverified; the email test uses a mock provider. Privacy policy version acknowledgement depends on Phase 18 content.
 - [ ] Phase 18: Public import tracking and content
   - [ ] Acceptance: reference+phone sanitized milestones, disable at completion, FAQ/testimonials/privacy/terms
+  - Public import tracking lookup is implemented locally with phone normalization, Turnstile, per-IP rate limiting, and a sanitized milestone response. The lookup excludes draft, cancelled, revoked, released and completed imports. User-run checks, browser verification and commit remain pending.
   - [ ] Relevant checks pass; commit and record evidence.
 ### Dashboards and notifications
 

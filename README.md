@@ -418,3 +418,17 @@ npm.cmd run build
 ```
 
 As CEO or Staff, open a synthetic public import request in the enquiry inbox, link or register the customer, and choose **Prepare import draft from request**. Confirm the requirements are prefilled, enter the approved price/payment plan, and create one draft. Reload the enquiry to see its IMP reference. A second conversion must be blocked. Confirm a Manager cannot convert, an archived customer cannot be used, and ordinary customer-specific draft creation still works. No purchase or allocation occurs at conversion.
+
+### Phase 18 public import tracking verification
+
+From the repository root in PowerShell, run:
+
+```powershell
+npm.cmd run lint
+npm.cmd run typecheck
+npm.cmd test -- tests/integration/public-import-tracking.spec.ts
+npm.cmd run build
+git diff --check
+```
+
+With local Turnstile configured, open `/track-import` and use a synthetic confirmed customer-specific IMP reference and the linked customer's phone. Confirm only reached milestones and basic vehicle make/model/year appear. A wrong phone or reference, a draft, a cancelled or CEO-revoked import, and a completed handover must show the same unavailable message. Confirm repeated lookups reach the rate limit. Do not use real customer details.
