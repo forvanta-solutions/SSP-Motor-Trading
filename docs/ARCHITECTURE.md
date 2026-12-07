@@ -38,6 +38,8 @@ Use Nuxt conventions appropriate to the selected version. Module boundaries: ide
 
 The home-page CMS stores immutable hero and "Our approach" text revisions with separate publication events for each section. Only the CEO edits or publishes these sections while Manager/Staff CMS delegation remains open. Public endpoints return only each section's currently published title and description; media and other sections follow when their content and assets are approved.
 
+Privacy and website terms use separate immutable text revisions and publication events because legal text exceeds the home-section length limit. Only the CEO may create or publish these revisions. Public endpoints return the latest published version only; pages remain unavailable until approved text is supplied and published. Legal review remains a production release requirement.
+
 Public showroom and test-drive requests use the shared ENQ inbox with a linked appointment record for structured type and preferred time. A request does not allocate a vehicle. Appointment decisions and manually triggered confirmation email are separate operations; submission itself sends no email.
 Manual appointment confirmation email claims the latest confirmed decision once before calling Brevo. Store the provider acceptance ID when available. An uncertain provider result or unrecorded receipt blocks automatic retry and requires operator reconciliation; provider acceptance is not proof of inbox delivery.
 Public vehicle import requests likewise enter the shared ENQ inbox with structured vehicle requirements and consent time. Submission does not register a customer or create an import order; CEO/Staff conversion requires a separate authorized workflow.

@@ -432,3 +432,18 @@ git diff --check
 ```
 
 With local Turnstile configured, open `/track-import` and use a synthetic confirmed customer-specific IMP reference and the linked customer's phone. Confirm only reached milestones and basic vehicle make/model/year appear. A wrong phone or reference, a draft, a cancelled or CEO-revoked import, and a completed handover must show the same unavailable message. Confirm repeated lookups reach the rate limit. Do not use real customer details.
+
+### Phase 18 privacy and terms content verification
+
+From the repository root in PowerShell, apply migration 0098 and run:
+
+```powershell
+npm.cmd exec -- wrangler d1 migrations apply DB --config wrangler.local.jsonc --local
+npm.cmd run lint
+npm.cmd run typecheck
+npm.cmd test -- tests/integration/legal-content.spec.ts
+npm.cmd run build
+git diff --check
+```
+
+Using synthetic text only, confirm CEO can save private drafts at `/cms/legal/privacy` and `/cms/legal/terms`, while Manager and Staff cannot. Confirm `/privacy` and `/terms` show no draft text before publication. The integration test covers CEO publication, separate page histories, and latest-version display. Do not publish placeholder or unreviewed legal text; official content and legal review are still required before production.
