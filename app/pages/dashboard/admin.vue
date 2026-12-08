@@ -2,7 +2,15 @@
 definePageMeta({ layout: 'account' })
 useSeoMeta({ title: 'Technical dashboard | SSP Motor Trading', robots: 'noindex, nofollow' })
 
-const { data, status, refresh } = await useFetch('/api/dashboard/admin', {
+type AdminDashboard = {
+  activeAccounts: number
+  disabledAccounts: number
+  pendingInvitations: number
+  activeSessions: number
+  activationComparison: { last30Days: number, previous30Days: number }
+}
+
+const { data, status, refresh } = await useFetch<AdminDashboard>('/api/dashboard/admin', {
   key: 'admin-technical-dashboard', server: false,
 })
 
