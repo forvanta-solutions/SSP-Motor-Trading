@@ -129,6 +129,7 @@ Status: Phases 1–5 complete. The implemented Phase 6 inventory flows passed lo
 
 - [ ] Phase 19: Five dashboards
   - [ ] Acceptance: authorized metrics, period comparisons, drill-down and operational tables; no reports
+  - Admin-only technical dashboard is implemented locally with aggregate account/session counts, a rolling 30-day activation comparison and a link to account management. It does not return names, contacts or business/financial data. User-run checks, browser verification and commit remain pending.
   - [ ] Relevant checks pass; commit and record evidence.
 - [ ] Phase 20: Notifications and scheduled tasks
   - [ ] Acceptance: persistent 90-day notifications, 60s poll, expiry jobs, delivery status/retries, no excluded events

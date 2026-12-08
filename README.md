@@ -447,3 +447,17 @@ git diff --check
 ```
 
 Using synthetic text only, confirm CEO can save private drafts at `/cms/legal/privacy` and `/cms/legal/terms`, while Manager and Staff cannot. Confirm `/privacy` and `/terms` show no draft text before publication. The integration test covers CEO publication, separate page histories, and latest-version display. Do not publish placeholder or unreviewed legal text; official content and legal review are still required before production.
+
+### Phase 19 Admin technical dashboard verification
+
+From the repository root in PowerShell, run:
+
+```powershell
+npm.cmd run lint
+npm.cmd run typecheck
+npm.cmd test -- tests/integration/admin-technical-dashboard.spec.ts
+npm.cmd run build
+git diff --check
+```
+
+As Admin, open `/dashboard/admin` and check the account and session counts, 30-day comparison, and **Manage accounts** link. Confirm CEO, Manager, Staff and Representative sessions cannot access the API or page data. No customer, vehicle, payment or commission information should appear. This is the first dashboard slice; the remaining role dashboards and visual comparisons are not yet complete.

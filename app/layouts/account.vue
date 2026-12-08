@@ -32,6 +32,9 @@ async function signOut() {
         <NuxtLink to="/" class="font-semibold text-highlighted">SSP Motor Trading</NuxtLink>
         <nav v-if="session" aria-label="Account navigation" class="flex flex-wrap items-center gap-3">
           <UButton to="/account/profile" color="neutral" variant="ghost">My profile</UButton>
+          <UButton v-if="session.role === 'admin'" to="/dashboard/admin" color="neutral" variant="ghost">
+            Dashboard
+          </UButton>
           <UButton v-if="['ceo', 'manager', 'staff'].includes(session.role)" to="/reservations" color="neutral" variant="ghost">
             Reservations
           </UButton>
