@@ -123,6 +123,7 @@ Status: Phases 1–5 complete. The implemented Phase 6 inventory flows passed lo
   - A static public FAQ based on the existing reservation, import, appointment, tracking and handover rules was committed at `e0809a8`. The user reported lint, typecheck, build, and desktop/mobile review passed.
   - CEO-only privacy and terms revision/publication controls were committed at `018026a` with generated migration 0098. Public pages read published revisions only. The user reported migration, lint, typecheck, integration test, build, and browser checks passed. No official text is available; both pages remain unpublished.
   - Testimonial editing and publication remain open: the user directed that delegation be decided later, and the consent evidence format has not yet been confirmed. No testimonial content was created or published. Versioned privacy acknowledgement for public forms depends on approved privacy text; the current forms still record consent time only.
+  - Verified Phase 18 commits were fast-forwarded from `phase-18-public-tracking-content` into local `main` at `82bdd5e`. Phase 18 remains open for the content and consent dependencies above; no push or deployment was performed.
   - [ ] Relevant checks pass; commit and record evidence.
 ### Dashboards and notifications
 
