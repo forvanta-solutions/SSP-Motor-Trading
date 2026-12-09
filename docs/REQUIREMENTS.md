@@ -52,7 +52,7 @@ Confirmed policy:
 
 - Advance: positive required amount for customer-specific imports only; separately agreed, verified in full before purchase. It reduces total price but does not count toward required down payment.
 - Down payment: required for all vehicle sales, default LKR 35,000,000 editable per transaction. Manually specify lower amount for vehicles below default; also reduce if advance plus default exceeds price. Customer import timing flexible per agreement.
-- Final balance: customer, finance company or combination; multiple payments allowed for each stage. Finance company approval or promised transfer is not receipt of funds. SSP does not manage borrower repayments.
+- Final balance: customer, finance company or combination; multiple payments allowed for each stage. Finance company approval or promised transfer is not receipt of funds. SSP does not manage borrower repayments. The CEO/Manager dashboard overdue balance uses the sale-specific final-balance due date recorded from the customer agreement; an unsettled confirmed sale is overdue only after that date.
 - For approved price P, required advance A (zero for local), required down payment D: planned final amount = P - A - D; A + D cannot exceed P, required applicable amounts positive. Final amount may be zero. Revalidate after price revision.
 
 Example: P 50,000,000; A 500,000; D 35,000,000; final 14,500,000. Two down installments of 20m and 15m satisfy D; final may be 4.5m customer plus 10m finance company. Local sale at same price has no advance, final 15m. Cheaper vehicle P 11.05m with A 0.5m may use manually agreed D 5m and final 5.55m.

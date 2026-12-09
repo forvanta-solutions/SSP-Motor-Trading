@@ -76,7 +76,7 @@ Enquiries start as **New**. CEO, Manager, and Staff can move New enquiries to **
 |---|---|---|
 | Sale draft | customer, vehicle or reservation/import link, agreed selling price, optional Rep, payment arrangement | exclusive allocation; 24h expiry except linked import |
 | Payment arrangement | price P, advance A if import, down payment D default 35m editable, agreed timing, final source customer/finance/both | A separate from D; A=0 local; required positive targets; A+D<=P; manually lower D for cheaper stock; final P-A-D calculated |
-| Signed agreement | sale, signed agreement file, signed date | required before confirm; private upload |
+| Signed agreement | sale, signed agreement file, signed date, agreed final-balance due date | required before confirm; private upload; record the agreed date for overdue dashboard calculation |
 | Sale decision/confirmation | sale version, approval/confirmation action | CEO approves Manager draft; arrival, ID/address, chassis, agreement, price, allocation, applicable commission policy and transfers |
 | Draft/confirmed cancellation | sale, reason, approval | CEO for confirmed; settle finances before release; no completed cancellation |
 | Price revision | sale, revised approved price, customer agreement evidence as applicable, reason, revised payment plan | CEO; preserve invoice versions; recalculate balances/commission; resolve excess |

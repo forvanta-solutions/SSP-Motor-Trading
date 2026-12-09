@@ -461,3 +461,87 @@ git diff --check
 ```
 
 As Admin, open `/dashboard/admin` and check the account and session counts, 30-day comparison, and **Manage accounts** link. Confirm CEO, Manager, Staff and Representative sessions cannot access the API or page data. No customer, vehicle, payment or commission information should appear. This is the first dashboard slice; the remaining role dashboards and visual comparisons are not yet complete.
+
+### Phase 19 CEO business dashboard verification
+
+From the repository root in PowerShell, run:
+
+```powershell
+npm.cmd run lint
+npm.cmd run typecheck
+npm.cmd test -- tests/integration/ceo-business-dashboard.spec.ts
+npm.cmd run build
+git diff --check
+```
+
+As CEO, open `/dashboard/ceo` and check the workflow counts, sale confirmation comparison and operational links. Confirm Admin, Manager, Staff and Representative sessions cannot access `/api/dashboard/ceo`. The pending payment count includes both sale and import payment records awaiting verification; it does not claim that funds were received. The dashboard does not yet include monetary totals.
+
+### Phase 19 Manager dashboard verification
+
+From the repository root in PowerShell, run:
+
+```powershell
+npm.cmd run lint
+npm.cmd run typecheck
+npm.cmd test -- tests/integration/manager-operations-dashboard.spec.ts
+npm.cmd run build
+git diff --check
+```
+
+As Manager, open `/dashboard/manager` and check the counts, enquiry comparison and links to authorized tables. Confirm Admin, CEO, Staff and Representative sessions cannot access `/api/dashboard/manager`. The pending payment count is a count of sale payment records, not a verified-money total. A reviewed handover should leave the awaiting-review count; an expired reservation or closed enquiry should not remain active.
+
+### Phase 19 Staff dashboard verification
+
+From the repository root in PowerShell, run:
+
+```powershell
+npm.cmd run lint
+npm.cmd run typecheck
+npm.cmd test -- tests/integration/staff-operations-dashboard.spec.ts
+npm.cmd run build
+git diff --check
+```
+
+As Staff, open `/dashboard/staff` and check the operational counts, enquiry comparison and links. Confirm Admin, CEO, Manager and Representative sessions cannot access `/api/dashboard/staff`. The response must not include prices, payment records, identity document data or commission information. Closed enquiries, decided appointments and cancelled imports should leave the respective open-work counts.
+
+### Phase 19 Representative dashboard verification
+
+From the repository root in PowerShell, run:
+
+```powershell
+npm.cmd run lint
+npm.cmd run typecheck
+npm.cmd test -- tests/integration/sale-commission-policy-snapshot.spec.ts
+npm.cmd run build
+git diff --check
+```
+
+As a synthetic Representative, open `/dashboard/representative` and compare the corrected earned total and rank with `/commissions/mine` and `/commissions/leaderboard`. Confirm only current assignments contribute, commission remains unearned before completed handover, and a CEO-authorized recovery reduces the corrected total. Another Representative's sales must not appear. Confirm Admin, CEO, Manager and Staff cannot access `/api/dashboard/representative`.
+
+### Phase 19 CEO and Manager financial totals verification
+
+From the repository root in PowerShell, run:
+
+```powershell
+npm.cmd run lint
+npm.cmd run typecheck
+npm.cmd test -- tests/integration/public-catalogue.spec.ts
+npm.cmd run build
+git diff --check
+```
+
+As CEO and Manager, compare the financial section of each dashboard with a synthetic confirmed sale's payment statement. Only verified payments, after executed verified refunds and monetary corrections, should contribute. A reversal should reopen outstanding balance. Confirm Admin, Staff and Representative sessions cannot access `/api/dashboard/financial`. Completed handovers and finalized cancellations are outside this before-handover summary; cancellation-pending obligations remain included. The overdue indicator awaits structured capture of each sale's agreed final-balance due date.
+
+### Phase 19 dashboard period and chart verification
+
+From the repository root in PowerShell, run:
+
+```powershell
+npm.cmd run lint
+npm.cmd run typecheck
+npm.cmd test -- tests/integration/admin-technical-dashboard.spec.ts tests/integration/ceo-business-dashboard.spec.ts tests/integration/manager-operations-dashboard.spec.ts tests/integration/staff-operations-dashboard.spec.ts tests/integration/sale-commission-policy-snapshot.spec.ts
+npm.cmd run build
+git diff --check
+```
+
+On each role dashboard, switch the comparison period between 7, 30 and 90 days. Confirm counts and bar lengths update, while current workflow totals remain unchanged. The text counts must remain readable without relying on the bars. An unsupported `days` query value should return 400 from an authorized role's dashboard API. The existing role restrictions must still apply.
