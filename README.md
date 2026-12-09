@@ -460,7 +460,7 @@ npm.cmd run build
 git diff --check
 ```
 
-As Admin, open `/dashboard/admin` and check the account and session counts, 30-day comparison, and **Manage accounts** link. Confirm CEO, Manager, Staff and Representative sessions cannot access the API or page data. No customer, vehicle, payment or commission information should appear. This is the first dashboard slice; the remaining role dashboards and visual comparisons are not yet complete.
+As Admin, open `/dashboard/admin` and check the account and session counts, comparison, and **Manage accounts** link. Confirm CEO, Manager, Staff and Representative sessions cannot access the API or page data. No customer, vehicle, payment or commission information should appear.
 
 ### Phase 19 CEO business dashboard verification
 
@@ -474,7 +474,7 @@ npm.cmd run build
 git diff --check
 ```
 
-As CEO, open `/dashboard/ceo` and check the workflow counts, sale confirmation comparison and operational links. Confirm Admin, Manager, Staff and Representative sessions cannot access `/api/dashboard/ceo`. The pending payment count includes both sale and import payment records awaiting verification; it does not claim that funds were received. The dashboard does not yet include monetary totals.
+As CEO, open `/dashboard/ceo` and check the workflow counts, sale confirmation comparison and operational links. Confirm Admin, Manager, Staff and Representative sessions cannot access `/api/dashboard/ceo`. The pending payment count includes both sale and import payment records awaiting verification; it does not claim that funds were received. The shared financial section provides verified monetary totals.
 
 ### Phase 19 Manager dashboard verification
 
