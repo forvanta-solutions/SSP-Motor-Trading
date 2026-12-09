@@ -5,6 +5,7 @@ import { expect, it } from 'vitest'
 import { listPublicCatalogue } from '../../server/services/public/catalogue-list'
 import type { CatalogueFilters } from '../../server/services/public/catalogue-list'
 import { readPublicVehicle } from '../../server/services/public/catalogue-detail'
+import { readDashboardFinancialTotals } from '../../server/services/dashboards/financial-totals'
 import { readPublicPhotoKeys } from '../../server/services/public/catalogue-photo'
 
 it('paginates published stock and excludes private or unapproved vehicles', async ({ onTestFinished }) => {
@@ -104,7 +105,30 @@ it('paginates published stock and excludes private or unapproved vehicles', asyn
     imageKey: 'private/image-14', thumbnailKey: 'private/thumb-14',
   })
   expect(await readPublicVehicle(db, 'VEH-2026-000013')).toMatchObject({ availability: 'sold' })
+  expect(await readDashboardFinancialTotals(db)).toEqual({
+    verifiedReceiptsMinor: '12345600', outstandingMinor: '0', creditMinor: '0', unsettledSales: 0,
+  })
   await binding.prepare("UPDATE sale_payments SET status = 'rejected' WHERE id = 'final'").run()
+  expect(await readDashboardFinancialTotals(db)).toEqual({
+    verifiedReceiptsMinor: '10000000', outstandingMinor: '2345600', creditMinor: '0', unsettledSales: 1,
+  })
   expect((await listPublicCatalogue(db, 1, emptyFilters)).vehicles
     .find(vehicle => vehicle.reference === 'VEH-2026-000013')?.availability).toBe('unavailable')
+  await binding.prepare(`INSERT INTO payment_corrections (id, sale_payment_id, kind, amount_delta_minor,
+    reason, evidence_object_key, authorized_by, authorized_at)
+    VALUES ('correction', 'down', 'reversal', -1000000, 'Synthetic reversal',
+      'synthetic-dashboard-correction.pdf', 'ceo', 4)`).run()
+  expect(await readDashboardFinancialTotals(db)).toEqual({
+    verifiedReceiptsMinor: '9000000', outstandingMinor: '3345600', creditMinor: '0', unsettledSales: 1,
+  })
+  await binding.prepare(`INSERT INTO sale_cancellation_authorizations
+    (sale_id, reason, authorized_by, authorized_at)
+    VALUES ('sale', 'Synthetic cancellation pending settlement', 'ceo', 5)`).run()
+  expect(await readDashboardFinancialTotals(db)).toEqual({
+    verifiedReceiptsMinor: '9000000', outstandingMinor: '3345600', creditMinor: '0', unsettledSales: 1,
+  })
+  await binding.prepare("UPDATE sales SET status = 'cancelled' WHERE id = 'sale'").run()
+  expect(await readDashboardFinancialTotals(db)).toEqual({
+    verifiedReceiptsMinor: '0', outstandingMinor: '0', creditMinor: '0', unsettledSales: 0,
+  })
 }, 45_000)

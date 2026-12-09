@@ -50,6 +50,7 @@ const cards = computed(() => data.value ? [
           <p>Previous 30 days: <strong>{{ data.confirmationComparison.previous30Days }}</strong></p>
         </div>
       </UCard>
+      <DashboardFinancialTotals />
     </template>
   </UContainer>
 </template>
