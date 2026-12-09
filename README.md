@@ -575,3 +575,23 @@ git diff --check
 ```
 
 Using synthetic users, create a reservation expiring within 24 hours and trigger the local 15-minute scheduled job. Active CEO, Manager and Staff users should each receive one notification; Admin, Representative and disabled accounts should receive none. Repeating the job must not duplicate notifications. Check that each recipient can read and archive only their own notification, that the reservation link opens an authorized record, and that an archived notification stays hidden. Leave the notification page active for one minute to verify refresh; background the tab to verify it stops polling while hidden.
+
+### Phase 20 notification retention verification
+
+From the repository root in PowerShell, run:
+
+```powershell
+npm.cmd run lint
+npm.cmd run typecheck
+npm.cmd test -- tests/integration/notification-retention.spec.ts
+npm.cmd run build
+git diff --check
+```
+
+With the local HTTPS Worker running, invoke the daily schedule from another PowerShell terminal:
+
+```powershell
+Invoke-RestMethod -SkipCertificateCheck 'https://127.0.0.1:8787/cdn-cgi/local/scheduled?cron=0%200%20%2A%20%2A%20%2A&format=json'
+```
+
+Confirm that the scheduled handler completes and logs a notification cleanup count. The test verifies that a notification exactly 90 days old remains and an older one is removed. This local schedule does not configure production deployment.

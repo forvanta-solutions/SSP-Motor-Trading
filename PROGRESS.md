@@ -140,7 +140,8 @@ Status: Phases 1–5 complete. The implemented Phase 6 inventory flows passed lo
   - [x] Relevant checks pass; commit and record evidence. Verified Phase 19 commits were fast-forwarded into local `main` at `af6292e`; no push was performed.
 - [ ] Phase 20: Notifications and scheduled tasks
   - [ ] Acceptance: persistent 90-day notifications, 60s poll, expiry jobs, delivery status/retries, no excluded events
-  - Reservation reminder notifications for all active CEO, Manager and Staff users are implemented locally with per-recipient deduplication, private list/read/archive endpoints, an authorized record link, a 60-second visible-page poll, and integration coverage. Migration `0100` is generated. Local migration, lint, typecheck, test, build and browser verification are pending; no commit has been created.
+  - Reservation reminder notifications for all active CEO, Manager and Staff users were committed at `8137dc7` with per-recipient deduplication, private list/read/archive endpoints, an authorized record link, a 60-second visible-page poll, and integration coverage. The user reported migration `0100`, lint, typecheck, the integration test, build and browser checks passed. Documentation was committed at `f2df741`.
+  - A daily UTC midnight cleanup hook and 90-day notification retention boundary test are implemented locally. User-run test, lint, typecheck, build and local scheduled-event verification remain pending; no commit has been created for this slice.
   - [ ] Relevant checks pass; commit and record evidence.
 ### Infrastructure and recovery
 
