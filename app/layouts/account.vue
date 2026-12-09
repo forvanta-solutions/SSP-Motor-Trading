@@ -44,6 +44,9 @@ async function signOut() {
           <UButton v-if="session.role === 'staff'" to="/dashboard/staff" color="neutral" variant="ghost">
             Dashboard
           </UButton>
+          <UButton v-if="session.role === 'representative'" to="/dashboard/representative" color="neutral" variant="ghost">
+            Dashboard
+          </UButton>
           <UButton v-if="['ceo', 'manager', 'staff'].includes(session.role)" to="/reservations" color="neutral" variant="ghost">
             Reservations
           </UButton>

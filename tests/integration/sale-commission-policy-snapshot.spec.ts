@@ -14,6 +14,7 @@ import { listRepresentativeCommissions } from '../../server/services/commissions
 import { recordCommissionRecoveryRepayment } from '../../server/services/commissions/record-commission-recovery-repayment'
 import { decideCommissionRecoveryRepayment } from '../../server/services/commissions/decide-commission-recovery-repayment'
 import { listRepresentativeLeaderboard } from '../../server/services/commissions/list-representative-leaderboard'
+import { readRepresentativeDashboard } from '../../server/services/dashboards/representative-own'
 import { formatColomboDateInput } from '../../shared/time/colombo'
 import { findHandoverAcknowledgementPreview } from '../../server/services/sales/find-handover-acknowledgement-preview'
 
@@ -84,6 +85,10 @@ it('captures the applicable commission policy at original sale confirmation', as
     representativeId: 'rep', policyVersion: 1, amountMinor: 50_000_000, status: 'estimated',
   })
   expect(await listRepresentativeLeaderboard(db, 1)).toEqual({ leaders: [], hasNextPage: false })
+  expect(await readRepresentativeDashboard(db, 'rep', now)).toEqual({
+    assignedSales: 1, completedHandovers: 0, correctedEarnedCommissionMinor: '0', leaderboardRank: null,
+    handoverComparison: { last30Days: 0, previous30Days: 0 },
+  })
   expect(await listRepresentativeCommissions(db, 'rep', 1)).toMatchObject({
     commissions: [{ saleReference: 'SAL-2026-000001', amountMinor: 50_000_000, status: 'estimated' }],
     hasNextPage: false,
@@ -162,6 +167,11 @@ it('captures the applicable commission policy at original sale confirmation', as
     leaders: [{ rank: 1, name: 'Synthetic Representative', amountMinor: '200000000' }],
     hasNextPage: false,
   })
+  expect(await readRepresentativeDashboard(db, 'rep', now)).toEqual({
+    assignedSales: 1, completedHandovers: 1, correctedEarnedCommissionMinor: '200000000', leaderboardRank: 1,
+    handoverComparison: { last30Days: 1, previous30Days: 0 },
+  })
+  expect((await readRepresentativeDashboard(db, 'rep-2', now)).correctedEarnedCommissionMinor).toBe('0')
   const approvals = await Promise.all([
     approveCommissionPayout(db, 'session', 'sale'),
     approveCommissionPayout(db, 'session', 'sale'),
@@ -240,6 +250,7 @@ it('captures the applicable commission policy at original sale confirmation', as
     leaders: [{ rank: 1, name: 'Synthetic Representative', amountMinor: '0' }],
     hasNextPage: false,
   })
+  expect((await readRepresentativeDashboard(db, 'rep', now)).correctedEarnedCommissionMinor).toBe('0')
   const recovery = recoveries.find(item => item !== null)
   if (!recovery) throw new Error('Expected a CEO-authorized recovery')
   const repaymentInput = {

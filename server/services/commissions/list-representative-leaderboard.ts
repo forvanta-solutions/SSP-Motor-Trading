@@ -11,7 +11,7 @@ import { calculateCommissionMinor } from '../../../shared/money/commission'
 
 const pageSize = 25
 
-export async function listRepresentativeLeaderboard(db: ReturnType<typeof drizzle>, page: number) {
+export async function aggregateCorrectedEarnedCommissions(db: ReturnType<typeof drizzle>) {
   const rows = await db.select({
     representativeId: users.id,
     representativeName: users.name,
@@ -45,9 +45,13 @@ export async function listRepresentativeLeaderboard(db: ReturnType<typeof drizzl
       id: row.representativeId, name: row.representativeName, amountMinor: BigInt(amountMinor),
     })
   }
-  const ranked = [...totals.values()].sort((a, b) => a.amountMinor === b.amountMinor
+  return [...totals.values()].sort((a, b) => a.amountMinor === b.amountMinor
     ? a.name.localeCompare(b.name) || a.id.localeCompare(b.id)
     : a.amountMinor > b.amountMinor ? -1 : 1)
+}
+
+export async function listRepresentativeLeaderboard(db: ReturnType<typeof drizzle>, page: number) {
+  const ranked = await aggregateCorrectedEarnedCommissions(db)
   const start = (page - 1) * pageSize
   return {
     leaders: ranked.slice(start, start + pageSize).map((entry, index) => ({
