@@ -530,7 +530,22 @@ npm.cmd run build
 git diff --check
 ```
 
-As CEO and Manager, compare the financial section of each dashboard with a synthetic confirmed sale's payment statement. Only verified payments, after executed verified refunds and monetary corrections, should contribute. A reversal should reopen outstanding balance. Confirm Admin, Staff and Representative sessions cannot access `/api/dashboard/financial`. Completed handovers and finalized cancellations are outside this before-handover summary; cancellation-pending obligations remain included. The overdue indicator awaits structured capture of each sale's agreed final-balance due date.
+As CEO and Manager, compare the financial section of each dashboard with a synthetic confirmed sale's payment statement. Only verified payments, after executed verified refunds and monetary corrections, should contribute. A reversal should reopen outstanding balance. Confirm Admin, Staff and Representative sessions cannot access `/api/dashboard/financial`. Completed handovers and finalized cancellations are outside this before-handover summary; cancellation-pending obligations remain included. Overdue begins the day after the final-balance due date recorded from the signed sale agreement. Older agreements without a recorded date remain outstanding but are not classified as overdue.
+
+### Phase 19 sale agreement due-date verification
+
+From the repository root in PowerShell, apply migration `0099` to the local database and run:
+
+```powershell
+npm.cmd exec -- wrangler d1 migrations apply DB --config wrangler.local.jsonc --local
+npm.cmd run lint
+npm.cmd run typecheck
+npm.cmd test -- tests/integration/public-catalogue.spec.ts tests/integration/redeem-invitation.spec.ts
+npm.cmd run build
+git diff --check
+```
+
+With synthetic data, upload a signed agreement as CEO or Manager and enter its agreed final-balance due date. Verify the sale and agreement history show that date. For a confirmed, unsettled sale, verify the CEO and Manager dashboards show overdue only after that date in Sri Lanka. A settled sale must contribute zero overdue; a historic agreement without a recorded date must remain in outstanding totals but not overdue totals. Confirm Admin, Staff and Representative cannot access the financial endpoint.
 
 ### Phase 19 dashboard period and chart verification
 
