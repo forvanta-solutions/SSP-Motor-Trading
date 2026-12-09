@@ -8,15 +8,15 @@ type SummaryRow = {
   activeReservations: number
   activeImports: number
   handoverCases: number
-  enquiriesLast30Days: number
-  enquiriesPrevious30Days: number
+  enquiriesCurrentPeriod: number
+  enquiriesPreviousPeriod: number
 }
 
 const dayMs = 24 * 60 * 60 * 1000
 
-export async function readStaffOperationsDashboard(db: Database, now: number) {
-  const currentStart = now - 30 * dayMs
-  const previousStart = now - 60 * dayMs
+export async function readStaffOperationsDashboard(db: Database, now: number, periodDays = 30) {
+  const currentStart = now - periodDays * dayMs
+  const previousStart = now - 2 * periodDays * dayMs
   const row = await db.$client.prepare(`
     SELECT
       (SELECT COUNT(*) FROM enquiries AS enquiry
@@ -38,8 +38,8 @@ export async function readStaffOperationsDashboard(db: Database, now: number) {
           AND NOT EXISTS (SELECT 1 FROM sale_handovers AS handover
             JOIN sale_handover_completions AS completion ON completion.handover_id = handover.id
             WHERE handover.sale_id = sale.id)) AS handoverCases,
-      (SELECT COUNT(*) FROM enquiries WHERE created_at >= ? AND created_at <= ?) AS enquiriesLast30Days,
-      (SELECT COUNT(*) FROM enquiries WHERE created_at >= ? AND created_at < ?) AS enquiriesPrevious30Days
+      (SELECT COUNT(*) FROM enquiries WHERE created_at >= ? AND created_at <= ?) AS enquiriesCurrentPeriod,
+      (SELECT COUNT(*) FROM enquiries WHERE created_at >= ? AND created_at < ?) AS enquiriesPreviousPeriod
   `).bind(now, currentStart, now, previousStart, currentStart).first<SummaryRow>()
   if (!row) throw new Error('Staff dashboard summary unavailable')
   return {
@@ -49,8 +49,8 @@ export async function readStaffOperationsDashboard(db: Database, now: number) {
     activeImports: row.activeImports,
     handoverCases: row.handoverCases,
     enquiryComparison: {
-      last30Days: row.enquiriesLast30Days,
-      previous30Days: row.enquiriesPrevious30Days,
+      currentPeriod: row.enquiriesCurrentPeriod,
+      previousPeriod: row.enquiriesPreviousPeriod,
     },
   }
 }

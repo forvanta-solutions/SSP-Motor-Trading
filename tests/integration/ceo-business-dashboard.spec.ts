@@ -66,7 +66,7 @@ it('counts current CEO work without treating cancelled sales or expired reservat
   expect(result).toEqual({
     activeReservations: 1, activeCustomerImports: 1, confirmedSales: 1,
     pendingPaymentVerifications: 2, completedHandovers: 0,
-    confirmationComparison: { last30Days: 1, previous30Days: 1 },
+    confirmationComparison: { currentPeriod: 1, previousPeriod: 1 },
   })
   expect(Object.keys(result)).not.toContain('customerName')
 }, 45_000)

@@ -3,6 +3,7 @@ import { drizzle } from 'drizzle-orm/d1'
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare'
 import { expect, it } from 'vitest'
 import { readAdminTechnicalDashboard } from '../../server/services/dashboards/admin-technical'
+import { dashboardPeriodSchema } from '../../shared/validation/dashboard-period'
 
 it('returns only aggregate account and session metrics with correct 30-day boundaries', async ({ onTestFinished }) => {
   const emulator = new Miniflare(convertV4MiniflareOptions({
@@ -38,7 +39,13 @@ it('returns only aggregate account and session metrics with correct 30-day bound
   const result = await readAdminTechnicalDashboard(drizzle(binding), now)
   expect(result).toEqual({
     activeAccounts: 2, disabledAccounts: 1, pendingInvitations: 1, activeSessions: 1,
-    activationComparison: { last30Days: 1, previous30Days: 1 },
+    activationComparison: { currentPeriod: 1, previousPeriod: 1 },
   })
   expect(JSON.stringify(result)).not.toMatch(/admin@example|Synthetic|token|customer|payment/i)
+  expect(dashboardPeriodSchema.safeParse('14').success).toBe(false)
+  expect(dashboardPeriodSchema.parse('7')).toBe(7)
+  expect((await readAdminTechnicalDashboard(drizzle(binding), now, 7)).activationComparison)
+    .toEqual({ currentPeriod: 1, previousPeriod: 0 })
+  expect((await readAdminTechnicalDashboard(drizzle(binding), now, 90)).activationComparison)
+    .toEqual({ currentPeriod: 3, previousPeriod: 0 })
 }, 45_000)

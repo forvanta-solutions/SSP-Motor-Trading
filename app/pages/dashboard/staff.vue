@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { dashboardPeriodOptions } from '../../../shared/validation/dashboard-period'
+
 definePageMeta({ layout: 'account' })
 useSeoMeta({ title: 'Staff dashboard | SSP Motor Trading', robots: 'noindex, nofollow' })
 
@@ -8,11 +10,12 @@ type StaffDashboard = {
   activeReservations: number
   activeImports: number
   handoverCases: number
-  enquiryComparison: { last30Days: number, previous30Days: number }
+  enquiryComparison: { currentPeriod: number, previousPeriod: number }
 }
 
+const period = ref('30')
 const { data, status, refresh } = await useFetch<StaffDashboard>('/api/dashboard/staff', {
-  key: 'staff-operations-dashboard', server: false,
+  key: 'staff-operations-dashboard', query: { days: period }, server: false,
 })
 
 const cards = computed(() => data.value ? [
@@ -30,6 +33,9 @@ const cards = computed(() => data.value ? [
       <h1 class="text-3xl font-semibold">Staff dashboard</h1>
       <p class="text-sm text-muted">Current operational work. Financial values are not shown.</p>
     </div>
+    <UFormField label="Comparison period" class="max-w-44">
+      <USelect v-model="period" :items="dashboardPeriodOptions" />
+    </UFormField>
     <p v-if="status === 'pending'" role="status">Loading Staff summary…</p>
     <div v-else-if="status === 'error'" role="alert" class="space-y-3">
       <p>Staff summary unavailable. Check your session and try again.</p>
@@ -43,13 +49,10 @@ const cards = computed(() => data.value ? [
           <UButton :to="card.to" variant="link" class="mt-3 px-0">Open records</UButton>
         </UCard>
       </div>
-      <UCard>
-        <template #header><h2 class="font-semibold">Enquiries received</h2></template>
-        <div class="grid gap-4 sm:grid-cols-2">
-          <p>Last 30 days: <strong>{{ data.enquiryComparison.last30Days }}</strong></p>
-          <p>Previous 30 days: <strong>{{ data.enquiryComparison.previous30Days }}</strong></p>
-        </div>
-      </UCard>
+      <DashboardPeriodComparison
+        heading="Enquiries received" :period-days="Number(period)"
+        :current="data.enquiryComparison.currentPeriod"
+        :previous="data.enquiryComparison.previousPeriod" />
     </template>
   </UContainer>
 </template>

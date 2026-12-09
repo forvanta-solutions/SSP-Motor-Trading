@@ -49,7 +49,7 @@ it('counts Staff work without returning price, customer identity or payment data
   expect(result).toEqual({
     openEnquiries: 1, appointmentRequestsWithoutDecision: 1, activeReservations: 1,
     activeImports: 1, handoverCases: 0,
-    enquiryComparison: { last30Days: 1, previous30Days: 1 },
+    enquiryComparison: { currentPeriod: 1, previousPeriod: 1 },
   })
   expect(JSON.stringify(result)).not.toMatch(/customer|identity|price|payment|commission/i)
 }, 45_000)

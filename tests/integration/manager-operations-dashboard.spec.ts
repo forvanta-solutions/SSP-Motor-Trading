@@ -58,11 +58,13 @@ it('counts only open enquiries, active reservations and current handover reviews
   const db = drizzle(binding)
   expect(await readManagerOperationsDashboard(db, now)).toEqual({
     activeReservations: 1, openEnquiries: 1, confirmedSales: 1, pendingSalePayments: 1,
-    handoversAwaitingReview: 1, enquiryComparison: { last30Days: 1, previous30Days: 1 },
+    handoversAwaitingReview: 1, enquiryComparison: { currentPeriod: 1, previousPeriod: 1 },
   })
   await binding.prepare(`INSERT INTO sale_handover_reviews
     (id, handover_id, handover_version, decision, reason, reviewed_by, reviewed_at)
     VALUES ('review', 'handover', 1, 'approve', 'Synthetic review', 'manager', ?)`)
     .bind(now).run()
   expect((await readManagerOperationsDashboard(db, now)).handoversAwaitingReview).toBe(0)
+  expect((await readManagerOperationsDashboard(db, now, 7)).enquiryComparison)
+    .toEqual({ currentPeriod: 1, previousPeriod: 0 })
 }, 45_000)

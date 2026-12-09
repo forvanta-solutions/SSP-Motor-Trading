@@ -7,15 +7,15 @@ type SummaryRow = {
   disabledAccounts: number
   pendingInvitations: number
   activeSessions: number
-  activatedLast30Days: number
-  activatedPrevious30Days: number
+  activatedCurrentPeriod: number
+  activatedPreviousPeriod: number
 }
 
 const dayMs = 24 * 60 * 60 * 1000
 
-export async function readAdminTechnicalDashboard(db: Database, now: number) {
-  const currentStart = now - 30 * dayMs
-  const previousStart = now - 60 * dayMs
+export async function readAdminTechnicalDashboard(db: Database, now: number, periodDays = 30) {
+  const currentStart = now - periodDays * dayMs
+  const previousStart = now - 2 * periodDays * dayMs
   const row = await db.$client.prepare(`
     SELECT
       (SELECT COUNT(*) FROM users WHERE activated_at IS NOT NULL AND disabled_at IS NULL) AS activeAccounts,
@@ -29,8 +29,8 @@ export async function readAdminTechnicalDashboard(db: Database, now: number) {
         JOIN users AS account ON account.id = session.user_id
         WHERE account.activated_at IS NOT NULL AND account.disabled_at IS NULL
           AND session.revoked_at IS NULL AND session.created_at <= ? AND session.expires_at > ?) AS activeSessions,
-      (SELECT COUNT(*) FROM users WHERE activated_at >= ? AND activated_at <= ?) AS activatedLast30Days,
-      (SELECT COUNT(*) FROM users WHERE activated_at >= ? AND activated_at < ?) AS activatedPrevious30Days
+      (SELECT COUNT(*) FROM users WHERE activated_at >= ? AND activated_at <= ?) AS activatedCurrentPeriod,
+      (SELECT COUNT(*) FROM users WHERE activated_at >= ? AND activated_at < ?) AS activatedPreviousPeriod
   `).bind(now, now, now, currentStart, now, previousStart, currentStart).first<SummaryRow>()
   if (!row) throw new Error('Admin dashboard summary unavailable')
   return {
@@ -39,8 +39,8 @@ export async function readAdminTechnicalDashboard(db: Database, now: number) {
     pendingInvitations: row.pendingInvitations,
     activeSessions: row.activeSessions,
     activationComparison: {
-      last30Days: row.activatedLast30Days,
-      previous30Days: row.activatedPrevious30Days,
+      currentPeriod: row.activatedCurrentPeriod,
+      previousPeriod: row.activatedPreviousPeriod,
     },
   }
 }

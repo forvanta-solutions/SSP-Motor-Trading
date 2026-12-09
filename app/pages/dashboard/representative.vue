@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { formatLkrMinorUnits } from '../../../shared/money/lkr'
+import { dashboardPeriodOptions } from '../../../shared/validation/dashboard-period'
 
 definePageMeta({ layout: 'account' })
 useSeoMeta({ title: 'Representative dashboard | SSP Motor Trading', robots: 'noindex, nofollow' })
@@ -9,11 +10,12 @@ type RepresentativeDashboard = {
   completedHandovers: number
   correctedEarnedCommissionMinor: string
   leaderboardRank: number | null
-  handoverComparison: { last30Days: number, previous30Days: number }
+  handoverComparison: { currentPeriod: number, previousPeriod: number }
 }
 
+const period = ref('30')
 const { data, status, refresh } = await useFetch<RepresentativeDashboard>('/api/dashboard/representative', {
-  key: 'representative-own-dashboard', server: false,
+  key: 'representative-own-dashboard', query: { days: period }, server: false,
 })
 </script>
 
@@ -23,6 +25,9 @@ const { data, status, refresh } = await useFetch<RepresentativeDashboard>('/api/
       <h1 class="text-3xl font-semibold">My dashboard</h1>
       <p class="text-sm text-muted">Your assigned sales and earned commission.</p>
     </div>
+    <UFormField label="Comparison period" class="max-w-44">
+      <USelect v-model="period" :items="dashboardPeriodOptions" />
+    </UFormField>
     <p v-if="status === 'pending'" role="status">Loading your summary…</p>
     <div v-else-if="status === 'error'" role="alert" class="space-y-3">
       <p>Your summary is unavailable. Check your session and try again.</p>
@@ -38,13 +43,10 @@ const { data, status, refresh } = await useFetch<RepresentativeDashboard>('/api/
         </UCard>
         <UCard><p class="text-sm text-muted">Leaderboard rank</p><p class="mt-2 text-3xl font-semibold">{{ data.leaderboardRank ?? '—' }}</p></UCard>
       </div>
-      <UCard>
-        <template #header><h2 class="font-semibold">Completed handovers</h2></template>
-        <div class="grid gap-4 sm:grid-cols-2">
-          <p>Last 30 days: <strong>{{ data.handoverComparison.last30Days }}</strong></p>
-          <p>Previous 30 days: <strong>{{ data.handoverComparison.previous30Days }}</strong></p>
-        </div>
-      </UCard>
+      <DashboardPeriodComparison
+        heading="Completed handovers" :period-days="Number(period)"
+        :current="data.handoverComparison.currentPeriod"
+        :previous="data.handoverComparison.previousPeriod" />
       <div class="flex flex-wrap gap-3">
         <UButton to="/commissions/mine" variant="outline">My commissions</UButton>
         <UButton to="/commissions/leaderboard" variant="outline">Leaderboard</UButton>

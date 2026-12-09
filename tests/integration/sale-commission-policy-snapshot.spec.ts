@@ -87,7 +87,7 @@ it('captures the applicable commission policy at original sale confirmation', as
   expect(await listRepresentativeLeaderboard(db, 1)).toEqual({ leaders: [], hasNextPage: false })
   expect(await readRepresentativeDashboard(db, 'rep', now)).toEqual({
     assignedSales: 1, completedHandovers: 0, correctedEarnedCommissionMinor: '0', leaderboardRank: null,
-    handoverComparison: { last30Days: 0, previous30Days: 0 },
+    handoverComparison: { currentPeriod: 0, previousPeriod: 0 },
   })
   expect(await listRepresentativeCommissions(db, 'rep', 1)).toMatchObject({
     commissions: [{ saleReference: 'SAL-2026-000001', amountMinor: 50_000_000, status: 'estimated' }],
@@ -169,7 +169,7 @@ it('captures the applicable commission policy at original sale confirmation', as
   })
   expect(await readRepresentativeDashboard(db, 'rep', now)).toEqual({
     assignedSales: 1, completedHandovers: 1, correctedEarnedCommissionMinor: '200000000', leaderboardRank: 1,
-    handoverComparison: { last30Days: 1, previous30Days: 0 },
+    handoverComparison: { currentPeriod: 1, previousPeriod: 0 },
   })
   expect((await readRepresentativeDashboard(db, 'rep-2', now)).correctedEarnedCommissionMinor).toBe('0')
   const approvals = await Promise.all([

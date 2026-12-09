@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { dashboardPeriodOptions } from '../../../shared/validation/dashboard-period'
+
 definePageMeta({ layout: 'account' })
 useSeoMeta({ title: 'CEO dashboard | SSP Motor Trading', robots: 'noindex, nofollow' })
 
@@ -8,11 +10,12 @@ type CeoDashboard = {
   confirmedSales: number
   pendingPaymentVerifications: number
   completedHandovers: number
-  confirmationComparison: { last30Days: number, previous30Days: number }
+  confirmationComparison: { currentPeriod: number, previousPeriod: number }
 }
 
+const period = ref('30')
 const { data, status, refresh } = await useFetch<CeoDashboard>('/api/dashboard/ceo', {
-  key: 'ceo-business-dashboard', server: false,
+  key: 'ceo-business-dashboard', query: { days: period }, server: false,
 })
 
 const cards = computed(() => data.value ? [
@@ -30,6 +33,9 @@ const cards = computed(() => data.value ? [
       <h1 class="text-3xl font-semibold">CEO dashboard</h1>
       <p class="text-sm text-muted">Current business activity and verification workload.</p>
     </div>
+    <UFormField label="Comparison period" class="max-w-44">
+      <USelect v-model="period" :items="dashboardPeriodOptions" />
+    </UFormField>
     <p v-if="status === 'pending'" role="status">Loading business summary…</p>
     <div v-else-if="status === 'error'" role="alert" class="space-y-3">
       <p>Business summary unavailable. Check your session and try again.</p>
@@ -43,13 +49,10 @@ const cards = computed(() => data.value ? [
           <UButton v-if="card.to" :to="card.to" variant="link" class="mt-3 px-0">Open records</UButton>
         </UCard>
       </div>
-      <UCard>
-        <template #header><h2 class="font-semibold">Sale confirmations</h2></template>
-        <div class="grid gap-4 sm:grid-cols-2">
-          <p>Last 30 days: <strong>{{ data.confirmationComparison.last30Days }}</strong></p>
-          <p>Previous 30 days: <strong>{{ data.confirmationComparison.previous30Days }}</strong></p>
-        </div>
-      </UCard>
+      <DashboardPeriodComparison
+        heading="Sale confirmations" :period-days="Number(period)"
+        :current="data.confirmationComparison.currentPeriod"
+        :previous="data.confirmationComparison.previousPeriod" />
       <DashboardFinancialTotals />
     </template>
   </UContainer>

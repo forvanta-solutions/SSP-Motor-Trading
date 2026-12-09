@@ -8,15 +8,15 @@ type SummaryRow = {
   confirmedSales: number
   pendingSalePayments: number
   handoversAwaitingReview: number
-  enquiriesLast30Days: number
-  enquiriesPrevious30Days: number
+  enquiriesCurrentPeriod: number
+  enquiriesPreviousPeriod: number
 }
 
 const dayMs = 24 * 60 * 60 * 1000
 
-export async function readManagerOperationsDashboard(db: Database, now: number) {
-  const currentStart = now - 30 * dayMs
-  const previousStart = now - 60 * dayMs
+export async function readManagerOperationsDashboard(db: Database, now: number, periodDays = 30) {
+  const currentStart = now - periodDays * dayMs
+  const previousStart = now - 2 * periodDays * dayMs
   const row = await db.$client.prepare(`
     SELECT
       (SELECT COUNT(*) FROM reservations
@@ -38,8 +38,8 @@ export async function readManagerOperationsDashboard(db: Database, now: number) 
             WHERE review.handover_id = handover.id AND review.handover_version = handover.version)
           AND NOT EXISTS (SELECT 1 FROM sale_handover_completions AS completion
             WHERE completion.handover_id = handover.id)) AS handoversAwaitingReview,
-      (SELECT COUNT(*) FROM enquiries WHERE created_at >= ? AND created_at <= ?) AS enquiriesLast30Days,
-      (SELECT COUNT(*) FROM enquiries WHERE created_at >= ? AND created_at < ?) AS enquiriesPrevious30Days
+      (SELECT COUNT(*) FROM enquiries WHERE created_at >= ? AND created_at <= ?) AS enquiriesCurrentPeriod,
+      (SELECT COUNT(*) FROM enquiries WHERE created_at >= ? AND created_at < ?) AS enquiriesPreviousPeriod
   `).bind(now, currentStart, now, previousStart, currentStart).first<SummaryRow>()
   if (!row) throw new Error('Manager dashboard summary unavailable')
   return {
@@ -49,8 +49,8 @@ export async function readManagerOperationsDashboard(db: Database, now: number) 
     pendingSalePayments: row.pendingSalePayments,
     handoversAwaitingReview: row.handoversAwaitingReview,
     enquiryComparison: {
-      last30Days: row.enquiriesLast30Days,
-      previous30Days: row.enquiriesPrevious30Days,
+      currentPeriod: row.enquiriesCurrentPeriod,
+      previousPeriod: row.enquiriesPreviousPeriod,
     },
   }
 }
