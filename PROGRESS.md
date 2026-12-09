@@ -137,9 +137,10 @@ Status: Phases 1–5 complete. The implemented Phase 6 inventory flows passed lo
   - CEO/Manager financial totals were committed at `7cf9a40` for confirmed sales awaiting handover, including cancellation-pending obligations. They reuse the verified sale ledger and aggregate net receipts, positive outstanding and excess credit separately with BigInt. The user reported lint, typecheck, integration test, build, and CEO/Manager/other-role browser checks passed. The user confirmed that overdue balance uses each sale's final-balance due date recorded from its customer agreement.
   - Shared 7/30/90-day comparison filters and accessible bar comparisons were committed at `4b8478c` on all five dashboards. Every dashboard API validates the period. The user reported lint, typecheck, all five dashboard integration tests, build and browser period checks passed.
   - Sale agreement due-date capture, migration `0099`, agreement history and CEO/Manager overdue totals were committed at `8a81cd0`. Existing agreements without a structured due date remain in outstanding totals and are excluded from overdue totals. The user reported the local migration, lint, typecheck, both integration tests, build and signed-agreement/overdue browser checks passed.
-  - [x] Relevant checks pass; commit and record evidence. Phase 19 branch integration into local `main` remains pending.
+  - [x] Relevant checks pass; commit and record evidence. Verified Phase 19 commits were fast-forwarded into local `main` at `af6292e`; no push was performed.
 - [ ] Phase 20: Notifications and scheduled tasks
   - [ ] Acceptance: persistent 90-day notifications, 60s poll, expiry jobs, delivery status/retries, no excluded events
+  - Reservation reminder notifications for all active CEO, Manager and Staff users are implemented locally with per-recipient deduplication, private list/read/archive endpoints, an authorized record link, a 60-second visible-page poll, and integration coverage. Migration `0100` is generated. Local migration, lint, typecheck, test, build and browser verification are pending; no commit has been created.
   - [ ] Relevant checks pass; commit and record evidence.
 ### Infrastructure and recovery
 

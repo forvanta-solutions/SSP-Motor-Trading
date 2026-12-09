@@ -560,3 +560,18 @@ git diff --check
 ```
 
 On each role dashboard, switch the comparison period between 7, 30 and 90 days. Confirm counts and bar lengths update, while current workflow totals remain unchanged. The text counts must remain readable without relying on the bars. An unsupported `days` query value should return 400 from an authorized role's dashboard API. The existing role restrictions must still apply.
+
+### Phase 20 reservation notification verification
+
+From the repository root in PowerShell, apply migration `0100` to the local database and run:
+
+```powershell
+npm.cmd exec -- wrangler d1 migrations apply DB --config wrangler.local.jsonc --local
+npm.cmd run lint
+npm.cmd run typecheck
+npm.cmd test -- tests/integration/reservation-notifications.spec.ts
+npm.cmd run build
+git diff --check
+```
+
+Using synthetic users, create a reservation expiring within 24 hours and trigger the local 15-minute scheduled job. Active CEO, Manager and Staff users should each receive one notification; Admin, Representative and disabled accounts should receive none. Repeating the job must not duplicate notifications. Check that each recipient can read and archive only their own notification, that the reservation link opens an authorized record, and that an archived notification stays hidden. Leave the notification page active for one minute to verify refresh; background the tab to verify it stops polling while hidden.
