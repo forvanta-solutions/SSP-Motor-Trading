@@ -5,7 +5,7 @@
 
   "main": ".output/server/index.mjs",
   "triggers": {
-    "crons": ["*/15 * * * *"]
+    "crons": ["*/15 * * * *", "0 0 * * *"]
   },
   "assets": {
     "binding": "ASSETS",
