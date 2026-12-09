@@ -1,0 +1,78 @@
+<script setup lang="ts">
+import { formatColomboDateInput } from '../../../shared/time/colombo'
+
+definePageMeta({ layout: 'account' })
+useSeoMeta({ title: 'Notifications | SSP Motor Trading', robots: 'noindex, nofollow' })
+
+type Notice = {
+  id: string
+  eventType: 'reservation_expiry_reminder'
+  recordReference: string
+  recordId: string
+  createdAt: number
+  readAt: number | null
+}
+
+const page = ref(1)
+const { data, status, refresh } = await useFetch<{ notifications: Notice[], hasNextPage: boolean }>('/api/notifications', {
+  query: { page }, server: false,
+})
+const updating = ref<string | null>(null)
+const errorMessage = ref('')
+
+async function act(id: string, action: 'read' | 'archive') {
+  if (updating.value) return
+  updating.value = id
+  errorMessage.value = ''
+  try {
+    await $fetch(`/api/notifications/${id}`, { method: 'POST', body: { action }, retry: 0 })
+    await refresh()
+  } catch {
+    errorMessage.value = 'Could not update the notification. Try again.'
+  } finally {
+    updating.value = null
+  }
+}
+
+let timer: ReturnType<typeof setInterval> | undefined
+onMounted(() => {
+  timer = setInterval(() => {
+    if (document.visibilityState === 'visible') void refresh()
+  }, 60_000)
+})
+onUnmounted(() => { if (timer) clearInterval(timer) })
+</script>
+
+<template>
+  <UContainer class="space-y-5 py-8">
+    <h1 class="text-2xl font-semibold">Notifications</h1>
+    <p class="text-sm text-muted">Updates refresh every minute while this page is active.</p>
+    <p v-if="status === 'pending'" role="status">Loading notifications…</p>
+    <div v-else-if="status === 'error'" role="alert">
+      Notifications unavailable. <UButton variant="link" @click="refresh()">Retry</UButton>
+    </div>
+    <p v-else-if="!data?.notifications.length" role="status">No notifications on this page.</p>
+    <ul v-else class="space-y-3">
+      <li v-for="notice in data.notifications" :key="notice.id">
+        <UCard>
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p class="font-medium">Reservation {{ notice.recordReference }} expires soon</p>
+              <p class="text-sm text-muted">Created {{ formatColomboDateInput(notice.createdAt) }} · {{ notice.readAt ? 'Read' : 'Unread' }}</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <UButton :to="`/reservations/${notice.recordId}`" variant="outline">Open reservation</UButton>
+              <UButton v-if="!notice.readAt" variant="ghost" :disabled="!!updating" @click="act(notice.id, 'read')">Mark read</UButton>
+              <UButton variant="ghost" :disabled="!!updating" @click="act(notice.id, 'archive')">Archive</UButton>
+            </div>
+          </div>
+        </UCard>
+      </li>
+    </ul>
+    <p v-if="errorMessage" role="alert" class="text-error">{{ errorMessage }}</p>
+    <div class="flex gap-2">
+      <UButton variant="outline" :disabled="page === 1" @click="page--">Previous</UButton>
+      <UButton variant="outline" :disabled="!data?.hasNextPage" @click="page++">Next</UButton>
+    </div>
+  </UContainer>
+</template>

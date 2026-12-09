@@ -2,11 +2,13 @@ import { drizzle } from 'drizzle-orm/d1'
 import { expireReservations } from '../services/reservations/expire-reservations'
 import { queueExpiryReminders } from '../services/reservations/queue-expiry-reminders'
 import { expireSaleDrafts } from '../services/sales/expire-sale-drafts'
+import { publishReservationReminders } from '../services/notifications/publish-reservation-reminders'
 
 async function runReservationExpiry(db: ReturnType<typeof drizzle>, cutoff: number) {
   const result = await expireReservations(db, cutoff)
-  const remindersQueued = await queueExpiryReminders(db)
-  console.info('Reservation expiry check completed', { ...result, remindersQueued })
+  const remindersQueued = await queueExpiryReminders(db, cutoff)
+  const notificationsPublished = await publishReservationReminders(db, cutoff)
+  console.info('Reservation expiry check completed', { ...result, remindersQueued, notificationsPublished })
 }
 
 async function runSaleDraftExpiry(db: ReturnType<typeof drizzle>, cutoff: number) {
