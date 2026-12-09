@@ -332,7 +332,7 @@ it('creates one direct sale and allocation for competing draft requests and reco
   const managerDecision = { version: 1, kind: 'manager_draft', decision: 'approve', reason: 'Synthetic review' } as const
   const agreement = {
     id: crypto.randomUUID(), saleId: finalDraft.id, saleVersion: 1, previousUploadVersion: 0,
-    signedAt: now, objectKey: 'sale-agreements/synthetic-first.pdf', sizeBytes: 100,
+    signedAt: now, finalBalanceDueDate: '2026-12-31', objectKey: 'sale-agreements/synthetic-first.pdf', sizeBytes: 100,
   }
   const uploads = await Promise.all([
     recordSaleAgreement(db, sessionId, agreement),
@@ -340,10 +340,10 @@ it('creates one direct sale and allocation for competing draft requests and reco
       ...agreement, id: crypto.randomUUID(), objectKey: 'sale-agreements/synthetic-competing.pdf',
     }),
   ])
-  expect(uploads.filter(Boolean)).toEqual([{ uploadVersion: 1, signedAt: now }])
+  expect(uploads.filter(Boolean)).toEqual([{ uploadVersion: 1, signedAt: now, finalBalanceDueDate: '2026-12-31' }])
   expect(await recordSaleAgreement(db, sessionId, {
     ...agreement, id: crypto.randomUUID(), previousUploadVersion: 1, objectKey: 'sale-agreements/synthetic-second.pdf',
-  })).toEqual({ uploadVersion: 2, signedAt: now })
+  })).toEqual({ uploadVersion: 2, signedAt: now, finalBalanceDueDate: '2026-12-31' })
   expect(await db.select().from(saleAgreements).where(eq(saleAgreements.saleId, finalDraft.id))
     .orderBy(saleAgreements.uploadVersion))
     .toMatchObject([{ saleVersion: 1, uploadVersion: 1 }, { saleVersion: 1, uploadVersion: 2 }])
@@ -748,7 +748,7 @@ it('transfers verified original import advances once and rejects mixed eligibili
     .where(eq(vehicles.id, vehicle.id))
   expect(await recordSaleAgreement(db, sessionId, {
     id: crypto.randomUUID(), saleId, saleVersion: 1, previousUploadVersion: 0,
-    signedAt: now, objectKey: 'sale-agreements/synthetic-linked.pdf', sizeBytes: 100,
+    signedAt: now, finalBalanceDueDate: '2026-12-31', objectKey: 'sale-agreements/synthetic-linked.pdf', sizeBytes: 100,
   })).toMatchObject({ uploadVersion: 1 })
   const downPaymentId = crypto.randomUUID()
   await db.insert(importPayments).values({

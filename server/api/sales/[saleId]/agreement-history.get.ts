@@ -12,6 +12,7 @@ export default defineEventHandler(async (event) => {
     version: saleAgreements.uploadVersion,
     sourceVersion: saleAgreements.saleVersion,
     signedAt: saleAgreements.signedAt,
+    finalBalanceDueDate: saleAgreements.finalBalanceDueDate,
     uploadedAt: saleAgreements.submittedAt,
   }).from(saleAgreements)
     .where(eq(saleAgreements.saleId, id.data))

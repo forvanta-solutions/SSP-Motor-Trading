@@ -105,30 +105,43 @@ it('paginates published stock and excludes private or unapproved vehicles', asyn
     imageKey: 'private/image-14', thumbnailKey: 'private/thumb-14',
   })
   expect(await readPublicVehicle(db, 'VEH-2026-000013')).toMatchObject({ availability: 'sold' })
-  expect(await readDashboardFinancialTotals(db)).toEqual({
-    verifiedReceiptsMinor: '12345600', outstandingMinor: '0', creditMinor: '0', unsettledSales: 0,
+  const dashboardNow = Date.parse('2026-12-14T12:00:00+05:30')
+  expect(await readDashboardFinancialTotals(db, dashboardNow)).toEqual({
+    verifiedReceiptsMinor: '12345600', outstandingMinor: '0', creditMinor: '0', overdueMinor: '0', unsettledSales: 0, overdueSales: 0,
   })
   await binding.prepare("UPDATE sale_payments SET status = 'rejected' WHERE id = 'final'").run()
-  expect(await readDashboardFinancialTotals(db)).toEqual({
-    verifiedReceiptsMinor: '10000000', outstandingMinor: '2345600', creditMinor: '0', unsettledSales: 1,
+  expect(await readDashboardFinancialTotals(db, dashboardNow)).toMatchObject({
+    outstandingMinor: '2345600', overdueMinor: '0', overdueSales: 0,
   })
+  await binding.prepare(`INSERT INTO sale_agreements
+    (id, sale_id, sale_version, upload_version, object_key, size_bytes, signed_at, final_balance_due_date, submitted_by, submitted_at)
+    VALUES ('agreement', 'sale', 1, 1, 'synthetic-agreement.pdf', 100, 1, '2026-12-01', 'ceo', 2)`).run()
+  expect(await readDashboardFinancialTotals(db, dashboardNow)).toEqual({
+    verifiedReceiptsMinor: '10000000', outstandingMinor: '2345600', creditMinor: '0', overdueMinor: '2345600', unsettledSales: 1, overdueSales: 1,
+  })
+  await binding.prepare("UPDATE sale_agreements SET final_balance_due_date = '2026-12-14' WHERE id = 'agreement'").run()
+  expect(await readDashboardFinancialTotals(db, dashboardNow)).toMatchObject({ overdueMinor: '0', overdueSales: 0 })
+  expect(await readDashboardFinancialTotals(db, Date.parse('2026-12-15T00:00:00+05:30'))).toMatchObject({
+    overdueMinor: '2345600', overdueSales: 1,
+  })
+  await binding.prepare("UPDATE sale_agreements SET final_balance_due_date = '2026-12-01' WHERE id = 'agreement'").run()
   expect((await listPublicCatalogue(db, 1, emptyFilters)).vehicles
     .find(vehicle => vehicle.reference === 'VEH-2026-000013')?.availability).toBe('unavailable')
   await binding.prepare(`INSERT INTO payment_corrections (id, sale_payment_id, kind, amount_delta_minor,
     reason, evidence_object_key, authorized_by, authorized_at)
     VALUES ('correction', 'down', 'reversal', -1000000, 'Synthetic reversal',
       'synthetic-dashboard-correction.pdf', 'ceo', 4)`).run()
-  expect(await readDashboardFinancialTotals(db)).toEqual({
-    verifiedReceiptsMinor: '9000000', outstandingMinor: '3345600', creditMinor: '0', unsettledSales: 1,
+  expect(await readDashboardFinancialTotals(db, dashboardNow)).toEqual({
+    verifiedReceiptsMinor: '9000000', outstandingMinor: '3345600', creditMinor: '0', overdueMinor: '3345600', unsettledSales: 1, overdueSales: 1,
   })
   await binding.prepare(`INSERT INTO sale_cancellation_authorizations
     (sale_id, reason, authorized_by, authorized_at)
     VALUES ('sale', 'Synthetic cancellation pending settlement', 'ceo', 5)`).run()
-  expect(await readDashboardFinancialTotals(db)).toEqual({
-    verifiedReceiptsMinor: '9000000', outstandingMinor: '3345600', creditMinor: '0', unsettledSales: 1,
+  expect(await readDashboardFinancialTotals(db, dashboardNow)).toEqual({
+    verifiedReceiptsMinor: '9000000', outstandingMinor: '3345600', creditMinor: '0', overdueMinor: '3345600', unsettledSales: 1, overdueSales: 1,
   })
   await binding.prepare("UPDATE sales SET status = 'cancelled' WHERE id = 'sale'").run()
-  expect(await readDashboardFinancialTotals(db)).toEqual({
-    verifiedReceiptsMinor: '0', outstandingMinor: '0', creditMinor: '0', unsettledSales: 0,
+  expect(await readDashboardFinancialTotals(db, dashboardNow)).toEqual({
+    verifiedReceiptsMinor: '0', outstandingMinor: '0', creditMinor: '0', overdueMinor: '0', unsettledSales: 0, overdueSales: 0,
   })
 }, 45_000)

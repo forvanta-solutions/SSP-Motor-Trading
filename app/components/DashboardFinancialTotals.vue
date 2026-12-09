@@ -5,7 +5,9 @@ type FinancialTotals = {
   verifiedReceiptsMinor: string
   outstandingMinor: string
   creditMinor: string
+  overdueMinor: string
   unsettledSales: number
+  overdueSales: number
 }
 
 const { data, status, refresh } = await useFetch<FinancialTotals>('/api/dashboard/financial', {
@@ -26,7 +28,10 @@ const { data, status, refresh } = await useFetch<FinancialTotals>('/api/dashboar
       <UCard><p class="text-sm text-muted">Outstanding balance</p><p class="mt-2 font-semibold">LKR {{ formatLkrMinorUnits(BigInt(data.outstandingMinor)) }}</p></UCard>
       <UCard><p class="text-sm text-muted">Excess credit</p><p class="mt-2 font-semibold">LKR {{ formatLkrMinorUnits(BigInt(data.creditMinor)) }}</p></UCard>
       <UCard><p class="text-sm text-muted">Sales with outstanding balance</p><p class="mt-2 text-3xl font-semibold">{{ data.unsettledSales }}</p></UCard>
+      <UCard><p class="text-sm text-muted">Overdue balance</p><p class="mt-2 font-semibold">LKR {{ formatLkrMinorUnits(BigInt(data.overdueMinor)) }}</p></UCard>
+      <UCard><p class="text-sm text-muted">Overdue sales</p><p class="mt-2 text-3xl font-semibold">{{ data.overdueSales }}</p></UCard>
     </div>
     <p class="text-sm text-muted">Confirmed sales awaiting handover, including cancellation-pending obligations. Refunds and monetary corrections affect these totals.</p>
+    <p class="text-sm text-muted">Overdue begins after the final-balance due date recorded from the signed sale agreement. Older agreements without a recorded date remain in outstanding totals.</p>
   </section>
 </template>

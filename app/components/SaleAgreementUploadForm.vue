@@ -5,6 +5,7 @@ const props = defineProps<{ saleId: string, saleVersion: number, previousUploadV
 const emit = defineEmits<{ close: [], reload: [], uploaded: [] }>()
 const today = formatColomboDateInput(Date.now())
 const signedDate = ref('')
+const finalBalanceDueDate = ref('')
 const file = shallowRef<File | null>(null)
 const uploading = ref(false)
 const reloadRequired = ref(false)
@@ -26,7 +27,7 @@ function selectFile(event: Event) {
 }
 
 function canLeave() {
-  return !uploading.value && (!(file.value || signedDate.value) || window.confirm('Discard the unsaved agreement details?'))
+  return !uploading.value && (!(file.value || signedDate.value || finalBalanceDueDate.value) || window.confirm('Discard the unsaved agreement details?'))
 }
 
 onBeforeRouteLeave(canLeave)
@@ -37,6 +38,10 @@ async function upload() {
     errorMessage.value = 'Enter a signing date of today or earlier in Sri Lanka.'
     return
   }
+  if (!finalBalanceDueDate.value || finalBalanceDueDate.value < signedDate.value) {
+    errorMessage.value = 'Enter the agreed final-balance due date on or after the signing date.'
+    return
+  }
   if (props.previousUploadVersion > 0 && !window.confirm('Upload a new version of the signed sale agreement?')) return
 
   uploading.value = true
@@ -44,7 +49,7 @@ async function upload() {
   try {
     await $fetch(`/api/sales/${props.saleId}/agreement`, {
       method: 'POST',
-      query: { saleVersion: props.saleVersion, previousUploadVersion: props.previousUploadVersion, signedDate: signedDate.value },
+      query: { saleVersion: props.saleVersion, previousUploadVersion: props.previousUploadVersion, signedDate: signedDate.value, finalBalanceDueDate: finalBalanceDueDate.value },
       headers: { 'Content-Type': 'application/pdf' },
       body: file.value,
       retry: 0,
@@ -71,6 +76,9 @@ async function upload() {
       <fieldset class="space-y-4" :disabled="uploading || reloadRequired">
         <UFormField label="Signing date" hint="Sri Lanka date" required>
           <UInput v-model="signedDate" type="date" :max="today" required />
+        </UFormField>
+        <UFormField label="Final-balance due date" hint="Enter the date agreed with the customer" required>
+          <UInput v-model="finalBalanceDueDate" type="date" :min="signedDate || undefined" required />
         </UFormField>
         <UFormField label="Signed agreement PDF" hint="Up to 5 MB">
           <input type="file" accept="application/pdf,.pdf" @change="selectFile">

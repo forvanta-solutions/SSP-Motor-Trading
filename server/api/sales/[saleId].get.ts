@@ -137,6 +137,7 @@ export default defineEventHandler(async (event) => {
     saleVersion: saleAgreements.saleVersion,
     uploadVersion: saleAgreements.uploadVersion,
     signedAt: saleAgreements.signedAt,
+    finalBalanceDueDate: saleAgreements.finalBalanceDueDate,
   }).from(saleAgreements)
     .where(eq(saleAgreements.saleId, sale.id))
     .orderBy(desc(saleAgreements.uploadVersion))

@@ -8,6 +8,7 @@ interface AgreementUpload {
   saleVersion: number
   previousUploadVersion: number
   signedAt: number
+  finalBalanceDueDate: string
   objectKey: string
   sizeBytes: number
 }
@@ -17,8 +18,8 @@ export async function recordSaleAgreement(db: Database, sessionId: string, uploa
   const binding = db.$client
   const [recorded] = await binding.batch([
     binding.prepare(`
-      INSERT INTO sale_agreements (id, sale_id, sale_version, upload_version, object_key, size_bytes, signed_at, submitted_by, submitted_at)
-      SELECT ?, sales.id, sales.version, ?, ?, ?, ?, users.id, ?
+      INSERT INTO sale_agreements (id, sale_id, sale_version, upload_version, object_key, size_bytes, signed_at, final_balance_due_date, submitted_by, submitted_at)
+      SELECT ?, sales.id, sales.version, ?, ?, ?, ?, ?, users.id, ?
       FROM sales
       JOIN customers ON customers.id = sales.customer_id AND customers.archived_at IS NULL
       JOIN vehicle_allocations ON vehicle_allocations.vehicle_id = sales.vehicle_id
@@ -33,7 +34,7 @@ export async function recordSaleAgreement(db: Database, sessionId: string, uploa
         AND (users.role <> 'ceo' OR user_sessions.mfa_verified_at IS NOT NULL)
         AND users.activated_at IS NOT NULL AND users.disabled_at IS NULL
         AND user_sessions.revoked_at IS NULL AND user_sessions.created_at <= ? AND user_sessions.expires_at > ?
-    `).bind(upload.id, upload.previousUploadVersion + 1, upload.objectKey, upload.sizeBytes, upload.signedAt,
+    `).bind(upload.id, upload.previousUploadVersion + 1, upload.objectKey, upload.sizeBytes, upload.signedAt, upload.finalBalanceDueDate,
       now, sessionId, upload.saleId, upload.saleVersion, now, upload.signedAt, now, upload.previousUploadVersion, now, now),
     binding.prepare(`
       INSERT INTO business_audit_events (id, entity_type, entity_id, action, actor_id, occurred_at, resulting_version)
@@ -43,5 +44,5 @@ export async function recordSaleAgreement(db: Database, sessionId: string, uploa
     `).bind(upload.id),
   ])
 
-  return recorded.meta.changes === 1 ? { uploadVersion: upload.previousUploadVersion + 1, signedAt: upload.signedAt } : null
+  return recorded.meta.changes === 1 ? { uploadVersion: upload.previousUploadVersion + 1, signedAt: upload.signedAt, finalBalanceDueDate: upload.finalBalanceDueDate } : null
 }

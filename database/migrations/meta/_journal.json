@@ -694,6 +694,13 @@
       "when": 1797226541991,
       "tag": "0098_legal_content",
       "breakpoints": true
+    },
+    {
+      "idx": 99,
+      "version": "6",
+      "when": 1797229342052,
+      "tag": "0099_sale_agreement_due_date",
+      "breakpoints": true
     }
   ]
 }

@@ -5,7 +5,7 @@ const props = defineProps<{ kind: 'sale' | 'import', recordId: string }>()
 const page = ref(1)
 const base = computed(() => props.kind === 'sale' ? `/api/sales/${props.recordId}` : `/api/imports/${props.recordId}`)
 const { data, status, refresh } = await useFetch<{
-  versions: { version: number, sourceVersion: number, signedAt?: number, uploadedAt: number }[]
+  versions: { version: number, sourceVersion: number, signedAt?: number, uploadedAt: number, finalBalanceDueDate?: string | null }[]
   hasNextPage: boolean
 }>(() => `${base.value}/agreement-history`, { query: { page }, server: false })
 </script>
@@ -26,6 +26,7 @@ const { data, status, refresh } = await useFetch<{
         <span class="text-sm text-muted">
           · Record version {{ item.sourceVersion }}
           · {{ item.signedAt ? 'Signed' : 'Uploaded' }} {{ formatColomboDateInput(item.signedAt ?? item.uploadedAt) }}
+          <template v-if="kind === 'sale'"> · Final balance due {{ item.finalBalanceDueDate ?? 'not recorded' }}</template>
         </span>
       </li>
     </ul>

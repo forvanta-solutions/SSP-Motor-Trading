@@ -1,14 +1,18 @@
 import type { drizzle } from 'drizzle-orm/d1'
+import { formatColomboDateInput } from '../../../shared/time/colombo'
 import { saleVerifiedPaymentTotalsSql } from '../sales/sale-verified-payment-totals'
 
 type Database = ReturnType<typeof drizzle>
-type SaleRow = { id: string, sellingPriceMinor: number }
+type SaleRow = { id: string, sellingPriceMinor: number, finalBalanceDueDate: string | null }
 type TotalsRow = { totalMinor: number }
 
-export async function readDashboardFinancialTotals(db: Database) {
+export async function readDashboardFinancialTotals(db: Database, now = Date.now()) {
   const binding = db.$client
   const sales = await binding.prepare(`
-    SELECT sale.id, sale.selling_price_minor AS sellingPriceMinor
+    SELECT sale.id, sale.selling_price_minor AS sellingPriceMinor,
+      (SELECT agreement.final_balance_due_date FROM sale_agreements AS agreement
+        WHERE agreement.sale_id = sale.id
+        ORDER BY agreement.upload_version DESC LIMIT 1) AS finalBalanceDueDate
     FROM sales AS sale
     JOIN sale_confirmations AS confirmation ON confirmation.sale_id = sale.id
     WHERE sale.status = 'draft'
@@ -21,7 +25,10 @@ export async function readDashboardFinancialTotals(db: Database) {
   let verifiedMinor = BigInt(0)
   let outstandingMinor = BigInt(0)
   let creditMinor = BigInt(0)
+  let overdueMinor = BigInt(0)
   let unsettledSales = 0
+  let overdueSales = 0
+  const today = formatColomboDateInput(now)
   const rows = sales.results as SaleRow[]
   // D1 batch reads the same snapshot; each ledger query remains scoped to one sale.
   const results = rows.length
@@ -39,12 +46,18 @@ export async function readDashboardFinancialTotals(db: Database) {
     if (net < price) {
       outstandingMinor += price - net
       unsettledSales++
+      if (sale.finalBalanceDueDate && sale.finalBalanceDueDate < today) {
+        overdueMinor += price - net
+        overdueSales++
+      }
     } else if (net > price) creditMinor += net - price
   }
   return {
     verifiedReceiptsMinor: verifiedMinor.toString(),
     outstandingMinor: outstandingMinor.toString(),
     creditMinor: creditMinor.toString(),
+    overdueMinor: overdueMinor.toString(),
     unsettledSales,
+    overdueSales,
   }
 }

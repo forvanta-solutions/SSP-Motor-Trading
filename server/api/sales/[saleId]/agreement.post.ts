@@ -13,6 +13,7 @@ const uploadSchema = z.object({
   saleVersion: versionSchema.refine(version => version > 0),
   previousUploadVersion: versionSchema,
   signedDate: z.iso.date(),
+  finalBalanceDueDate: z.iso.date(),
 })
 
 export default defineEventHandler(async (event) => {
@@ -24,6 +25,9 @@ export default defineEventHandler(async (event) => {
   }
   const signedAt = Date.parse(`${input.data.signedDate}T00:00:00+05:30`)
   if (signedAt > Date.now()) throw createError({ statusCode: 400, statusMessage: 'Signing date cannot be in the future' })
+  if (input.data.finalBalanceDueDate < input.data.signedDate) {
+    throw createError({ statusCode: 400, statusMessage: 'Final-balance due date must be on or after signing' })
+  }
 
   const bucket = (event.context.cloudflare?.env as { PRIVATE_FILES?: PrivateBucket } | undefined)?.PRIVATE_FILES
   if (!bucket) throw createError({ statusCode: 503, statusMessage: 'Private storage unavailable' })
@@ -42,7 +46,7 @@ export default defineEventHandler(async (event) => {
   }
   const agreement = await recordSaleAgreement(db, session.id, {
     id, saleId: saleId.data, saleVersion: input.data.saleVersion, previousUploadVersion: input.data.previousUploadVersion,
-    signedAt, objectKey, sizeBytes: bytes.length,
+    signedAt, finalBalanceDueDate: input.data.finalBalanceDueDate, objectKey, sizeBytes: bytes.length,
   }).catch(() => {
     // Preserve the file if the D1 commit outcome is unknown.
     console.warn('Sale agreement submission could not be confirmed', { id })

@@ -453,6 +453,7 @@ async function finalizeCancellation() {
         <p v-if="sale.agreement">
           Upload {{ sale.agreement.uploadVersion }} · Sale version {{ sale.agreement.saleVersion }}
           · Signed {{ formatColomboDateInput(sale.agreement.signedAt) }}
+          · Final balance due {{ sale.agreement.finalBalanceDueDate ?? 'not recorded' }}
         </p>
         <p v-else>No signed sale agreement uploaded.</p>
         <p v-if="sale.agreement && sale.agreement.saleVersion !== sale.version" class="text-sm text-muted">
