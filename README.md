@@ -610,3 +610,18 @@ git diff --check
 ```
 
 Submit a synthetic handover for review and invoke the local 15-minute scheduled job. The active CEO should see one notification linking to the sale's handover. Manager, Staff, Admin and Representative users should not see it. Repeat the job and confirm no duplicate appears. If the CEO account changes role, that notification must no longer be readable or actionable through the API.
+
+### Phase 20 payment verification notification checks
+
+From the repository root in PowerShell, apply migration `0102` to the local database and run:
+
+```powershell
+npm.cmd exec -- wrangler d1 migrations apply DB --config wrangler.local.jsonc --local
+npm.cmd run lint
+npm.cmd run typecheck
+npm.cmd test -- tests/integration/payment-verification-notifications.spec.ts tests/integration/handover-review-notifications.spec.ts tests/integration/reservation-notifications.spec.ts
+npm.cmd run build
+git diff --check
+```
+
+Record synthetic pending sale and customer-import payments, then invoke the local 15-minute scheduled job. Active CEO and Manager users should receive one alert per payment. Repeat the job and confirm no duplicates. Open the sale payment alert and the import payment alert; the latter should load the import reference and stage on the import payments page. Confirm Staff, Admin, Representative and disabled accounts do not receive or act on these alerts. Existing notifications must remain available after a payment decision until read, archived or past retention.
