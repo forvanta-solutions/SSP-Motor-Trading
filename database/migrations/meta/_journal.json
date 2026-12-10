@@ -715,6 +715,13 @@
       "when": 1797237412380,
       "tag": "0101_handover_review_notifications",
       "breakpoints": true
+    },
+    {
+      "idx": 102,
+      "version": "6",
+      "when": 1797237842923,
+      "tag": "0102_payment_verification_notifications",
+      "breakpoints": true
     }
   ]
 }

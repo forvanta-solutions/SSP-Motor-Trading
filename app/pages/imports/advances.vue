@@ -13,6 +13,7 @@ const { data: session, status: sessionStatus } = await useFetch('/api/auth/sessi
 const canView = computed(() => session.value?.role === 'ceo' || session.value?.role === 'manager')
 const referenceInput = ref('')
 const reference = ref('')
+const route = useRoute()
 const stageInput = ref<'advance' | 'down_payment'>('advance')
 const stage = ref<'advance' | 'down_payment'>('advance')
 const stageOptions = [{ label: 'Advance', value: 'advance' }, { label: 'Down payment', value: 'down_payment' }]
@@ -217,6 +218,14 @@ async function findImport() {
   page.value = 1
   await execute()
 }
+
+onMounted(() => {
+  const linked = importAdvanceLookupSchema.safeParse({ reference: route.query.reference, stage: route.query.stage })
+  if (!linked.success) return
+  referenceInput.value = linked.data.reference
+  stageInput.value = linked.data.stage
+  void findImport()
+})
 
 async function changePage(next: number) {
   page.value = next

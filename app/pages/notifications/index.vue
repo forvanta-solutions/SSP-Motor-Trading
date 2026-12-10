@@ -6,9 +6,12 @@ useSeoMeta({ title: 'Notifications | SSP Motor Trading', robots: 'noindex, nofol
 
 type Notice = {
   id: string
-  eventType: 'reservation_expiry_reminder' | 'handover_review_requested'
+  eventType: 'reservation_expiry_reminder' | 'handover_review_requested' | 'sale_payment_verification_requested' | 'import_payment_verification_requested'
   recordReference: string
   recordId: string
+  targetId: string | null
+  importReference: string | null
+  importStage: string | null
   createdAt: number
   readAt: number | null
 }
@@ -19,6 +22,13 @@ const { data, status, refresh } = await useFetch<{ notifications: Notice[], hasN
 })
 const updating = ref<string | null>(null)
 const errorMessage = ref('')
+
+function recordLink(notice: Notice) {
+  if (notice.eventType === 'reservation_expiry_reminder') return `/reservations/${notice.recordId}`
+  if (notice.eventType === 'handover_review_requested') return `/handovers/${notice.recordId}`
+  if (notice.eventType === 'sale_payment_verification_requested') return `/sales/${notice.targetId}`
+  return `/imports/advances?reference=${encodeURIComponent(notice.importReference ?? '')}&stage=${notice.importStage ?? 'advance'}`
+}
 
 async function act(id: string, action: 'read' | 'archive') {
   if (updating.value) return
@@ -58,11 +68,12 @@ onUnmounted(() => { if (timer) clearInterval(timer) })
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
               <p v-if="notice.eventType === 'reservation_expiry_reminder'" class="font-medium">Reservation {{ notice.recordReference }} expires soon</p>
-              <p v-else class="font-medium">Handover for sale {{ notice.recordReference }} awaits review</p>
+              <p v-else-if="notice.eventType === 'handover_review_requested'" class="font-medium">Handover for sale {{ notice.recordReference }} awaits review</p>
+              <p v-else class="font-medium">Payment {{ notice.recordReference }} was recorded for verification</p>
               <p class="text-sm text-muted">Created {{ formatColomboDateInput(notice.createdAt) }} · {{ notice.readAt ? 'Read' : 'Unread' }}</p>
             </div>
             <div class="flex flex-wrap gap-2">
-              <UButton :to="notice.eventType === 'reservation_expiry_reminder' ? `/reservations/${notice.recordId}` : `/handovers/${notice.recordId}`" variant="outline">Open record</UButton>
+              <UButton :to="recordLink(notice)" variant="outline">Open record</UButton>
               <UButton v-if="!notice.readAt" variant="ghost" :disabled="!!updating" @click="act(notice.id, 'read')">Mark read</UButton>
               <UButton variant="ghost" :disabled="!!updating" @click="act(notice.id, 'archive')">Archive</UButton>
             </div>
