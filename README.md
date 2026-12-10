@@ -625,3 +625,18 @@ git diff --check
 ```
 
 Record synthetic pending sale and customer-import payments, then invoke the local 15-minute scheduled job. Active CEO and Manager users should receive one alert per payment. Repeat the job and confirm no duplicates. Open the sale payment alert and the import payment alert; the latter should load the import reference and stage on the import payments page. Confirm Staff, Admin, Representative and disabled accounts do not receive or act on these alerts. Existing notifications must remain available after a payment decision until read, archived or past retention.
+
+### Phase 20 Manager handover finalization approval alert checks
+
+From the repository root in PowerShell, apply migration `0103` to the local database and run:
+
+```powershell
+npm.cmd exec -- wrangler d1 migrations apply DB --config wrangler.local.jsonc --local
+npm.cmd run lint
+npm.cmd run typecheck
+npm.cmd test -- tests/integration/handover-review-notifications.spec.ts
+npm.cmd run build
+git diff --check
+```
+
+With synthetic data, have a Manager approve a submitted handover review, then invoke the local 15-minute scheduled job. The CEO should receive one alert linking to the handover; Manager, Staff, Admin and Representative users should not. A repeated job must not duplicate it. If CEO finalization approval is recorded before the job, no new alert should be created. The approval action itself still follows the existing server-side handover rules and never bypasses full verified settlement.
