@@ -6,7 +6,7 @@ useSeoMeta({ title: 'Notifications | SSP Motor Trading', robots: 'noindex, nofol
 
 type Notice = {
   id: string
-  eventType: 'reservation_expiry_reminder'
+  eventType: 'reservation_expiry_reminder' | 'handover_review_requested'
   recordReference: string
   recordId: string
   createdAt: number
@@ -57,11 +57,12 @@ onUnmounted(() => { if (timer) clearInterval(timer) })
         <UCard>
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <p class="font-medium">Reservation {{ notice.recordReference }} expires soon</p>
+              <p v-if="notice.eventType === 'reservation_expiry_reminder'" class="font-medium">Reservation {{ notice.recordReference }} expires soon</p>
+              <p v-else class="font-medium">Handover for sale {{ notice.recordReference }} awaits review</p>
               <p class="text-sm text-muted">Created {{ formatColomboDateInput(notice.createdAt) }} · {{ notice.readAt ? 'Read' : 'Unread' }}</p>
             </div>
             <div class="flex flex-wrap gap-2">
-              <UButton :to="`/reservations/${notice.recordId}`" variant="outline">Open reservation</UButton>
+              <UButton :to="notice.eventType === 'reservation_expiry_reminder' ? `/reservations/${notice.recordId}` : `/handovers/${notice.recordId}`" variant="outline">Open record</UButton>
               <UButton v-if="!notice.readAt" variant="ghost" :disabled="!!updating" @click="act(notice.id, 'read')">Mark read</UButton>
               <UButton variant="ghost" :disabled="!!updating" @click="act(notice.id, 'archive')">Archive</UButton>
             </div>

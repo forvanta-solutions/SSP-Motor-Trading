@@ -7,6 +7,9 @@ export async function updateNotification(db: Database, recipientId: string, id: 
   const result = await db.$client.prepare(`
     UPDATE notifications SET ${column} = COALESCE(${column}, ?)
     WHERE id = ? AND recipient_id = ? AND archived_at IS NULL
+      AND (event_type <> 'handover_review_requested' OR EXISTS (
+        SELECT 1 FROM users WHERE users.id = recipient_id AND users.role = 'ceo'
+      ))
   `).bind(now, id, recipientId).run()
   return result.meta.changes === 1
 }

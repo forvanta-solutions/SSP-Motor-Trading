@@ -3,6 +3,7 @@ import { expireReservations } from '../services/reservations/expire-reservations
 import { queueExpiryReminders } from '../services/reservations/queue-expiry-reminders'
 import { expireSaleDrafts } from '../services/sales/expire-sale-drafts'
 import { publishReservationReminders } from '../services/notifications/publish-reservation-reminders'
+import { publishHandoverReviewNotifications } from '../services/notifications/publish-handover-reviews'
 
 async function runReservationExpiry(db: ReturnType<typeof drizzle>, cutoff: number) {
   const result = await expireReservations(db, cutoff)
@@ -29,6 +30,7 @@ export default defineNitroPlugin((nitroApp) => {
     const results = await Promise.allSettled([
       runReservationExpiry(db, controller.scheduledTime),
       runSaleDraftExpiry(db, controller.scheduledTime),
+      publishHandoverReviewNotifications(db, controller.scheduledTime),
     ])
     const failures = results.filter(result => result.status === 'rejected')
     if (failures.length) {
