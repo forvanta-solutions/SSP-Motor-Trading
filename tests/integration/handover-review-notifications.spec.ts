@@ -3,6 +3,7 @@ import { drizzle } from 'drizzle-orm/d1'
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare'
 import { expect, it } from 'vitest'
 import { publishHandoverReviewNotifications } from '../../server/services/notifications/publish-handover-reviews'
+import { publishHandoverFinalizationApprovalNotifications } from '../../server/services/notifications/publish-handover-finalization-approvals'
 import { readNotifications } from '../../server/services/notifications/read-notifications'
 import { updateNotification } from '../../server/services/notifications/update-notification'
 
@@ -60,6 +61,19 @@ it('sends a pending handover review request only to the active CEO and deduplica
   const id = own[0]?.id ?? ''
   expect(await updateNotification(db, 'manager', id, 'archive', now)).toBe(false)
   expect(await updateNotification(db, 'ceo', id, 'read', now)).toBe(true)
+  await binding.prepare(`INSERT INTO sale_handover_reviews
+    (id, handover_id, handover_version, decision, reason, reviewed_by, reviewed_at)
+    VALUES ('review', 'handover', 1, 'approve', 'Synthetic review', 'manager', ?)`)
+    .bind(now).run()
+  expect(await publishHandoverFinalizationApprovalNotifications(db, now)).toBe(1)
+  expect(await publishHandoverFinalizationApprovalNotifications(db, now)).toBe(0)
+  expect((await readNotifications(db, 'ceo', 1)).notifications).toHaveLength(2)
+  expect((await readNotifications(db, 'manager', 1)).notifications).toHaveLength(0)
+  await binding.prepare(`INSERT INTO sale_handover_finalization_approvals
+    (id, handover_id, handover_version, manager_id, approved_by, approved_at)
+    VALUES ('approval', 'handover', 1, 'manager', 'ceo', ?)`)
+    .bind(now + 1).run()
+  expect(await publishHandoverFinalizationApprovalNotifications(db, now + 2)).toBe(0)
   await binding.prepare("UPDATE users SET role = 'manager' WHERE id = 'ceo'").run()
   expect((await readNotifications(db, 'ceo', 1)).notifications).toHaveLength(0)
   expect(await updateNotification(db, 'ceo', id, 'archive', now)).toBe(false)

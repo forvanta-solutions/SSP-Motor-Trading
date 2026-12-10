@@ -6,7 +6,7 @@ useSeoMeta({ title: 'Notifications | SSP Motor Trading', robots: 'noindex, nofol
 
 type Notice = {
   id: string
-  eventType: 'reservation_expiry_reminder' | 'handover_review_requested' | 'sale_payment_verification_requested' | 'import_payment_verification_requested'
+  eventType: 'reservation_expiry_reminder' | 'handover_review_requested' | 'handover_finalization_approval_needed' | 'sale_payment_verification_requested' | 'import_payment_verification_requested'
   recordReference: string
   recordId: string
   targetId: string | null
@@ -25,7 +25,7 @@ const errorMessage = ref('')
 
 function recordLink(notice: Notice) {
   if (notice.eventType === 'reservation_expiry_reminder') return `/reservations/${notice.recordId}`
-  if (notice.eventType === 'handover_review_requested') return `/handovers/${notice.recordId}`
+  if (notice.eventType === 'handover_review_requested' || notice.eventType === 'handover_finalization_approval_needed') return `/handovers/${notice.recordId}`
   if (notice.eventType === 'sale_payment_verification_requested') return `/sales/${notice.targetId}`
   return `/imports/advances?reference=${encodeURIComponent(notice.importReference ?? '')}&stage=${notice.importStage ?? 'advance'}`
 }
@@ -69,6 +69,7 @@ onUnmounted(() => { if (timer) clearInterval(timer) })
             <div>
               <p v-if="notice.eventType === 'reservation_expiry_reminder'" class="font-medium">Reservation {{ notice.recordReference }} expires soon</p>
               <p v-else-if="notice.eventType === 'handover_review_requested'" class="font-medium">Handover for sale {{ notice.recordReference }} awaits review</p>
+              <p v-else-if="notice.eventType === 'handover_finalization_approval_needed'" class="font-medium">Manager finalization of sale {{ notice.recordReference }} needs CEO approval</p>
               <p v-else class="font-medium">Payment {{ notice.recordReference }} was recorded for verification</p>
               <p class="text-sm text-muted">Created {{ formatColomboDateInput(notice.createdAt) }} · {{ notice.readAt ? 'Read' : 'Unread' }}</p>
             </div>

@@ -722,6 +722,13 @@
       "when": 1797237842923,
       "tag": "0102_payment_verification_notifications",
       "breakpoints": true
+    },
+    {
+      "idx": 103,
+      "version": "6",
+      "when": 1797238108475,
+      "tag": "0103_handover_finalization_notifications",
+      "breakpoints": true
     }
   ]
 }
