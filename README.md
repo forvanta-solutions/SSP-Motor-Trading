@@ -595,3 +595,18 @@ Invoke-RestMethod -SkipCertificateCheck 'https://127.0.0.1:8787/cdn-cgi/local/sc
 ```
 
 Confirm that the scheduled handler completes and logs a notification cleanup count. The test verifies that a notification exactly 90 days old remains and an older one is removed. This local schedule does not configure production deployment.
+
+### Phase 20 handover review notification verification
+
+From the repository root in PowerShell, apply migration `0101` to the local database and run:
+
+```powershell
+npm.cmd exec -- wrangler d1 migrations apply DB --config wrangler.local.jsonc --local
+npm.cmd run lint
+npm.cmd run typecheck
+npm.cmd test -- tests/integration/handover-review-notifications.spec.ts tests/integration/reservation-notifications.spec.ts
+npm.cmd run build
+git diff --check
+```
+
+Submit a synthetic handover for review and invoke the local 15-minute scheduled job. The active CEO should see one notification linking to the sale's handover. Manager, Staff, Admin and Representative users should not see it. Repeat the job and confirm no duplicate appears. If the CEO account changes role, that notification must no longer be readable or actionable through the API.

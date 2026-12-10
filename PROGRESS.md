@@ -141,7 +141,8 @@ Status: Phases 1–5 complete. The implemented Phase 6 inventory flows passed lo
 - [ ] Phase 20: Notifications and scheduled tasks
   - [ ] Acceptance: persistent 90-day notifications, 60s poll, expiry jobs, delivery status/retries, no excluded events
   - Reservation reminder notifications for all active CEO, Manager and Staff users were committed at `8137dc7` with per-recipient deduplication, private list/read/archive endpoints, an authorized record link, a 60-second visible-page poll, and integration coverage. The user reported migration `0100`, lint, typecheck, the integration test, build and browser checks passed. Documentation was committed at `f2df741`.
-  - A daily UTC midnight cleanup hook and 90-day notification retention boundary test are implemented locally. User-run test, lint, typecheck, build and local scheduled-event verification remain pending; no commit has been created for this slice.
+  - Daily UTC midnight cleanup and the 90-day retention boundary test were committed at `b4a2fa2`. The user reported lint, typecheck, the integration test, build and local daily scheduled-event check passed. Documentation was committed at `822c455`.
+  - CEO-only notification of pending handover review submissions is implemented locally using audited submission events and the existing 15-minute scheduler. The reader and action services recheck current CEO role. Migration `0101`, the integration test, lint, typecheck, build and browser verification remain pending; no commit has been created for this slice.
   - [ ] Relevant checks pass; commit and record evidence.
 ### Infrastructure and recovery
 
