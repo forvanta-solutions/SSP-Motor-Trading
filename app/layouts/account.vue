@@ -3,6 +3,18 @@ const { data: session } = await useFetch('/api/auth/session', {
   key: 'account-layout-session',
   server: false,
 })
+const canSeeNotifications = computed(() => ['ceo', 'manager', 'staff'].includes(session.value?.role ?? ''))
+const { data: unread, execute: loadUnread, refresh: refreshUnread } = await useFetch<{ unread: number }>('/api/notifications/unread', {
+  key: 'notification-unread-count', server: false, immediate: false,
+})
+watch(canSeeNotifications, (allowed) => { if (allowed) void loadUnread() }, { immediate: true })
+let unreadTimer: ReturnType<typeof setInterval> | undefined
+onMounted(() => {
+  unreadTimer = setInterval(() => {
+    if (canSeeNotifications.value && document.visibilityState === 'visible') void refreshUnread()
+  }, 60_000)
+})
+onUnmounted(() => { if (unreadTimer) clearInterval(unreadTimer) })
 const signingOut = ref(false)
 const signOutError = ref('')
 
@@ -15,7 +27,7 @@ async function signOut() {
   signOutError.value = ''
   try {
     await $fetch('/api/auth/logout', { method: 'POST' })
-    clearNuxtData(['account-layout-session', 'admin-account-list', 'own-account-profile', 'vehicle-registration-branches', 'operational-vehicle-list', 'operational-vehicle-details', 'internal-customer-details', 'internal-enquiry-inbox', 'internal-enquiry-details', 'internal-import-advances', 'internal-sale-list'])
+    clearNuxtData(['account-layout-session', 'notification-unread-count', 'admin-account-list', 'own-account-profile', 'vehicle-registration-branches', 'operational-vehicle-list', 'operational-vehicle-details', 'internal-customer-details', 'internal-enquiry-inbox', 'internal-enquiry-details', 'internal-import-advances', 'internal-sale-list'])
     await navigateTo('/sign-in', { replace: true })
   } catch {
     signOutError.value = 'Sign-out failed. Try again.'
@@ -32,7 +44,9 @@ async function signOut() {
         <NuxtLink to="/" class="font-semibold text-highlighted">SSP Motor Trading</NuxtLink>
         <nav v-if="session" aria-label="Account navigation" class="flex flex-wrap items-center gap-3">
           <UButton to="/account/profile" color="neutral" variant="ghost">My profile</UButton>
-          <UButton v-if="['ceo', 'manager', 'staff'].includes(session.role)" to="/notifications" color="neutral" variant="ghost">Notifications</UButton>
+          <UButton v-if="canSeeNotifications" to="/notifications" color="neutral" variant="ghost">
+            Notifications <span v-if="unread?.unread" class="ml-1 rounded-full bg-primary px-2 py-0.5 text-xs text-inverted">{{ unread.unread }}</span>
+          </UButton>
           <UButton v-if="session.role === 'admin'" to="/dashboard/admin" color="neutral" variant="ghost">
             Dashboard
           </UButton>

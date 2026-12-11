@@ -5,6 +5,7 @@ import { expect, it } from 'vitest'
 import { publishReservationReminders } from '../../server/services/notifications/publish-reservation-reminders'
 import { readNotifications } from '../../server/services/notifications/read-notifications'
 import { updateNotification } from '../../server/services/notifications/update-notification'
+import { countUnreadNotifications } from '../../server/services/notifications/count-unread-notifications'
 
 it('delivers one reminder to each active eligible user and limits reads and actions to its recipient', async ({ onTestFinished }) => {
   const emulator = new Miniflare(convertV4MiniflareOptions({
@@ -45,6 +46,8 @@ it('delivers one reminder to each active eligible user and limits reads and acti
   const db = drizzle(binding)
   expect(await publishReservationReminders(db, now)).toBe(3)
   expect(await publishReservationReminders(db, now)).toBe(0)
+  expect(await countUnreadNotifications(db, 'staff', 'staff')).toBe(1)
+  expect(await countUnreadNotifications(db, 'rep', 'representative')).toBe(0)
   expect((await readNotifications(db, 'rep', 1)).notifications).toHaveLength(0)
   expect((await readNotifications(db, 'disabled', 1)).notifications).toHaveLength(0)
   const own = (await readNotifications(db, 'staff', 1)).notifications
@@ -54,6 +57,7 @@ it('delivers one reminder to each active eligible user and limits reads and acti
   expect(await updateNotification(db, 'manager', id, 'archive', now + 1)).toBe(false)
   expect(await updateNotification(db, 'staff', id, 'read', now + 1)).toBe(true)
   expect((await readNotifications(db, 'staff', 1)).notifications[0]?.readAt).toBe(now + 1)
+  expect(await countUnreadNotifications(db, 'staff', 'staff')).toBe(0)
   expect(await updateNotification(db, 'staff', id, 'archive', now + 2)).toBe(true)
   expect((await readNotifications(db, 'staff', 1)).notifications).toHaveLength(0)
   expect(await publishReservationReminders(db, now + 3)).toBe(0)

@@ -37,6 +37,7 @@ async function act(id: string, action: 'read' | 'archive') {
   try {
     await $fetch(`/api/notifications/${id}`, { method: 'POST', body: { action }, retry: 0 })
     await refresh()
+    await refreshNuxtData('notification-unread-count')
   } catch {
     errorMessage.value = 'Could not update the notification. Try again.'
   } finally {

@@ -6,6 +6,7 @@ import { publishHandoverReviewNotifications } from '../../server/services/notifi
 import { publishHandoverFinalizationApprovalNotifications } from '../../server/services/notifications/publish-handover-finalization-approvals'
 import { readNotifications } from '../../server/services/notifications/read-notifications'
 import { updateNotification } from '../../server/services/notifications/update-notification'
+import { countUnreadNotifications } from '../../server/services/notifications/count-unread-notifications'
 
 it('sends a pending handover review request only to the active CEO and deduplicates retries', async ({ onTestFinished }) => {
   const emulator = new Miniflare(convertV4MiniflareOptions({
@@ -57,6 +58,8 @@ it('sends a pending handover review request only to the active CEO and deduplica
   expect((await readNotifications(db, 'staff', 1)).notifications).toHaveLength(0)
   const own = (await readNotifications(db, 'ceo', 1)).notifications
   expect(own).toHaveLength(1)
+  expect(await countUnreadNotifications(db, 'ceo', 'ceo')).toBe(1)
+  expect(await countUnreadNotifications(db, 'ceo', 'manager')).toBe(0)
   expect(own[0]).toMatchObject({ eventType: 'handover_review_requested', recordReference: 'SAL-2026-999998', recordId: 'sale' })
   const id = own[0]?.id ?? ''
   expect(await updateNotification(db, 'manager', id, 'archive', now)).toBe(false)
