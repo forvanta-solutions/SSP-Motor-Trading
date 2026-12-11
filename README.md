@@ -640,3 +640,17 @@ git diff --check
 ```
 
 With synthetic data, have a Manager approve a submitted handover review, then invoke the local 15-minute scheduled job. The CEO should receive one alert linking to the handover; Manager, Staff, Admin and Representative users should not. A repeated job must not duplicate it. If CEO finalization approval is recorded before the job, no new alert should be created. The approval action itself still follows the existing server-side handover rules and never bypasses full verified settlement.
+
+### Phase 20 daily token cleanup checks
+
+From the repository root in PowerShell, run:
+
+```powershell
+npm.cmd run lint
+npm.cmd run typecheck
+npm.cmd test -- tests/integration/notification-retention.spec.ts
+npm.cmd run build
+git diff --check
+```
+
+Invoke the daily local scheduled event using the command in the notification retention checklist. Confirm the log reports notification, password-reset and TOTP-challenge cleanup counts. The integration test checks that expired ephemeral tokens are removed, tokens at the expiry boundary remain until the next run, and invitation history remains intact. Invitation redemption still rejects expired invitations.
