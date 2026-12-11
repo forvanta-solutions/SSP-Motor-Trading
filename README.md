@@ -654,3 +654,17 @@ git diff --check
 ```
 
 Invoke the daily local scheduled event using the command in the notification retention checklist. Confirm the log reports notification, password-reset and TOTP-challenge cleanup counts. The integration test checks that expired ephemeral tokens are removed, tokens at the expiry boundary remain until the next run, and invitation history remains intact. Invitation redemption still rejects expired invitations.
+
+### Phase 20 unread navigation verification
+
+From the repository root in PowerShell, run:
+
+```powershell
+npm.cmd run lint
+npm.cmd run typecheck
+npm.cmd test -- tests/integration/reservation-notifications.spec.ts tests/integration/handover-review-notifications.spec.ts
+npm.cmd run build
+git diff --check
+```
+
+Sign in as an authorized synthetic user with an unread notification. The account navigation should show its unread count on every protected page. Mark the notification read and confirm the count updates immediately; archive an unread notification and confirm it leaves the count. Keep a protected page visible for one minute after the scheduled job adds another notification and confirm the count refreshes. Hide the tab and confirm polling pauses. Admin and Representative accounts must not see the notification link or count.
