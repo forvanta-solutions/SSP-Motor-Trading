@@ -122,6 +122,7 @@ import { deactivateAccount } from '../../server/services/auth/deactivate-account
 import { changePassword } from '../../server/services/auth/change-password'
 import { changePhone } from '../../server/services/auth/change-phone'
 import { issueInvitationEmail } from '../../server/services/auth/issue-invitation-email'
+import { readInvitationEmailDelivery } from '../../server/services/notifications/read-invitation-email-delivery'
 import { inviteAccount } from '../../server/services/auth/invite-account'
 import { recordInvitationEmailAcceptance } from '../../server/services/auth/record-invitation-email-acceptance'
 import { replaceAccountInvitation, revokeAccountInvitation } from '../../server/services/auth/manage-invitation'
@@ -2692,6 +2693,11 @@ it('allows only an active Admin session with MFA to invite a non-Admin account',
     .innerJoin(userInvitations, eq(userInvitations.id, invitationEmailAcceptances.invitationId))
     .where(and(eq(userInvitations.userId, emailed.userId), isNull(userInvitations.revokedAt))).get()
   expect(currentReceipt).toBeUndefined()
+  const delivery = await readInvitationEmailDelivery(db, 1, 'all')
+  expect(delivery.attempts.map(attempt => attempt.status)).toEqual(expect.arrayContaining(['accepted', 'uncertain']))
+  expect((await readInvitationEmailDelivery(db, 1, 'uncertain')).attempts).toHaveLength(1)
+  expect(JSON.stringify(delivery)).not.toContain(email)
+  expect(JSON.stringify(delivery)).not.toContain(emailed.userId)
 
   await db.update(userSessions).set({ revokedAt: Date.now() }).where(eq(userSessions.id, sessionId))
   expect(await inviteAccount(db.$client, sessionToken, {

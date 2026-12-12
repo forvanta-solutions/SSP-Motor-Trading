@@ -68,6 +68,12 @@ export async function issueInvitationEmail(
     return { ...result, emailStatus: 'invitation-unavailable' }
   }
 
+  const claimed = await db.$client.prepare(`
+    INSERT INTO invitation_email_attempts (invitation_id, requested_at, status)
+    VALUES (?, ?, 'claimed') ON CONFLICT (invitation_id) DO NOTHING
+  `).bind(pending.id, Date.now()).run()
+  if (claimed.meta.changes !== 1) return { ...result, emailStatus: 'receipt-unrecorded' }
+
   const message = buildInvitationEmail({
     appOrigin,
     senderEmail: config.senderEmail,
@@ -80,11 +86,19 @@ export async function issueInvitationEmail(
   try {
     messageId = await sendBrevoEmail(config.apiKey, message, send)
   } catch {
+    await db.$client.prepare(`UPDATE invitation_email_attempts
+      SET status = 'uncertain', resolved_at = ? WHERE invitation_id = ? AND status = 'claimed'`)
+      .bind(Date.now(), pending.id).run().catch(() => {})
     return { ...result, emailStatus: 'acceptance-unconfirmed' }
   }
 
   try {
-    await recordInvitationEmailAcceptance(db, pending.id, messageId)
+    if (!await recordInvitationEmailAcceptance(db, pending.id, messageId)) {
+      return { ...result, emailStatus: 'receipt-unrecorded' }
+    }
+    await db.$client.prepare(`UPDATE invitation_email_attempts
+      SET status = 'accepted', resolved_at = ? WHERE invitation_id = ? AND status = 'claimed'`)
+      .bind(Date.now(), pending.id).run()
   } catch {
     return { ...result, emailStatus: 'receipt-unrecorded' }
   }

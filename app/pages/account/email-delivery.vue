@@ -27,6 +27,14 @@ const { data, status, refresh } = await useFetch<{ attempts: Attempt[], hasNextP
   query: { page, status: filter }, server: false,
 })
 watch(filter, () => { page.value = 1 })
+const invitationPage = ref(1)
+const invitationFilter = ref<'all' | Attempt['status']>('uncertain')
+const { data: invitationData, status: invitationStatus, refresh: refreshInvitations } = await useFetch<{
+  attempts: Omit<Attempt, 'attemptNumber' | 'retryAuthorized' | 'canAuthorize'>[], hasNextPage: boolean
+}>('/api/account/invitation-email-delivery', {
+  query: { page: invitationPage, status: invitationFilter }, server: false,
+})
+watch(invitationFilter, () => { invitationPage.value = 1 })
 const formatter = new Intl.DateTimeFormat('en-GB', {
   dateStyle: 'medium', timeStyle: 'short', timeZone: businessTimeZone,
 })
@@ -67,8 +75,9 @@ async function authorizeRetry() {
 
 <template>
   <UContainer class="space-y-5 py-8">
-    <h1 class="text-2xl font-semibold">Appointment email delivery</h1>
+    <h1 class="text-2xl font-semibold">Email delivery</h1>
     <p class="text-sm text-muted">Technical status only. Reconcile uncertain sends with Brevo before anyone retries.</p>
+    <h2 class="text-xl font-semibold">Appointment confirmations</h2>
     <UFormField label="Delivery status" class="max-w-48">
       <USelect v-model="filter" :items="options" />
     </UFormField>
@@ -118,6 +127,30 @@ async function authorizeRetry() {
     <div class="flex gap-2">
       <UButton variant="outline" :disabled="page === 1" @click="page--">Previous</UButton>
       <UButton variant="outline" :disabled="!data?.hasNextPage" @click="page++">Next</UButton>
+    </div>
+    <h2 class="pt-5 text-xl font-semibold">Account invitations</h2>
+    <UFormField label="Invitation delivery status" class="max-w-48">
+      <USelect v-model="invitationFilter" :items="options" />
+    </UFormField>
+    <p v-if="invitationStatus === 'pending'" role="status">Loading invitation attempts…</p>
+    <div v-else-if="invitationStatus === 'error'" role="alert">
+      Invitation delivery status unavailable. <UButton variant="link" @click="refreshInvitations()">Retry</UButton>
+    </div>
+    <p v-else-if="!invitationData?.attempts.length" role="status">No invitation attempts match this filter.</p>
+    <ul v-else class="space-y-3">
+      <li v-for="attempt in invitationData.attempts" :key="attempt.id">
+        <UCard>
+          <p class="font-medium capitalize">{{ attempt.status }}</p>
+          <p class="break-all text-sm">Invitation attempt {{ attempt.id }}</p>
+          <p class="text-sm text-muted">Requested {{ formatter.format(attempt.requestedAt) }} (Sri Lanka)</p>
+          <p v-if="attempt.resolvedAt" class="text-sm text-muted">Resolved {{ formatter.format(attempt.resolvedAt) }} (Sri Lanka)</p>
+          <p v-if="attempt.providerMessageId" class="break-all text-sm">Brevo acceptance ID: {{ attempt.providerMessageId }}</p>
+        </UCard>
+      </li>
+    </ul>
+    <div class="flex gap-2">
+      <UButton variant="outline" :disabled="invitationPage === 1" @click="invitationPage--">Previous</UButton>
+      <UButton variant="outline" :disabled="!invitationData?.hasNextPage" @click="invitationPage++">Next</UButton>
     </div>
   </UContainer>
 </template>
