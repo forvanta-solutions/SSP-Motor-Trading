@@ -15,7 +15,7 @@ describe('password reset email', () => {
     const token = 'ab'.repeat(32)
     const deliver = createPasswordResetDelivery(config, send)
 
-    await expect(deliver('staff@example.test', token)).resolves.toBeUndefined()
+    await expect(deliver('staff@example.test', token)).resolves.toBe('synthetic-receipt')
     expect(send).toHaveBeenCalledTimes(1)
     const body = send.mock.calls[0]?.[1]?.body
     const link = `https://ssp.example.test/reset-password#token=${token}`

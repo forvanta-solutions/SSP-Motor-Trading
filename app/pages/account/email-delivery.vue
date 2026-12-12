@@ -35,6 +35,14 @@ const { data: invitationData, status: invitationStatus, refresh: refreshInvitati
   query: { page: invitationPage, status: invitationFilter }, server: false,
 })
 watch(invitationFilter, () => { invitationPage.value = 1 })
+const resetPage = ref(1)
+const resetFilter = ref<'all' | Attempt['status']>('uncertain')
+const { data: resetData, status: resetStatus, refresh: refreshResets } = await useFetch<{
+  attempts: Omit<Attempt, 'attemptNumber' | 'retryAuthorized' | 'canAuthorize'>[], hasNextPage: boolean
+}>('/api/account/password-reset-email-delivery', {
+  query: { page: resetPage, status: resetFilter }, server: false,
+})
+watch(resetFilter, () => { resetPage.value = 1 })
 const formatter = new Intl.DateTimeFormat('en-GB', {
   dateStyle: 'medium', timeStyle: 'short', timeZone: businessTimeZone,
 })
@@ -151,6 +159,30 @@ async function authorizeRetry() {
     <div class="flex gap-2">
       <UButton variant="outline" :disabled="invitationPage === 1" @click="invitationPage--">Previous</UButton>
       <UButton variant="outline" :disabled="!invitationData?.hasNextPage" @click="invitationPage++">Next</UButton>
+    </div>
+    <h2 class="pt-5 text-xl font-semibold">Password resets</h2>
+    <UFormField label="Reset email delivery status" class="max-w-48">
+      <USelect v-model="resetFilter" :items="options" />
+    </UFormField>
+    <p v-if="resetStatus === 'pending'" role="status">Loading reset attempts…</p>
+    <div v-else-if="resetStatus === 'error'" role="alert">
+      Reset delivery status unavailable. <UButton variant="link" @click="refreshResets()">Retry</UButton>
+    </div>
+    <p v-else-if="!resetData?.attempts.length" role="status">No reset attempts match this filter.</p>
+    <ul v-else class="space-y-3">
+      <li v-for="attempt in resetData.attempts" :key="attempt.id">
+        <UCard>
+          <p class="font-medium capitalize">{{ attempt.status }}</p>
+          <p class="break-all text-sm">Reset attempt {{ attempt.id }}</p>
+          <p class="text-sm text-muted">Requested {{ formatter.format(attempt.requestedAt) }} (Sri Lanka)</p>
+          <p v-if="attempt.resolvedAt" class="text-sm text-muted">Resolved {{ formatter.format(attempt.resolvedAt) }} (Sri Lanka)</p>
+          <p v-if="attempt.providerMessageId" class="break-all text-sm">Brevo acceptance ID: {{ attempt.providerMessageId }}</p>
+        </UCard>
+      </li>
+    </ul>
+    <div class="flex gap-2">
+      <UButton variant="outline" :disabled="resetPage === 1" @click="resetPage--">Previous</UButton>
+      <UButton variant="outline" :disabled="!resetData?.hasNextPage" @click="resetPage++">Next</UButton>
     </div>
   </UContainer>
 </template>

@@ -1,12 +1,13 @@
 import { and, eq, isNotNull, isNull, sql } from 'drizzle-orm'
 import type { drizzle } from 'drizzle-orm/d1'
+import { passwordResetEmailAttempts } from '../../../database/schema/password-reset-email-attempts'
 import { passwordResetLifetimeMs, passwordResetTokens } from '../../../database/schema/password-reset-tokens'
 import { users } from '../../../database/schema/users'
 import { passwordResetEmailSchema } from '../../../shared/validation/password-reset-request'
 import { digestOpaqueToken, generateOpaqueToken } from './opaque-token'
 
 type Database = ReturnType<typeof drizzle>
-type DeliverResetLink = (email: string, token: string) => Promise<void>
+type DeliverResetLink = (email: string, token: string) => Promise<string> | Promise<void>
 export const passwordResetReply = 'If an eligible account exists, a password reset link will be sent.'
 
 /** Run behind rate limiting and keep delivery timing out of the public response. */
@@ -60,9 +61,25 @@ export async function requestPasswordReset(
     .returning({ userId: passwordResetTokens.userId })
 
   if (issued.length === 1) {
-    await deliver(account.email, token).catch(() => {
-      console.warn('Password reset email submission could not be confirmed')
+    const attemptId = crypto.randomUUID()
+    await db.insert(passwordResetEmailAttempts).values({
+      id: attemptId, requestedAt: Date.now(), status: 'claimed',
     })
+    try {
+      const messageId = await deliver(account.email, token)
+      if (typeof messageId !== 'string' || !messageId.trim()) {
+        throw new Error('Provider acceptance was not confirmed')
+      }
+      await db.update(passwordResetEmailAttempts)
+        .set({ status: 'accepted', providerMessageId: messageId, resolvedAt: Date.now() })
+        .where(eq(passwordResetEmailAttempts.id, attemptId))
+    } catch {
+      await db.update(passwordResetEmailAttempts)
+        .set({ status: 'uncertain', resolvedAt: Date.now() })
+        .where(and(eq(passwordResetEmailAttempts.id, attemptId), eq(passwordResetEmailAttempts.status, 'claimed')))
+        .catch(() => {})
+      console.warn('Password reset email submission could not be confirmed')
+    }
   }
 
   return passwordResetReply

@@ -123,6 +123,7 @@ import { changePassword } from '../../server/services/auth/change-password'
 import { changePhone } from '../../server/services/auth/change-phone'
 import { issueInvitationEmail } from '../../server/services/auth/issue-invitation-email'
 import { readInvitationEmailDelivery } from '../../server/services/notifications/read-invitation-email-delivery'
+import { readPasswordResetEmailDelivery } from '../../server/services/notifications/read-password-reset-email-delivery'
 import { inviteAccount } from '../../server/services/auth/invite-account'
 import { recordInvitationEmailAcceptance } from '../../server/services/auth/record-invitation-email-acceptance'
 import { replaceAccountInvitation, revokeAccountInvitation } from '../../server/services/auth/manage-invitation'
@@ -2071,8 +2072,9 @@ it('allows one concurrent password change and invalidates previous access', asyn
 it('uses the same reset reply for all accounts and replaces an older reset token', async () => {
   const { userId, token: invitation } = await createFixture('valid')
   const email = `${userId}@example.test`
-  const deliver = vi.fn<(address: string, token: string) => Promise<void>>()
-    .mockResolvedValue(undefined)
+  const deliver = vi.fn<(address: string, token: string) => Promise<string>>()
+    .mockResolvedValueOnce('synthetic-reset-acceptance-1')
+    .mockResolvedValueOnce('synthetic-reset-acceptance-2')
 
   expect(await requestPasswordReset(db, 'unknown@example.test', deliver)).toBe(passwordResetReply)
   expect(await requestPasswordReset(db, email, deliver)).toBe(passwordResetReply)
@@ -2082,6 +2084,12 @@ it('uses the same reset reply for all accounts and replaces an older reset token
   expect(await requestPasswordReset(db, email.toUpperCase(), deliver)).toBe(passwordResetReply)
   expect(await requestPasswordReset(db, email, deliver)).toBe(passwordResetReply)
   expect(deliver).toHaveBeenCalledTimes(2)
+
+  const resetDelivery = await readPasswordResetEmailDelivery(db, 1, 'accepted')
+  expect(resetDelivery.attempts.map(attempt => attempt.providerMessageId))
+    .toEqual(expect.arrayContaining(['synthetic-reset-acceptance-1', 'synthetic-reset-acceptance-2']))
+  expect(JSON.stringify(resetDelivery)).not.toContain(email)
+  expect(JSON.stringify(resetDelivery)).not.toContain(userId)
 
   const first = deliver.mock.calls[0]
   const replacement = deliver.mock.calls[1]
@@ -2106,6 +2114,22 @@ it('uses the same reset reply for all accounts and replaces an older reset token
   expect(await requestPasswordReset(db, email, deliver)).toBe(passwordResetReply)
   expect(deliver).toHaveBeenCalledTimes(2)
 })
+
+it('retains an uncertain password-reset email attempt without exposing its account', async () => {
+  const { userId, token } = await createFixture('valid')
+  const email = `${userId}@example.test`
+  expect(await redeemInvitation(db, token, 'synthetic initial password')).toBe(true)
+  const deliver = vi.fn<(address: string, token: string) => Promise<string>>()
+    .mockRejectedValue(new Error('Synthetic provider timeout'))
+
+  expect(await requestPasswordReset(db, email, deliver)).toBe(passwordResetReply)
+  expect(deliver).toHaveBeenCalledOnce()
+  const delivery = await readPasswordResetEmailDelivery(db, 1, 'uncertain')
+  expect(delivery.attempts.length).toBeGreaterThan(0)
+  expect(delivery.attempts[0]).toMatchObject({ status: 'uncertain', providerMessageId: null })
+  expect(JSON.stringify(delivery)).not.toContain(email)
+  expect(JSON.stringify(delivery)).not.toContain(userId)
+}, 15_000)
 
 it('resets a password once and revokes pre-reset sessions and enrollment challenges', async () => {
   const { userId, token: invitation } = await createFixture('valid')

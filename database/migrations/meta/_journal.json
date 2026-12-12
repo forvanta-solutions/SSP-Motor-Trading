@@ -750,6 +750,13 @@
       "when": 1797262775632,
       "tag": "0106_invitation_email_delivery_status",
       "breakpoints": true
+    },
+    {
+      "idx": 107,
+      "version": "6",
+      "when": 1797263104273,
+      "tag": "0107_password_reset_email_delivery_status",
+      "breakpoints": true
     }
   ]
 }
