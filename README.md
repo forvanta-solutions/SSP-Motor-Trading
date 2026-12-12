@@ -668,3 +668,18 @@ git diff --check
 ```
 
 Sign in as an authorized synthetic user with an unread notification. The account navigation should show its unread count on every protected page. Mark the notification read and confirm the count updates immediately; archive an unread notification and confirm it leaves the count. Keep a protected page visible for one minute after the scheduled job adds another notification and confirm the count refreshes. Hide the tab and confirm polling pauses. Admin and Representative accounts must not see the notification link or count.
+
+### Phase 20 CEO approval alert checks
+
+From the repository root in PowerShell, apply migration `0104` to the local database and run:
+
+```powershell
+npm.cmd exec -- wrangler d1 migrations apply DB --config wrangler.local.jsonc --local
+npm.cmd run lint
+npm.cmd run typecheck
+npm.cmd test -- tests/integration/handover-review-notifications.spec.ts tests/integration/reservation-notifications.spec.ts
+npm.cmd run build
+git diff --check
+```
+
+Using synthetic data, create a Manager vehicle-price proposal and a Manager sale draft requiring CEO approval. Invoke the local 15-minute scheduled job. Only the active CEO should receive the two alerts, linked to the corresponding vehicle and sale. Repeat the job to confirm deduplication. An already decided proposal or approved sale draft, an expired draft, and a proposal for an outdated vehicle version must not create a new alert. No transactional email is sent by this notification job.
