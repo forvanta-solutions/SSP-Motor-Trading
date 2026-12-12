@@ -6,7 +6,7 @@ useSeoMeta({ title: 'Notifications | SSP Motor Trading', robots: 'noindex, nofol
 
 type Notice = {
   id: string
-  eventType: 'reservation_expiry_reminder' | 'handover_review_requested' | 'handover_finalization_approval_needed' | 'sale_payment_verification_requested' | 'import_payment_verification_requested'
+  eventType: 'reservation_expiry_reminder' | 'handover_review_requested' | 'handover_finalization_approval_needed' | 'sale_payment_verification_requested' | 'import_payment_verification_requested' | 'vehicle_price_approval_needed' | 'manager_sale_draft_approval_needed'
   recordReference: string
   recordId: string
   targetId: string | null
@@ -27,6 +27,8 @@ function recordLink(notice: Notice) {
   if (notice.eventType === 'reservation_expiry_reminder') return `/reservations/${notice.recordId}`
   if (notice.eventType === 'handover_review_requested' || notice.eventType === 'handover_finalization_approval_needed') return `/handovers/${notice.recordId}`
   if (notice.eventType === 'sale_payment_verification_requested') return `/sales/${notice.targetId}`
+  if (notice.eventType === 'vehicle_price_approval_needed') return `/inventory/vehicles/${notice.recordId}`
+  if (notice.eventType === 'manager_sale_draft_approval_needed') return `/sales/${notice.recordId}`
   return `/imports/advances?reference=${encodeURIComponent(notice.importReference ?? '')}&stage=${notice.importStage ?? 'advance'}`
 }
 
@@ -71,6 +73,8 @@ onUnmounted(() => { if (timer) clearInterval(timer) })
               <p v-if="notice.eventType === 'reservation_expiry_reminder'" class="font-medium">Reservation {{ notice.recordReference }} expires soon</p>
               <p v-else-if="notice.eventType === 'handover_review_requested'" class="font-medium">Handover for sale {{ notice.recordReference }} awaits review</p>
               <p v-else-if="notice.eventType === 'handover_finalization_approval_needed'" class="font-medium">Manager finalization of sale {{ notice.recordReference }} needs CEO approval</p>
+              <p v-else-if="notice.eventType === 'vehicle_price_approval_needed'" class="font-medium">Vehicle {{ notice.recordReference }} has a price proposal awaiting CEO approval</p>
+              <p v-else-if="notice.eventType === 'manager_sale_draft_approval_needed'" class="font-medium">Sale {{ notice.recordReference }} needs CEO draft approval</p>
               <p v-else class="font-medium">Payment {{ notice.recordReference }} was recorded for verification</p>
               <p class="text-sm text-muted">Created {{ formatColomboDateInput(notice.createdAt) }} · {{ notice.readAt ? 'Read' : 'Unread' }}</p>
             </div>

@@ -1,6 +1,6 @@
 # Notifications and scheduled jobs
 
-Persistent in-app notification centre, no Representative or import-progress notifications. Email retries schedule is proposed.
+Persistent in-app notification centre, no Representative or import-progress notifications. Transactional email retries remain manual until production; reconcile uncertain provider outcomes before retry.
 
 ```mermaid
 flowchart TD
@@ -14,9 +14,9 @@ flowchart TD
  B -->|Transactional email| I[Queue Brevo email]
  I --> J{Delivered?}
  J -->|Yes| K[Record delivery status]
- J -->|No| L[Limited retries]
- L -->|Exhausted| M[Admin technical alert and authorized retry]
- L --> I
+ J -->|No or uncertain| L[Record status and reconcile provider outcome]
+ L -->|Confirmed not accepted| M[Authorized manual retry]
+ M --> I
  N[15-minute job] --> O[Reservation reminders and expiry, sale draft expiry]
  O --> A
  P[Daily cleanup] --> Q[Expire tokens and old notifications]

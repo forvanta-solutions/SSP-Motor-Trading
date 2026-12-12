@@ -12,6 +12,8 @@ export async function updateNotification(db: Database, recipientId: string, id: 
       ))
       AND (event_type NOT IN ('sale_payment_verification_requested', 'import_payment_verification_requested')
         OR EXISTS (SELECT 1 FROM users WHERE users.id = recipient_id AND users.role IN ('ceo', 'manager')))
+      AND (event_type NOT IN ('vehicle_price_approval_needed', 'manager_sale_draft_approval_needed')
+        OR EXISTS (SELECT 1 FROM users WHERE users.id = recipient_id AND users.role = 'ceo'))
   `).bind(now, id, recipientId).run()
   return result.meta.changes === 1
 }

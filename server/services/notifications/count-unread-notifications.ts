@@ -10,6 +10,7 @@ export async function countUnreadNotifications(db: Database, recipientId: string
       AND (event_type NOT IN ('handover_review_requested', 'handover_finalization_approval_needed') OR ? = 'ceo')
       AND (event_type NOT IN ('sale_payment_verification_requested', 'import_payment_verification_requested')
         OR ? IN ('ceo', 'manager'))
-  `).bind(recipientId, role, role).first<{ unread: number }>()
+      AND (event_type NOT IN ('vehicle_price_approval_needed', 'manager_sale_draft_approval_needed') OR ? = 'ceo')
+  `).bind(recipientId, role, role, role).first<{ unread: number }>()
   return row?.unread ?? 0
 }

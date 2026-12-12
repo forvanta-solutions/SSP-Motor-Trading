@@ -729,6 +729,13 @@
       "when": 1797238108475,
       "tag": "0103_handover_finalization_notifications",
       "breakpoints": true
+    },
+    {
+      "idx": 104,
+      "version": "6",
+      "when": 1797245142557,
+      "tag": "0104_ceo_approval_notifications",
+      "breakpoints": true
     }
   ]
 }

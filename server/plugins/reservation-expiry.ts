@@ -6,6 +6,7 @@ import { publishReservationReminders } from '../services/notifications/publish-r
 import { publishHandoverReviewNotifications } from '../services/notifications/publish-handover-reviews'
 import { publishPaymentVerificationNotifications } from '../services/notifications/publish-payment-verifications'
 import { publishHandoverFinalizationApprovalNotifications } from '../services/notifications/publish-handover-finalization-approvals'
+import { publishCeoApprovalNotifications } from '../services/notifications/publish-ceo-approvals'
 
 async function runReservationExpiry(db: ReturnType<typeof drizzle>, cutoff: number) {
   const result = await expireReservations(db, cutoff)
@@ -35,6 +36,7 @@ export default defineNitroPlugin((nitroApp) => {
       publishHandoverReviewNotifications(db, controller.scheduledTime),
       publishPaymentVerificationNotifications(db, controller.scheduledTime),
       publishHandoverFinalizationApprovalNotifications(db, controller.scheduledTime),
+      publishCeoApprovalNotifications(db, controller.scheduledTime),
     ])
     const failures = results.filter(result => result.status === 'rejected')
     if (failures.length) {

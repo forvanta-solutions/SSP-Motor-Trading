@@ -4,6 +4,7 @@ import { convertV4MiniflareOptions, Miniflare } from 'miniflare'
 import { expect, it } from 'vitest'
 import { publishHandoverReviewNotifications } from '../../server/services/notifications/publish-handover-reviews'
 import { publishHandoverFinalizationApprovalNotifications } from '../../server/services/notifications/publish-handover-finalization-approvals'
+import { publishCeoApprovalNotifications } from '../../server/services/notifications/publish-ceo-approvals'
 import { readNotifications } from '../../server/services/notifications/read-notifications'
 import { updateNotification } from '../../server/services/notifications/update-notification'
 import { countUnreadNotifications } from '../../server/services/notifications/count-unread-notifications'
@@ -77,6 +78,23 @@ it('sends a pending handover review request only to the active CEO and deduplica
     VALUES ('approval', 'handover', 1, 'manager', 'ceo', ?)`)
     .bind(now + 1).run()
   expect(await publishHandoverFinalizationApprovalNotifications(db, now + 2)).toBe(0)
+  await binding.batch([
+    binding.prepare(`INSERT INTO vehicle_price_proposals
+      (id, vehicle_id, vehicle_version, amount_minor, proposed_by, proposed_at, reason)
+      VALUES ('proposal', 'vehicle', 1, 1200, 'manager', ?, 'Synthetic proposal')`)
+      .bind(now),
+    binding.prepare(`INSERT INTO sales (id, reference, customer_id, vehicle_id, approved_vehicle_price_id,
+      selling_price_minor, down_payment_minor, final_settlement_source, created_by, created_by_role, created_at, expires_at)
+      VALUES ('manager-draft', 'SAL-2026-999996', 'customer', 'vehicle', 'price', 1000, 1000,
+        'customer', 'manager', 'manager', ?, ?)`)
+      .bind(now, now + 60_000),
+  ])
+  expect(await publishCeoApprovalNotifications(db, now)).toEqual({ prices: 1, saleDrafts: 1 })
+  expect(await publishCeoApprovalNotifications(db, now)).toEqual({ prices: 0, saleDrafts: 0 })
+  expect((await readNotifications(db, 'ceo', 1)).notifications.map(row => row.eventType)).toEqual(expect.arrayContaining([
+    'vehicle_price_approval_needed', 'manager_sale_draft_approval_needed',
+  ]))
+  expect((await readNotifications(db, 'manager', 1)).notifications).toHaveLength(0)
   await binding.prepare("UPDATE users SET role = 'manager' WHERE id = 'ceo'").run()
   expect((await readNotifications(db, 'ceo', 1)).notifications).toHaveLength(0)
   expect(await updateNotification(db, 'ceo', id, 'archive', now)).toBe(false)
