@@ -139,6 +139,7 @@ async function signOut() {
             Register vehicle
           </UButton>
           <UButton v-if="session.role === 'admin'" to="/account/accounts" color="neutral" variant="ghost">Manage accounts</UButton>
+          <UButton v-if="session.role === 'admin'" to="/account/email-delivery" color="neutral" variant="ghost">Email delivery</UButton>
           <UButton
             v-if="session.role === 'admin' || session.role === 'ceo'"
             to="/account/recovery-codes"

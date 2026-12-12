@@ -3,6 +3,7 @@ import { drizzle } from 'drizzle-orm/d1'
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare'
 import { expect, it } from 'vitest'
 import { sendAppointmentConfirmation } from '../../server/services/enquiries/send-appointment-confirmation'
+import { readAppointmentEmailDelivery } from '../../server/services/notifications/read-appointment-email-delivery'
 
 it('sends only on manual claim and prevents duplicate or uncertain retries', async ({ onTestFinished }) => {
   const emulator = new Miniflare(convertV4MiniflareOptions({
@@ -66,4 +67,9 @@ it('sends only on manual claim and prevents duplicate or uncertain retries', asy
   expect(calls).toBe(1)
   expect(await binding.prepare(`SELECT status FROM appointment_email_attempts
     WHERE decision_id = 'decision-2'`).first()).toEqual({ status: 'uncertain' })
+  const technical = await readAppointmentEmailDelivery(db, 1, 'all')
+  expect(technical.attempts).toHaveLength(2)
+  expect(technical.attempts.map(attempt => attempt.status).sort()).toEqual(['accepted', 'uncertain'])
+  expect((await readAppointmentEmailDelivery(db, 1, 'uncertain')).attempts).toHaveLength(1)
+  expect(JSON.stringify(technical)).not.toMatch(/visitor@example|Synthetic Visitor|ENQ-2026|decision-1|decision-2/)
 }, 45_000)
