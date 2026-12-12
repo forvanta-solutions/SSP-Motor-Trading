@@ -4,6 +4,7 @@ import { convertV4MiniflareOptions, Miniflare } from 'miniflare'
 import { expect, it } from 'vitest'
 import { sendAppointmentConfirmation } from '../../server/services/enquiries/send-appointment-confirmation'
 import { readAppointmentEmailDelivery } from '../../server/services/notifications/read-appointment-email-delivery'
+import { authorizeAppointmentEmailRetry } from '../../server/services/enquiries/authorize-appointment-email-retry'
 
 it('sends only on manual claim and prevents duplicate or uncertain retries', async ({ onTestFinished }) => {
   const emulator = new Miniflare(convertV4MiniflareOptions({
@@ -72,4 +73,22 @@ it('sends only on manual claim and prevents duplicate or uncertain retries', asy
   expect(technical.attempts.map(attempt => attempt.status).sort()).toEqual(['accepted', 'uncertain'])
   expect((await readAppointmentEmailDelivery(db, 1, 'uncertain')).attempts).toHaveLength(1)
   expect(JSON.stringify(technical)).not.toMatch(/visitor@example|Synthetic Visitor|ENQ-2026|decision-1|decision-2/)
+  const uncertain = technical.attempts.find(attempt => attempt.status === 'uncertain')
+  if (!uncertain) throw new Error('Expected an uncertain attempt')
+  const reconciliation = {
+    confirmedNotAccepted: true as const,
+    reason: 'Brevo confirmed no acceptance',
+    providerEvidenceReference: 'SYNTHETIC-BREVO-CASE',
+  }
+  expect(await authorizeAppointmentEmailRetry(db, 'ceo-session', uncertain.id, reconciliation)).toBe(false)
+  expect(await authorizeAppointmentEmailRetry(db, 'admin-session', uncertain.id, reconciliation)).toBe(true)
+  expect(await authorizeAppointmentEmailRetry(db, 'admin-session', uncertain.id, reconciliation)).toBe(false)
+  expect(await sendAppointmentConfirmation(db, 'ceo-session', 'enquiry', 'decision-2', config, accepted))
+    .toEqual({ emailStatus: 'accepted' })
+  expect(await sendAppointmentConfirmation(db, 'ceo-session', 'enquiry', 'decision-2', config, accepted)).toBeNull()
+  const history = await binding.prepare(`SELECT attempt_number AS attemptNumber, status
+    FROM appointment_email_attempts WHERE decision_id = 'decision-2' ORDER BY attempt_number`).all()
+  expect(history.results).toEqual([
+    { attemptNumber: 1, status: 'uncertain' }, { attemptNumber: 2, status: 'accepted' },
+  ])
 }, 45_000)

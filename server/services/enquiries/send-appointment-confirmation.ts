@@ -21,8 +21,9 @@ export async function sendAppointmentConfirmation(
   const attemptId = crypto.randomUUID()
   const claimed = await db.$client.prepare(`
     INSERT INTO appointment_email_attempts
-      (id, decision_id, requested_by, requested_at, status)
-    SELECT ?, decision.id, actor.id, ?, 'claimed'
+      (id, decision_id, attempt_number, requested_by, requested_at, status)
+    SELECT ?, decision.id, COALESCE((SELECT MAX(attempt_number) FROM appointment_email_attempts
+      WHERE decision_id = decision.id), 0) + 1, actor.id, ?, 'claimed'
     FROM appointment_decisions AS decision
     JOIN appointment_requests AS appointment ON appointment.enquiry_id = decision.enquiry_id
     JOIN enquiries AS enquiry ON enquiry.id = appointment.enquiry_id
@@ -32,6 +33,14 @@ export async function sendAppointmentConfirmation(
       AND decision.version = (SELECT MAX(version) FROM appointment_decisions
         WHERE enquiry_id = decision.enquiry_id)
       AND enquiry.email IS NOT NULL AND length(trim(enquiry.email)) > 0
+      AND NOT EXISTS (SELECT 1 FROM appointment_email_attempts AS existing
+        WHERE existing.decision_id = decision.id AND existing.status IN ('claimed', 'accepted'))
+      AND (NOT EXISTS (SELECT 1 FROM appointment_email_attempts WHERE decision_id = decision.id)
+        OR EXISTS (SELECT 1 FROM appointment_email_attempts AS previous
+          JOIN appointment_email_retry_authorizations AS authorization ON authorization.attempt_id = previous.id
+          WHERE previous.decision_id = decision.id AND previous.status = 'uncertain'
+            AND previous.attempt_number = (SELECT MAX(attempt_number) FROM appointment_email_attempts
+              WHERE decision_id = decision.id)))
       AND actor.role IN ('ceo', 'manager', 'staff')
       AND (actor.role <> 'ceo' OR session.mfa_verified_at IS NOT NULL)
       AND actor.activated_at IS NOT NULL AND actor.disabled_at IS NULL

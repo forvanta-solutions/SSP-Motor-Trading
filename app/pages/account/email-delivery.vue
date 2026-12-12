@@ -6,10 +6,13 @@ useSeoMeta({ title: 'Email delivery | SSP Motor Trading', robots: 'noindex, nofo
 
 type Attempt = {
   id: string
+  attemptNumber: number
   requestedAt: number
   resolvedAt: number | null
   status: 'claimed' | 'accepted' | 'uncertain'
   providerMessageId: string | null
+  retryAuthorized: number
+  canAuthorize: number
 }
 
 const page = ref(1)
@@ -27,6 +30,39 @@ watch(filter, () => { page.value = 1 })
 const formatter = new Intl.DateTimeFormat('en-GB', {
   dateStyle: 'medium', timeStyle: 'short', timeZone: businessTimeZone,
 })
+const selectedAttempt = ref<string | null>(null)
+const reason = ref('')
+const providerEvidenceReference = ref('')
+const confirmedNotAccepted = ref(false)
+const saving = ref(false)
+const feedback = ref('')
+const errorMessage = ref('')
+
+async function authorizeRetry() {
+  if (!selectedAttempt.value || saving.value || !confirmedNotAccepted.value
+    || !reason.value.trim() || !providerEvidenceReference.value.trim()) return
+  if (!window.confirm('Authorize a manual resend only after Brevo confirms this attempt was not accepted?')) return
+  saving.value = true
+  feedback.value = ''
+  errorMessage.value = ''
+  try {
+    await $fetch(`/api/account/email-delivery/${selectedAttempt.value}/authorize-retry`, {
+      method: 'POST', retry: 0,
+      body: { confirmedNotAccepted: true, reason: reason.value, providerEvidenceReference: providerEvidenceReference.value },
+    })
+    selectedAttempt.value = null
+    reason.value = ''
+    providerEvidenceReference.value = ''
+    confirmedNotAccepted.value = false
+    feedback.value = 'Manual resend authorized. An appointment user must initiate the resend separately.'
+    await refresh()
+  } catch {
+    errorMessage.value = 'Authorization could not be confirmed. Reload before retrying.'
+    await refresh()
+  } finally {
+    saving.value = false
+  }
+}
 </script>
 
 <template>
@@ -45,13 +81,40 @@ const formatter = new Intl.DateTimeFormat('en-GB', {
       <li v-for="attempt in data.attempts" :key="attempt.id">
         <UCard>
           <p class="font-medium capitalize">{{ attempt.status }}</p>
-          <p class="break-all text-sm">Attempt {{ attempt.id }}</p>
+          <p class="break-all text-sm">Attempt {{ attempt.attemptNumber }} · {{ attempt.id }}</p>
           <p class="text-sm text-muted">Requested {{ formatter.format(attempt.requestedAt) }} (Sri Lanka)</p>
           <p v-if="attempt.resolvedAt" class="text-sm text-muted">Resolved {{ formatter.format(attempt.resolvedAt) }} (Sri Lanka)</p>
           <p v-if="attempt.providerMessageId" class="break-all text-sm">Brevo acceptance ID: {{ attempt.providerMessageId }}</p>
+          <p v-if="attempt.retryAuthorized" class="text-sm">Manual resend authorized</p>
+          <UButton
+            v-else-if="attempt.canAuthorize"
+            variant="outline" class="mt-2" :disabled="saving"
+            @click="selectedAttempt = attempt.id">
+            Reconcile and authorize resend
+          </UButton>
         </UCard>
       </li>
     </ul>
+    <form v-if="selectedAttempt" class="space-y-3" @submit.prevent="authorizeRetry">
+      <h2 class="font-semibold">Brevo reconciliation</h2>
+      <p class="break-all text-sm">Attempt {{ selectedAttempt }}</p>
+      <UFormField label="Brevo case or evidence reference" required>
+        <UInput v-model="providerEvidenceReference" :maxlength="200" required />
+      </UFormField>
+      <UFormField label="Reason" required>
+        <UTextarea v-model="reason" :maxlength="500" required />
+      </UFormField>
+      <label class="flex items-start gap-2 text-sm">
+        <input v-model="confirmedNotAccepted" type="checkbox" required>
+        I confirmed with Brevo that this attempt was not accepted.
+      </label>
+      <div class="flex gap-2">
+        <UButton type="submit" :loading="saving" :disabled="saving || !confirmedNotAccepted">Authorize manual resend</UButton>
+        <UButton type="button" variant="outline" :disabled="saving" @click="selectedAttempt = null">Cancel</UButton>
+      </div>
+    </form>
+    <p v-if="feedback" role="status">{{ feedback }}</p>
+    <p v-if="errorMessage" role="alert">{{ errorMessage }}</p>
     <div class="flex gap-2">
       <UButton variant="outline" :disabled="page === 1" @click="page--">Previous</UButton>
       <UButton variant="outline" :disabled="!data?.hasNextPage" @click="page++">Next</UButton>

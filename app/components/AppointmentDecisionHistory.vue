@@ -12,6 +12,7 @@ type Decision = {
   decidedAt: number
   actorName: string
   emailStatus: 'claimed' | 'accepted' | 'uncertain' | null
+  retryAuthorized: number
 }
 type History = { decisions: Decision[], hasNextPage: boolean }
 const endpoint = computed(() => `/api/enquiries/${encodeURIComponent(props.enquiryId)}/appointment-decisions`)
@@ -74,7 +75,9 @@ async function save() {
 
 async function sendConfirmation() {
   const decision = current.value
-  if (!decision || decision.decision !== 'confirm' || decision.emailStatus || !props.recipientEmail || emailing.value) return
+  if (!decision || decision.decision !== 'confirm'
+    || (decision.emailStatus && !(decision.emailStatus === 'uncertain' && decision.retryAuthorized))
+    || !props.recipientEmail || emailing.value) return
   if (!window.confirm(`Send the appointment confirmation to ${props.recipientEmail}? This action contacts Brevo.`)) return
   emailing.value = true
   feedback.value = ''
@@ -106,10 +109,11 @@ async function sendConfirmation() {
       <p v-if="page === 1 && current?.scheduledAt">Scheduled for {{ dateFormatter.format(current.scheduledAt) }} (Sri Lanka)</p>
       <div v-if="page === 1 && current?.decision === 'confirm'" class="space-y-2">
         <p v-if="current.emailStatus === 'accepted'" role="status">Brevo accepted the manually sent confirmation.</p>
-        <p v-else-if="current.emailStatus" role="status">Email acceptance is uncertain. Reconcile before any resend.</p>
+        <p v-else-if="current.emailStatus === 'uncertain' && !current.retryAuthorized" role="status">Email acceptance is uncertain. Admin must reconcile with Brevo before any resend.</p>
+        <p v-else-if="current.emailStatus === 'claimed'" role="status">Email send is being processed. Check before taking another action.</p>
         <p v-else-if="!recipientEmail">No email address is recorded for this request.</p>
         <UButton v-else type="button" variant="outline" :loading="emailing" @click="sendConfirmation">
-          Send confirmation email manually
+          {{ current.emailStatus === 'uncertain' ? 'Resend confirmation manually' : 'Send confirmation email manually' }}
         </UButton>
       </div>
       <div v-if="page === 1 && !selected" class="flex flex-wrap gap-2">
