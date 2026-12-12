@@ -683,3 +683,17 @@ git diff --check
 ```
 
 Using synthetic data, create a Manager vehicle-price proposal and a Manager sale draft requiring CEO approval. Invoke the local 15-minute scheduled job. Only the active CEO should receive the two alerts, linked to the corresponding vehicle and sale. Repeat the job to confirm deduplication. An already decided proposal or approved sale draft, an expired draft, and a proposal for an outdated vehicle version must not create a new alert. No transactional email is sent by this notification job.
+
+### Phase 20 appointment email delivery status checks
+
+From the repository root in PowerShell, run:
+
+```powershell
+npm.cmd run lint
+npm.cmd run typecheck
+npm.cmd test -- tests/integration/appointment-email.spec.ts
+npm.cmd run build
+git diff --check
+```
+
+As Admin, open `/account/email-delivery` and check the claimed, accepted and uncertain filters, pagination, attempt IDs, timestamps and Brevo acceptance IDs. The view must not show enquiry references, recipient addresses or customer details. Confirm CEO, Manager, Staff and Representative sessions cannot fetch `/api/account/email-delivery`. This view does not resend email; uncertain outcomes require Brevo reconciliation and later Admin authorization before a manual resend.
