@@ -697,3 +697,18 @@ git diff --check
 ```
 
 As Admin, open `/account/email-delivery` and check the claimed, accepted and uncertain filters, pagination, attempt IDs, timestamps and Brevo acceptance IDs. The view must not show enquiry references, recipient addresses or customer details. Confirm CEO, Manager, Staff and Representative sessions cannot fetch `/api/account/email-delivery`. This view does not resend email; uncertain outcomes require Brevo reconciliation and later Admin authorization before a manual resend.
+
+### Phase 20 appointment email manual retry checks
+
+From the repository root in PowerShell, apply migration `0105` to the local database and run:
+
+```powershell
+npm.cmd exec -- wrangler d1 migrations apply DB --config wrangler.local.jsonc --local
+npm.cmd run lint
+npm.cmd run typecheck
+npm.cmd test -- tests/integration/appointment-email.spec.ts
+npm.cmd run build
+git diff --check
+```
+
+With synthetic records, make an appointment email attempt uncertain. Admin should see its attempt ID, reconcile against Brevo, enter a nonacceptance case/reference and reason, and authorize one manual resend. CEO, Manager or Staff may then press **Resend confirmation manually** on the current confirmed appointment. Check that attempt 1 remains uncertain and attempt 2 records its own status, that repeat clicks do not send a duplicate, and that an accepted or still-claimed attempt cannot be authorized. Confirm Admin's technical view does not reveal recipient or enquiry details; no resend occurs automatically.
