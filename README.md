@@ -712,3 +712,18 @@ git diff --check
 ```
 
 With synthetic records, make an appointment email attempt uncertain. Admin should see its attempt ID, reconcile against Brevo, enter a nonacceptance case/reference and reason, and authorize one manual resend. CEO, Manager or Staff may then press **Resend confirmation manually** on the current confirmed appointment. Check that attempt 1 remains uncertain and attempt 2 records its own status, that repeat clicks do not send a duplicate, and that an accepted or still-claimed attempt cannot be authorized. Confirm Admin's technical view does not reveal recipient or enquiry details; no resend occurs automatically.
+
+### Phase 20 invitation email delivery status checks
+
+From the repository root in PowerShell, apply migration `0106` locally and run:
+
+```powershell
+npm.cmd exec -- wrangler d1 migrations apply DB --config wrangler.local.jsonc --local
+npm.cmd run lint
+npm.cmd run typecheck
+npm.cmd test -- tests/integration/redeem-invitation.spec.ts
+npm.cmd run build
+git diff --check
+```
+
+With synthetic invitations, check an accepted send and a simulated uncertain send. As Admin, open `/account/email-delivery` and review **Account invitations**: status filters, timestamps and accepted Brevo IDs should appear, but no recipient email or account identity. Other roles must be denied `/api/account/invitation-email-delivery`. The view must not resend invitation emails.
