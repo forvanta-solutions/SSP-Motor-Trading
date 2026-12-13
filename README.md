@@ -742,3 +742,18 @@ git diff --check
 ```
 
 With synthetic reset requests, check accepted and uncertain sends. Admin should see statuses, attempt IDs, timestamps and accepted Brevo IDs under **Password resets** at `/account/email-delivery`, without recipient or account details. CEO, Manager, Staff and Representative must be denied `/api/account/password-reset-email-delivery`. The public reset request must return the same generic response for known and unknown accounts, and the technical view must not trigger a resend.
+
+### Phase 20 invitation email manual retry checks
+
+From the repository root in PowerShell, apply migration `0108` locally and run:
+
+```powershell
+npm.cmd exec -- wrangler d1 migrations apply DB --config wrangler.local.jsonc --local
+npm.cmd run lint
+npm.cmd run typecheck
+npm.cmd test -- tests/integration/redeem-invitation.spec.ts
+npm.cmd run build
+git diff --check
+```
+
+With a synthetic invitation email whose acceptance is uncertain, confirm Admin cannot replace its link until Brevo confirms nonacceptance. Admin then enters an evidence reference and reason at `/account/email-delivery` and authorizes a replacement. Check the authorization is recorded once, an Admin manually replaces the link from Manage accounts, the previous link is invalid, and no email is sent automatically. A claimed or accepted attempt must not be authorized. Other roles must be denied the authorization endpoint, and the technical delivery page must not reveal recipient or account details.
