@@ -123,6 +123,7 @@ import { changePassword } from '../../server/services/auth/change-password'
 import { changePhone } from '../../server/services/auth/change-phone'
 import { issueInvitationEmail } from '../../server/services/auth/issue-invitation-email'
 import { authorizeInvitationEmailRetry } from '../../server/services/auth/authorize-invitation-email-retry'
+import { authorizePasswordResetEmailRetry } from '../../server/services/auth/authorize-password-reset-email-retry'
 import { readInvitationEmailDelivery } from '../../server/services/notifications/read-invitation-email-delivery'
 import { readPasswordResetEmailDelivery } from '../../server/services/notifications/read-password-reset-email-delivery'
 import { inviteAccount } from '../../server/services/auth/invite-account'
@@ -2116,20 +2117,22 @@ it('uses the same reset reply for all accounts and replaces an older reset token
   expect(deliver).toHaveBeenCalledTimes(2)
 })
 
-it('retains an uncertain password-reset email attempt without exposing its account', async () => {
-  const { userId, token } = await createFixture('valid')
-  const email = `${userId}@example.test`
-  expect(await redeemInvitation(db, token, 'synthetic initial password')).toBe(true)
-  const deliver = vi.fn<(address: string, token: string) => Promise<string>>()
-    .mockRejectedValue(new Error('Synthetic provider timeout'))
 
-  expect(await requestPasswordReset(db, email, deliver)).toBe(passwordResetReply)
-  expect(deliver).toHaveBeenCalledOnce()
-  const delivery = await readPasswordResetEmailDelivery(db, 1, 'uncertain')
-  expect(delivery.attempts.length).toBeGreaterThan(0)
-  expect(delivery.attempts[0]).toMatchObject({ status: 'uncertain', providerMessageId: null })
-  expect(JSON.stringify(delivery)).not.toContain(email)
-  expect(JSON.stringify(delivery)).not.toContain(userId)
+
+it('claims only one password-reset send while a concurrent request is in flight', async () => {
+  const { userId, token } = await createFixture('valid')
+  expect(await redeemInvitation(db, token, 'synthetic initial password')).toBe(true)
+  const delivery = Promise.withResolvers<string>()
+  const deliver = vi.fn(() => delivery.promise)
+  const first = requestPasswordReset(db, `${userId}@example.test`, deliver)
+  try {
+    await vi.waitFor(() => expect(deliver).toHaveBeenCalledOnce())
+    expect(await requestPasswordReset(db, `${userId}@example.test`, deliver)).toBe(passwordResetReply)
+    expect(deliver).toHaveBeenCalledOnce()
+  } finally {
+    delivery.resolve('synthetic-concurrent-acceptance')
+    await first
+  }
 }, 15_000)
 
 it('resets a password once and revokes pre-reset sessions and enrollment challenges', async () => {
@@ -2747,3 +2750,53 @@ it('allows only an active Admin session with MFA to invite a non-Admin account',
   }, config, send)).toBeNull()
   expect(send).toHaveBeenCalledTimes(2)
 })
+
+it('blocks uncertain password-reset retries until Admin records one Brevo reconciliation', async () => {
+  const { userId, token } = await createFixture('valid')
+  const email = `${userId}@example.test`
+  expect(await redeemInvitation(db, token, 'synthetic initial password')).toBe(true)
+  const deliver = vi.fn<(address: string, token: string) => Promise<string>>()
+    .mockRejectedValueOnce(new Error('Synthetic provider timeout'))
+    .mockResolvedValueOnce('synthetic-reset-retry-acceptance')
+
+  expect(await requestPasswordReset(db, email, deliver)).toBe(passwordResetReply)
+  expect(deliver).toHaveBeenCalledOnce()
+  expect(await requestPasswordReset(db, email, deliver)).toBe(passwordResetReply)
+  expect(deliver).toHaveBeenCalledOnce()
+  const delivery = await readPasswordResetEmailDelivery(db, 1, 'uncertain')
+  expect(delivery.attempts.length).toBeGreaterThan(0)
+  const attempt = await db.$client.prepare(`SELECT id FROM password_reset_email_attempts
+    WHERE user_id = ? ORDER BY requested_at DESC, id DESC LIMIT 1`).bind(userId).first<{ id: string }>()
+  if (!attempt) throw new Error('Expected reset email attempt')
+  expect(delivery.attempts.find(row => row.id === attempt.id))
+    .toMatchObject({ status: 'uncertain', providerMessageId: null, canAuthorize: 1 })
+  expect(JSON.stringify(delivery)).not.toContain(email)
+  expect(JSON.stringify(delivery)).not.toContain(userId)
+
+  const existingAdmin = await db.select({ id: users.id }).from(users).where(eq(users.role, 'admin')).get()
+  if (!existingAdmin) throw new Error('Expected bootstrap Admin fixture')
+  const adminId = existingAdmin.id
+  const now = Date.now()
+  const sessionId = crypto.randomUUID()
+  await db.update(users).set({ activatedAt: now, passwordHash: 'synthetic fixture' })
+    .where(eq(users.id, adminId))
+  await db.insert(userSessions).values({
+    id: sessionId, userId: adminId, tokenDigest: await digestOpaqueToken(generateOpaqueToken()),
+    createdAt: now, expiresAt: now + sessionLifetimeMs, mfaVerifiedAt: now,
+  })
+  const authorization = { confirmedNotAccepted: true as const, reason: 'Brevo confirmed nonacceptance', providerEvidenceReference: 'synthetic-reset-case' }
+  expect(await authorizePasswordResetEmailRetry(db, crypto.randomUUID(), attempt.id, authorization)).toBe(false)
+  expect(await authorizePasswordResetEmailRetry(db, sessionId, attempt.id, authorization)).toBe(true)
+  expect(await authorizePasswordResetEmailRetry(db, sessionId, attempt.id, authorization)).toBe(false)
+  expect(await requestPasswordReset(db, email, deliver)).toBe(passwordResetReply)
+  expect(deliver).toHaveBeenCalledTimes(2)
+  const used = await db.$client.prepare(`SELECT used_at AS usedAt FROM password_reset_email_retry_authorizations
+    WHERE attempt_id = ?`).bind(attempt.id).first<{ usedAt: number | null }>()
+  expect(used?.usedAt).toEqual(expect.any(Number))
+  const audit = await db.select().from(businessAuditEvents)
+    .where(and(eq(businessAuditEvents.entityType, 'password_reset_email_attempt'), eq(businessAuditEvents.entityId, attempt.id)))
+  expect(audit).toHaveLength(1)
+  expect(audit[0]).toMatchObject({ action: 'authorize_manual_retry', actorId: adminId })
+  expect((await readPasswordResetEmailDelivery(db, 1, 'accepted')).attempts
+    .some(row => row.providerMessageId === 'synthetic-reset-retry-acceptance')).toBe(true)
+}, 15_000)

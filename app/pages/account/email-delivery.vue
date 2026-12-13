@@ -38,7 +38,7 @@ watch(invitationFilter, () => { invitationPage.value = 1 })
 const resetPage = ref(1)
 const resetFilter = ref<'all' | Attempt['status']>('uncertain')
 const { data: resetData, status: resetStatus, refresh: refreshResets } = await useFetch<{
-  attempts: Omit<Attempt, 'attemptNumber' | 'retryAuthorized' | 'canAuthorize'>[], hasNextPage: boolean
+  attempts: Omit<Attempt, 'attemptNumber'>[], hasNextPage: boolean
 }>('/api/account/password-reset-email-delivery', {
   query: { page: resetPage, status: resetFilter }, server: false,
 })
@@ -59,6 +59,36 @@ const invitationEvidenceReference = ref('')
 const invitationConfirmedNotAccepted = ref(false)
 const invitationSaving = ref(false)
 const invitationFeedback = ref('')
+const selectedResetAttempt = ref<string | null>(null)
+const resetReason = ref('')
+const resetEvidenceReference = ref('')
+const resetConfirmedNotAccepted = ref(false)
+const resetSaving = ref(false)
+const resetFeedback = ref('')
+
+async function authorizeResetRetry() {
+  if (!selectedResetAttempt.value || resetSaving.value || !resetConfirmedNotAccepted.value
+    || !resetReason.value.trim() || !resetEvidenceReference.value.trim()) return
+  if (!window.confirm('Authorize a later reset request only after Brevo confirms this email was not accepted?')) return
+  resetSaving.value = true
+  resetFeedback.value = ''
+  try {
+    await $fetch(`/api/account/password-reset-email-delivery/${selectedResetAttempt.value}/authorize-retry`, {
+      method: 'POST', retry: 0,
+      body: { confirmedNotAccepted: true, reason: resetReason.value, providerEvidenceReference: resetEvidenceReference.value },
+    })
+    selectedResetAttempt.value = null
+    resetReason.value = ''
+    resetEvidenceReference.value = ''
+    resetConfirmedNotAccepted.value = false
+    resetFeedback.value = 'A later reset request is authorized. No email was sent by this action.'
+  } catch {
+    resetFeedback.value = 'Authorization could not be confirmed. Reload before retrying.'
+  } finally {
+    await refreshResets()
+    resetSaving.value = false
+  }
+}
 
 async function authorizeInvitationRetry() {
   if (!selectedInvitationAttempt.value || invitationSaving.value || !invitationConfirmedNotAccepted.value
@@ -233,9 +263,35 @@ async function authorizeRetry() {
           <p class="text-sm text-muted">Requested {{ formatter.format(attempt.requestedAt) }} (Sri Lanka)</p>
           <p v-if="attempt.resolvedAt" class="text-sm text-muted">Resolved {{ formatter.format(attempt.resolvedAt) }} (Sri Lanka)</p>
           <p v-if="attempt.providerMessageId" class="break-all text-sm">Brevo acceptance ID: {{ attempt.providerMessageId }}</p>
+          <p v-if="attempt.retryAuthorized" class="text-sm">Later reset request authorized</p>
+          <UButton
+            v-else-if="attempt.canAuthorize"
+            variant="outline" class="mt-2" :disabled="resetSaving"
+            @click="selectedResetAttempt = attempt.id">
+            Reconcile and authorize later request
+          </UButton>
         </UCard>
       </li>
     </ul>
+    <form v-if="selectedResetAttempt" class="space-y-3" @submit.prevent="authorizeResetRetry">
+      <h2 class="font-semibold">Reset email Brevo reconciliation</h2>
+      <p class="break-all text-sm">Attempt {{ selectedResetAttempt }}</p>
+      <UFormField label="Brevo case or evidence reference" required>
+        <UInput v-model="resetEvidenceReference" :maxlength="200" required />
+      </UFormField>
+      <UFormField label="Reason" required>
+        <UTextarea v-model="resetReason" :maxlength="500" required />
+      </UFormField>
+      <label class="flex items-start gap-2 text-sm">
+        <input v-model="resetConfirmedNotAccepted" type="checkbox" required>
+        I confirmed with Brevo that this attempt was not accepted.
+      </label>
+      <div class="flex gap-2">
+        <UButton type="submit" :loading="resetSaving" :disabled="resetSaving || !resetConfirmedNotAccepted">Authorize later request</UButton>
+        <UButton type="button" variant="outline" :disabled="resetSaving" @click="selectedResetAttempt = null">Cancel</UButton>
+      </div>
+    </form>
+    <p v-if="resetFeedback" role="status">{{ resetFeedback }}</p>
     <div class="flex gap-2">
       <UButton variant="outline" :disabled="resetPage === 1" @click="resetPage--">Previous</UButton>
       <UButton variant="outline" :disabled="!resetData?.hasNextPage" @click="resetPage++">Next</UButton>

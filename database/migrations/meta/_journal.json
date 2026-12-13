@@ -764,6 +764,13 @@
       "when": 1797273244951,
       "tag": "0108_invitation_email_retry_authorization",
       "breakpoints": true
+    },
+    {
+      "idx": 109,
+      "version": "6",
+      "when": 1797274903122,
+      "tag": "0109_password_reset_email_retry_authorization",
+      "breakpoints": true
     }
   ]
 }

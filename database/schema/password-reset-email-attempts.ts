@@ -1,9 +1,11 @@
 import { sql } from 'drizzle-orm'
 import { check, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core'
+import { users } from './users'
 
-// Deliberately excludes account identity and reset-token data. Token cleanup must not erase delivery history.
+// Historic rows predate account-linked retry control. Never expose userId through the technical API.
 export const passwordResetEmailAttempts = sqliteTable('password_reset_email_attempts', {
   id: text('id').primaryKey().notNull(),
+  userId: text('user_id').references(() => users.id),
   requestedAt: integer('requested_at').notNull(),
   status: text('status', { enum: ['claimed', 'accepted', 'uncertain'] }).notNull(),
   providerMessageId: text('provider_message_id'),
