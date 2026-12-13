@@ -122,6 +122,7 @@ import { deactivateAccount } from '../../server/services/auth/deactivate-account
 import { changePassword } from '../../server/services/auth/change-password'
 import { changePhone } from '../../server/services/auth/change-phone'
 import { issueInvitationEmail } from '../../server/services/auth/issue-invitation-email'
+import { authorizeInvitationEmailRetry } from '../../server/services/auth/authorize-invitation-email-retry'
 import { readInvitationEmailDelivery } from '../../server/services/notifications/read-invitation-email-delivery'
 import { readPasswordResetEmailDelivery } from '../../server/services/notifications/read-password-reset-email-delivery'
 import { inviteAccount } from '../../server/services/auth/invite-account'
@@ -2719,9 +2720,21 @@ it('allows only an active Admin session with MFA to invite a non-Admin account',
   expect(currentReceipt).toBeUndefined()
   const delivery = await readInvitationEmailDelivery(db, 1, 'all')
   expect(delivery.attempts.map(attempt => attempt.status)).toEqual(expect.arrayContaining(['accepted', 'uncertain']))
-  expect((await readInvitationEmailDelivery(db, 1, 'uncertain')).attempts).toHaveLength(1)
+  const uncertain = (await readInvitationEmailDelivery(db, 1, 'uncertain')).attempts
+  expect(uncertain).toHaveLength(1)
+  expect(uncertain[0]?.canAuthorize).toBe(1)
   expect(JSON.stringify(delivery)).not.toContain(email)
   expect(JSON.stringify(delivery)).not.toContain(emailed.userId)
+
+  expect(await replaceAccountInvitation(db.$client, sessionToken, emailed.userId)).toBeNull()
+  const attemptId = uncertain[0]?.id
+  if (!attemptId) throw new Error('Expected uncertain invitation attempt')
+  const authorization = { confirmedNotAccepted: true as const, reason: 'Brevo confirmed nonacceptance', providerEvidenceReference: 'synthetic-brevo-case' }
+  expect(await authorizeInvitationEmailRetry(db, sessionId, attemptId, authorization)).toBe(true)
+  expect(await authorizeInvitationEmailRetry(db, sessionId, attemptId, authorization)).toBe(false)
+  const authorizedReplacement = await replaceAccountInvitation(db.$client, sessionToken, emailed.userId)
+  expect(authorizedReplacement).not.toBeNull()
+  expect((await readInvitationEmailDelivery(db, 1, 'uncertain')).attempts[0]?.retryAuthorized).toBe(1)
 
   await db.update(userSessions).set({ revokedAt: Date.now() }).where(eq(userSessions.id, sessionId))
   expect(await inviteAccount(db.$client, sessionToken, {

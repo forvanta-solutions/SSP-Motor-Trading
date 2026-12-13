@@ -30,7 +30,7 @@ watch(filter, () => { page.value = 1 })
 const invitationPage = ref(1)
 const invitationFilter = ref<'all' | Attempt['status']>('uncertain')
 const { data: invitationData, status: invitationStatus, refresh: refreshInvitations } = await useFetch<{
-  attempts: Omit<Attempt, 'attemptNumber' | 'retryAuthorized' | 'canAuthorize'>[], hasNextPage: boolean
+  attempts: Omit<Attempt, 'attemptNumber'>[], hasNextPage: boolean
 }>('/api/account/invitation-email-delivery', {
   query: { page: invitationPage, status: invitationFilter }, server: false,
 })
@@ -53,6 +53,36 @@ const confirmedNotAccepted = ref(false)
 const saving = ref(false)
 const feedback = ref('')
 const errorMessage = ref('')
+const selectedInvitationAttempt = ref<string | null>(null)
+const invitationReason = ref('')
+const invitationEvidenceReference = ref('')
+const invitationConfirmedNotAccepted = ref(false)
+const invitationSaving = ref(false)
+const invitationFeedback = ref('')
+
+async function authorizeInvitationRetry() {
+  if (!selectedInvitationAttempt.value || invitationSaving.value || !invitationConfirmedNotAccepted.value
+    || !invitationReason.value.trim() || !invitationEvidenceReference.value.trim()) return
+  if (!window.confirm('Authorize a new invitation link only after Brevo confirms this attempt was not accepted?')) return
+  invitationSaving.value = true
+  invitationFeedback.value = ''
+  try {
+    await $fetch(`/api/account/invitation-email-delivery/${selectedInvitationAttempt.value}/authorize-retry`, {
+      method: 'POST', retry: 0,
+      body: { confirmedNotAccepted: true, reason: invitationReason.value, providerEvidenceReference: invitationEvidenceReference.value },
+    })
+    selectedInvitationAttempt.value = null
+    invitationReason.value = ''
+    invitationEvidenceReference.value = ''
+    invitationConfirmedNotAccepted.value = false
+    invitationFeedback.value = 'Manual replacement authorized. Issue the new link separately from Manage accounts.'
+  } catch {
+    invitationFeedback.value = 'Authorization could not be confirmed. Reload before retrying.'
+  } finally {
+    await refreshInvitations()
+    invitationSaving.value = false
+  }
+}
 
 async function authorizeRetry() {
   if (!selectedAttempt.value || saving.value || !confirmedNotAccepted.value
@@ -153,9 +183,35 @@ async function authorizeRetry() {
           <p class="text-sm text-muted">Requested {{ formatter.format(attempt.requestedAt) }} (Sri Lanka)</p>
           <p v-if="attempt.resolvedAt" class="text-sm text-muted">Resolved {{ formatter.format(attempt.resolvedAt) }} (Sri Lanka)</p>
           <p v-if="attempt.providerMessageId" class="break-all text-sm">Brevo acceptance ID: {{ attempt.providerMessageId }}</p>
+          <p v-if="attempt.retryAuthorized" class="text-sm">Manual replacement authorized</p>
+          <UButton
+            v-else-if="attempt.canAuthorize"
+            variant="outline" class="mt-2" :disabled="invitationSaving"
+            @click="selectedInvitationAttempt = attempt.id">
+            Reconcile and authorize replacement
+          </UButton>
         </UCard>
       </li>
     </ul>
+    <form v-if="selectedInvitationAttempt" class="space-y-3" @submit.prevent="authorizeInvitationRetry">
+      <h2 class="font-semibold">Invitation Brevo reconciliation</h2>
+      <p class="break-all text-sm">Attempt {{ selectedInvitationAttempt }}</p>
+      <UFormField label="Brevo case or evidence reference" required>
+        <UInput v-model="invitationEvidenceReference" :maxlength="200" required />
+      </UFormField>
+      <UFormField label="Reason" required>
+        <UTextarea v-model="invitationReason" :maxlength="500" required />
+      </UFormField>
+      <label class="flex items-start gap-2 text-sm">
+        <input v-model="invitationConfirmedNotAccepted" type="checkbox" required>
+        I confirmed with Brevo that this attempt was not accepted.
+      </label>
+      <div class="flex gap-2">
+        <UButton type="submit" :loading="invitationSaving" :disabled="invitationSaving || !invitationConfirmedNotAccepted">Authorize replacement</UButton>
+        <UButton type="button" variant="outline" :disabled="invitationSaving" @click="selectedInvitationAttempt = null">Cancel</UButton>
+      </div>
+    </form>
+    <p v-if="invitationFeedback" role="status">{{ invitationFeedback }}</p>
     <div class="flex gap-2">
       <UButton variant="outline" :disabled="invitationPage === 1" @click="invitationPage--">Previous</UButton>
       <UButton variant="outline" :disabled="!invitationData?.hasNextPage" @click="invitationPage++">Next</UButton>
