@@ -62,4 +62,11 @@ it('delivers one reminder to each active eligible user and limits reads and acti
   expect((await readNotifications(db, 'staff', 1)).notifications).toHaveLength(0)
   expect(await publishReservationReminders(db, now + 3)).toBe(0)
   expect((await readNotifications(db, 'ceo', 1)).notifications).toHaveLength(1)
+  await binding.prepare(`INSERT INTO notifications
+    (id, recipient_id, event_type, event_key, record_id, created_at)
+    VALUES ('orphan', 'staff', 'reservation_expiry_reminder', 'missing-record', 'missing', ?)`)
+    .bind(now).run()
+  expect((await readNotifications(db, 'staff', 1)).notifications).toHaveLength(0)
+  expect(await countUnreadNotifications(db, 'staff', 'staff')).toBe(0)
+  expect(await updateNotification(db, 'staff', 'orphan', 'read', now + 3)).toBe(false)
 }, 45_000)
