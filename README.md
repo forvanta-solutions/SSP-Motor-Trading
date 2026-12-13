@@ -771,3 +771,18 @@ git diff --check
 ```
 
 The integration test adds a notification whose target record does not exist. It must be absent from the list and unread badge, and its read action must fail. In the browser, check that a normal notification appears in both list and badge, then marking it read removes it from the badge. No schema migration is needed for this change.
+
+### Phase 20 password-reset retry reconciliation checks
+
+From the repository root in PowerShell, apply migration `0109` locally and run:
+
+```powershell
+npm.cmd exec -- wrangler d1 migrations apply DB --config wrangler.local.jsonc --local
+npm.cmd run lint
+npm.cmd run typecheck
+npm.cmd test -- tests/integration/redeem-invitation.spec.ts tests/unit/password-reset-email.spec.ts tests/unit/password-reset-endpoint.spec.ts
+npm.cmd run build
+git diff --check
+```
+
+With synthetic accounts and a mocked uncertain Brevo result, repeat a password-reset request. The public response must remain generic and no second email may be sent. As Admin, reconcile the attempt with Brevo, record nonacceptance evidence and a reason at `/account/email-delivery`, and authorize one later request. Confirm the authorization is audited, a later request can send one new link, and the technical page never reveals an account ID, address or token. A claimed or accepted attempt cannot be authorized; other roles cannot access the authorization endpoint. Existing historical delivery rows without an account link remain visible but cannot be authorized through this control.
