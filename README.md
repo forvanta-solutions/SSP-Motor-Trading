@@ -757,3 +757,17 @@ git diff --check
 ```
 
 With a synthetic invitation email whose acceptance is uncertain, confirm Admin cannot replace its link until Brevo confirms nonacceptance. Admin then enters an evidence reference and reason at `/account/email-delivery` and authorizes a replacement. Check the authorization is recorded once, an Admin manually replaces the link from Manage accounts, the previous link is invalid, and no email is sent automatically. A claimed or accepted attempt must not be authorized. Other roles must be denied the authorization endpoint, and the technical delivery page must not reveal recipient or account details.
+
+### Phase 20 notification visibility consistency checks
+
+From the repository root in PowerShell, run:
+
+```powershell
+npm.cmd run lint
+npm.cmd run typecheck
+npm.cmd test -- tests/integration/reservation-notifications.spec.ts tests/integration/handover-review-notifications.spec.ts tests/integration/payment-verification-notifications.spec.ts
+npm.cmd run build
+git diff --check
+```
+
+The integration test adds a notification whose target record does not exist. It must be absent from the list and unread badge, and its read action must fail. In the browser, check that a normal notification appears in both list and badge, then marking it read removes it from the badge. No schema migration is needed for this change.
