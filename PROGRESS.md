@@ -168,6 +168,7 @@ Status: Phases 1–5 complete. The implemented Phase 6 inventory flows passed lo
   - Invitation activation and email, TOTP enrollment, and password reset now accept the same opt-in remote gate and origin matching while preserving local paths. A password-reset endpoint test covers remote origin acceptance and rejection. User-run verification, remote resource provisioning and staging security acceptance remain pending.
   - Added route-level remote-origin regression tests for invitation activation, TOTP enrollment and password reset. They assert a mismatched origin is rejected before binding access and a matching origin reaches the binding prerequisite. Execution and full Phase 21 verification are pending user runs.
   - CI now also invokes a Wrangler dry run against Nuxt's generated `.output/server/wrangler.json` after the build. Local and GitHub runner results remain pending; this is a package validation step, not a deploy or remote environment acceptance.
+  - Added a non-runnable remote Wrangler binding template with placeholders and disabled remote sessions. Staging/production IDs, bucket names, hostnames, secrets, Access protection and generated-config preservation are unverified; no resource was created or deployed.
   - [ ] Relevant checks pass; commit and record evidence.
 - [ ] Phase 22: Backup/recovery
   - [ ] Acceptance: daily 03:00 SL backups, retention, encrypted offline copy, isolated restore drill

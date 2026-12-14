@@ -1,0 +1,42 @@
+// Reference only: replace every placeholder and review resource isolation before use.
+// Nuxt generates the Worker main and assets configuration during the build.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "REPLACE_WITH_ENVIRONMENT_WORKER_NAME",
+  "compatibility_date": "2026-12-08",
+  "compatibility_flags": ["no_nodejs_compat_v2"],
+  "triggers": {
+    "crons": ["*/15 * * * *", "0 0 * * *"]
+  },
+  "vars": {
+    "ENABLE_AUTH_SESSIONS": "false",
+    "AUTH_APP_ORIGIN": "https://replace.example.test",
+    "INVITATION_EMAIL_APP_ORIGIN": "https://replace.example.test",
+    "PASSWORD_RESET_EMAIL_APP_ORIGIN": "https://replace.example.test",
+    "BREVO_SENDER_EMAIL": "replace@example.test",
+    "TURNSTILE_SITE_KEY": "REPLACE_WITH_ENVIRONMENT_SITE_KEY",
+    "TURNSTILE_EXPECTED_HOSTNAME": "replace.example.test"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "REPLACE_WITH_ENVIRONMENT_DATABASE_NAME",
+      "database_id": "REPLACE_WITH_ENVIRONMENT_D1_ID",
+      "migrations_dir": "database/migrations"
+    }
+  ],
+  "r2_buckets": [
+    { "binding": "PUBLIC_FILES", "bucket_name": "REPLACE_WITH_ENVIRONMENT_PUBLIC_BUCKET" },
+    { "binding": "PRIVATE_FILES", "bucket_name": "REPLACE_WITH_ENVIRONMENT_PRIVATE_BUCKET" }
+  ],
+  "ratelimits": [
+    { "name": "INVITATION_ACTIVATION_LIMIT", "namespace_id": "REPLACE_WITH_UNIQUE_ID_1", "simple": { "limit": 5, "period": 60 } },
+    { "name": "TOTP_ENROLLMENT_LIMIT", "namespace_id": "REPLACE_WITH_UNIQUE_ID_2", "simple": { "limit": 10, "period": 60 } },
+    { "name": "LOCAL_LOGIN_LIMIT", "namespace_id": "REPLACE_WITH_UNIQUE_ID_3", "simple": { "limit": 5, "period": 60 } },
+    { "name": "PASSWORD_RESET_LIMIT", "namespace_id": "REPLACE_WITH_UNIQUE_ID_4", "simple": { "limit": 5, "period": 60 } },
+    { "name": "PUBLIC_ENQUIRY_LIMIT", "namespace_id": "REPLACE_WITH_UNIQUE_ID_5", "simple": { "limit": 5, "period": 60 } },
+    { "name": "PUBLIC_APPOINTMENT_LIMIT", "namespace_id": "REPLACE_WITH_UNIQUE_ID_6", "simple": { "limit": 5, "period": 60 } },
+    { "name": "PUBLIC_IMPORT_REQUEST_LIMIT", "namespace_id": "REPLACE_WITH_UNIQUE_ID_7", "simple": { "limit": 5, "period": 60 } },
+    { "name": "PUBLIC_IMPORT_TRACKING_LIMIT", "namespace_id": "REPLACE_WITH_UNIQUE_ID_8", "simple": { "limit": 5, "period": 60 } }
+  ]
+}
