@@ -54,10 +54,12 @@ npm.cmd run typecheck
 npm.cmd test
 npm.cmd run build
 Test-Path -LiteralPath '.output/server/index.mjs'
+Test-Path -LiteralPath '.output/server/wrangler.json'
+npm.cmd exec -- wrangler deploy --dry-run --config .output/server/wrangler.json
 git diff --check
 ```
 
-Confirm the Node version is `v24.18.0` and the Worker output check returns `True`. Once you authorize a push, inspect the GitHub Actions **CI** run for this branch and confirm every step passes. A local run does not verify GitHub's runner; do not mark CI verified until that run succeeds. This workflow never deploys the application.
+Confirm the Node version is `v24.18.0`, both Worker output checks return `True`, and Wrangler's dry run succeeds. The dry run compiles the generated Worker bundle without uploading it. Once you authorize a push, inspect the GitHub Actions **CI** run for this branch and confirm every step passes. A local run does not verify GitHub's runner; do not mark CI verified until that run succeeds. This workflow never deploys the application.
 
 ### Phase 21 deployment readiness
 

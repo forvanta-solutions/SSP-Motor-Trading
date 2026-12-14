@@ -167,6 +167,7 @@ Status: Phases 1–5 complete. The implemented Phase 6 inventory flows passed lo
   - The session gate now accepts an opt-in `ENABLE_AUTH_SESSIONS=true` with a bare HTTPS `AUTH_APP_ORIGIN`; invalid remote origins fail closed and cannot fall back to local settings. Local session configuration remains available. The user committed this initial gate at `f099a62`; no remote configuration or deployment was added.
   - Invitation activation and email, TOTP enrollment, and password reset now accept the same opt-in remote gate and origin matching while preserving local paths. A password-reset endpoint test covers remote origin acceptance and rejection. User-run verification, remote resource provisioning and staging security acceptance remain pending.
   - Added route-level remote-origin regression tests for invitation activation, TOTP enrollment and password reset. They assert a mismatched origin is rejected before binding access and a matching origin reaches the binding prerequisite. Execution and full Phase 21 verification are pending user runs.
+  - CI now also invokes a Wrangler dry run against Nuxt's generated `.output/server/wrangler.json` after the build. Local and GitHub runner results remain pending; this is a package validation step, not a deploy or remote environment acceptance.
   - [ ] Relevant checks pass; commit and record evidence.
 - [ ] Phase 22: Backup/recovery
   - [ ] Acceptance: daily 03:00 SL backups, retention, encrypted offline copy, isolated restore drill

@@ -38,4 +38,7 @@ jobs:
         run: npm run build
 
       - name: Check Worker build output
-        run: test -f .output/server/index.mjs
+        run: test -f .output/server/index.mjs && test -f .output/server/wrangler.json
+
+      - name: Validate Worker bundle without deploying
+        run: npm exec -- wrangler deploy --dry-run --config .output/server/wrangler.json
