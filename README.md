@@ -40,6 +40,25 @@ npm run build
 
 Use the Node version pinned during initialization. Configure local environment bindings and secrets using an example configuration without real credentials. Keep local, staging and production databases, buckets, secrets and email settings isolated. Never point development tools at production by default.
 
+### Phase 21 CI verification
+
+The checks-only workflow in `.github/workflows/ci.yml` uses Node `24.18.0` from `.node-version`. It runs on pushes, pull requests and manual dispatch. It installs from `package-lock.json`, then runs lint, typecheck, tests, the Nuxt Cloudflare build and a Worker output check. It has no deployment step or Cloudflare credentials.
+
+From the repository root in PowerShell, stop any running development server before a clean install, then run:
+
+```powershell
+node --version
+npm.cmd ci
+npm.cmd run lint
+npm.cmd run typecheck
+npm.cmd test
+npm.cmd run build
+Test-Path -LiteralPath '.output/server/index.mjs'
+git diff --check
+```
+
+Confirm the Node version is `v24.18.0` and the Worker output check returns `True`. Once you authorize a push, inspect the GitHub Actions **CI** run for this branch and confirm every step passes. A local run does not verify GitHub's runner; do not mark CI verified until that run succeeds. This workflow never deploys the application.
+
 Use short feature branches, small Conventional Commits, exact staged paths and local merges after checks. Deploy manually through the documented staging and production process. See Architecture for safeguards.
 
 ### Local authentication verification
