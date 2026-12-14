@@ -1,4 +1,5 @@
 import { drizzle } from 'drizzle-orm/d1'
+import { createError, defineEventHandler, getHeader, setResponseHeader, setResponseStatus } from 'h3'
 import { hasMinimumPasswordLength, passwordLinkSchema } from '../../../shared/validation/password-link'
 import { redeemPasswordReset } from '../../services/auth/redeem-password-reset'
 import { readAuthJson } from '../../utils/read-auth-json'
@@ -27,12 +28,16 @@ export default defineEventHandler(async (event) => {
     ? resolveSessionOrigin(env)
     : env.LOCAL_SESSION_ORIGIN
 
-  if (!env.DB || !env.PASSWORD_RESET_LIMIT || !origin) {
+  if (!origin) {
     throw createError({ statusCode: 503, statusMessage: 'Password reset unavailable' })
   }
 
   if (getHeader(event, 'origin') !== origin) {
     throw createError({ statusCode: 403, statusMessage: 'Invalid request origin' })
+  }
+
+  if (!env.DB || !env.PASSWORD_RESET_LIMIT) {
+    throw createError({ statusCode: 503, statusMessage: 'Password reset unavailable' })
   }
 
   const { success } = await env.PASSWORD_RESET_LIMIT.limit({ key: 'local-password-reset' })

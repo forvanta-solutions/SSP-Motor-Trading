@@ -1,4 +1,5 @@
 import { drizzle } from 'drizzle-orm/d1'
+import { createError, defineEventHandler, getHeader, readBody, setResponseHeader, setResponseStatus } from 'h3'
 import { invitationActivationSchema } from '../../../shared/validation/invitation-activation'
 import { hasMinimumPasswordLength, minimumPasswordLength } from '../../../shared/validation/password-link'
 import { redeemInvitation } from '../../services/auth/redeem-invitation'

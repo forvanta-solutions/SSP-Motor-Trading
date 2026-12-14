@@ -1,3 +1,4 @@
+import { createError, defineEventHandler } from 'h3'
 import { totpEnrollmentChallengeSchema } from '../../../../shared/validation/totp-enrollment'
 import { issueTotpEnrollmentChallenge } from '../../../services/auth/issue-totp-enrollment-challenge'
 import { readLocalTotpEnrollmentRequest } from '../../../utils/local-totp-enrollment-request'

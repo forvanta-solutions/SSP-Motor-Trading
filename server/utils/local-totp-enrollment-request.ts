@@ -1,4 +1,5 @@
 import { drizzle } from 'drizzle-orm/d1'
+import { createError, getHeader, setResponseHeader } from 'h3'
 import type { H3Event } from 'h3'
 import type { ZodType } from 'zod'
 import { importTotpEncryptionKey } from '../services/auth/totp-secret'
