@@ -163,6 +163,7 @@ Status: Phases 1–5 complete. The implemented Phase 6 inventory flows passed lo
 - [ ] Phase 21: Infrastructure and deployment
   - [ ] Acceptance: local/staging/prod separation, CI, manual deploy/migration and rollback process
   - A checks-only GitHub Actions workflow is implemented locally on `phase-21-infrastructure`. It uses `.node-version` for Node `24.18.0` and runs locked npm installation, lint, typecheck, tests, a Nuxt Cloudflare build and a Worker output check. No deploy step or Cloudflare credentials were added. User-run local checks and the first GitHub Actions run are pending.
+  - Deployment readiness review documented in `README.md`: remote resources are not provisioned in the repository; the current authentication paths are gated by local-only flags and origin settings. Staging/production configuration, remote authentication, CI runner verification, staging migration/deploy validation and the production release procedure remain pending. No remote migration or deploy was performed.
   - [ ] Relevant checks pass; commit and record evidence.
 - [ ] Phase 22: Backup/recovery
   - [ ] Acceptance: daily 03:00 SL backups, retention, encrypted offline copy, isolated restore drill

@@ -59,6 +59,14 @@ git diff --check
 
 Confirm the Node version is `v24.18.0` and the Worker output check returns `True`. Once you authorize a push, inspect the GitHub Actions **CI** run for this branch and confirm every step passes. A local run does not verify GitHub's runner; do not mark CI verified until that run succeeds. This workflow never deploys the application.
 
+### Phase 21 deployment readiness
+
+`wrangler.local.jsonc` is for local emulation only. `wrangler.jsonc` does not yet define staging or production resources. Do not run a remote migration or deploy with either file until separate environment configurations have been reviewed and provisioned. Authentication endpoints currently require `ENABLE_LOCAL_*` flags and `LOCAL_SESSION_ORIGIN`; they need a reviewed remote authentication configuration before staging can be accepted. CI also needs a successful GitHub Actions run after an authorized push.
+
+For each remote environment, record and verify its Worker name, D1 database ID and `DB` binding, separate `PUBLIC_FILES` and `PRIVATE_FILES` R2 buckets, rate-limit bindings, Turnstile hostname/keys, Brevo settings, origin and session settings, and scheduled triggers. Keep secrets out of Git. Confirm staging is protected with Cloudflare Access where required. Keep staging and production resource IDs distinct; neither may reference the local D1 ID.
+
+The manual release order is: verify CI and the intended environment; review pending migrations; validate them against staging; manually deploy and smoke-test staging; take a verified production backup before database changes; apply reviewed production migrations; manually deploy the compatible Worker; smoke-test; then record the release. If a Worker rollback is needed, check schema compatibility first. A Worker rollback does not reverse D1 migrations. Follow the authorized database recovery procedure for data restoration. These steps are a release checklist, not evidence that remote infrastructure exists or has been tested.
+
 Use short feature branches, small Conventional Commits, exact staged paths and local merges after checks. Deploy manually through the documented staging and production process. See Architecture for safeguards.
 
 ### Local authentication verification
