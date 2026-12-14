@@ -6,10 +6,13 @@ import { digestOpaqueToken } from '../../services/auth/opaque-token'
 import { createPasswordResetDelivery } from '../../services/auth/password-reset-email'
 import { passwordResetReply, requestPasswordReset } from '../../services/auth/request-password-reset'
 import { readAuthJson } from '../../utils/read-auth-json'
+import { resolveSessionOrigin } from '../../utils/local-session-request'
 
 interface LocalPasswordResetRequestEnv {
   ENABLE_LOCAL_PASSWORD_RESET_REQUEST?: string
   ENABLE_LOCAL_PASSWORD_RESET?: string
+  ENABLE_AUTH_SESSIONS?: string
+  AUTH_APP_ORIGIN?: string
   LOCAL_SESSION_ORIGIN?: string
   PASSWORD_RESET_EMAIL_APP_ORIGIN?: string
   BREVO_API_KEY?: string
@@ -24,21 +27,24 @@ export default defineEventHandler(async (event) => {
   setResponseHeader(event, 'Cache-Control', 'no-store')
   const env = event.context.cloudflare?.env as LocalPasswordResetRequestEnv | undefined
 
-  if (env?.ENABLE_LOCAL_PASSWORD_RESET_REQUEST !== 'true') {
+  if (env?.ENABLE_LOCAL_PASSWORD_RESET_REQUEST !== 'true' && env?.ENABLE_AUTH_SESSIONS !== 'true') {
     throw createError({ statusCode: 404, statusMessage: 'Not Found' })
   }
 
   const {
     DB: binding,
     PASSWORD_RESET_LIMIT: limiter,
-    LOCAL_SESSION_ORIGIN: localOrigin,
     PASSWORD_RESET_EMAIL_APP_ORIGIN: configuredOrigin,
     BREVO_API_KEY: apiKey,
   } = env
   const sender = passwordResetEmailSchema.safeParse(env.BREVO_SENDER_EMAIL)
 
-  if (env.ENABLE_LOCAL_PASSWORD_RESET !== 'true' || !binding || !limiter
-    || !localOrigin || !configuredOrigin || !apiKey?.trim() || !sender.success
+  const origin = env.ENABLE_AUTH_SESSIONS === 'true'
+    ? resolveSessionOrigin(env)
+    : env.LOCAL_SESSION_ORIGIN
+
+  if ((env.ENABLE_LOCAL_PASSWORD_RESET !== 'true' && env.ENABLE_AUTH_SESSIONS !== 'true') || !binding || !limiter
+    || !origin || !configuredOrigin || !apiKey?.trim() || !sender.success
     || typeof event.context.waitUntil !== 'function') {
     throw createError({ statusCode: 503, statusMessage: 'Password reset request unavailable' })
   }
@@ -51,11 +57,11 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 503, statusMessage: 'Password reset request unavailable' })
   }
 
-  if (appOrigin !== localOrigin) {
+  if (appOrigin !== origin) {
     throw createError({ statusCode: 503, statusMessage: 'Password reset request unavailable' })
   }
 
-  if (getHeader(event, 'origin') !== localOrigin) {
+  if (getHeader(event, 'origin') !== origin) {
     throw createError({ statusCode: 403, statusMessage: 'Invalid request origin' })
   }
 

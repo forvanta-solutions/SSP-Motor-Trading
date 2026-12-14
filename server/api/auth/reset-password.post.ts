@@ -2,9 +2,12 @@ import { drizzle } from 'drizzle-orm/d1'
 import { hasMinimumPasswordLength, passwordLinkSchema } from '../../../shared/validation/password-link'
 import { redeemPasswordReset } from '../../services/auth/redeem-password-reset'
 import { readAuthJson } from '../../utils/read-auth-json'
+import { resolveSessionOrigin } from '../../utils/local-session-request'
 
 interface LocalPasswordResetEnv {
   ENABLE_LOCAL_PASSWORD_RESET?: string
+  ENABLE_AUTH_SESSIONS?: string
+  AUTH_APP_ORIGIN?: string
   LOCAL_SESSION_ORIGIN?: string
   DB?: Parameters<typeof drizzle>[0]
   PASSWORD_RESET_LIMIT?: {
@@ -16,15 +19,19 @@ export default defineEventHandler(async (event) => {
   setResponseHeader(event, 'Cache-Control', 'no-store')
   const env = event.context.cloudflare?.env as LocalPasswordResetEnv | undefined
 
-  if (env?.ENABLE_LOCAL_PASSWORD_RESET !== 'true') {
+  if (env?.ENABLE_LOCAL_PASSWORD_RESET !== 'true' && env?.ENABLE_AUTH_SESSIONS !== 'true') {
     throw createError({ statusCode: 404, statusMessage: 'Not Found' })
   }
 
-  if (!env.DB || !env.PASSWORD_RESET_LIMIT || !env.LOCAL_SESSION_ORIGIN) {
+  const origin = env.ENABLE_AUTH_SESSIONS === 'true'
+    ? resolveSessionOrigin(env)
+    : env.LOCAL_SESSION_ORIGIN
+
+  if (!env.DB || !env.PASSWORD_RESET_LIMIT || !origin) {
     throw createError({ statusCode: 503, statusMessage: 'Password reset unavailable' })
   }
 
-  if (getHeader(event, 'origin') !== env.LOCAL_SESSION_ORIGIN) {
+  if (getHeader(event, 'origin') !== origin) {
     throw createError({ statusCode: 403, statusMessage: 'Invalid request origin' })
   }
 

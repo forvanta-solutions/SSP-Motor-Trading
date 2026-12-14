@@ -2,9 +2,12 @@ import { drizzle } from 'drizzle-orm/d1'
 import { invitationActivationSchema } from '../../../shared/validation/invitation-activation'
 import { hasMinimumPasswordLength, minimumPasswordLength } from '../../../shared/validation/password-link'
 import { redeemInvitation } from '../../services/auth/redeem-invitation'
+import { resolveSessionOrigin } from '../../utils/local-session-request'
 
 interface ActivationEnv {
   ENABLE_LOCAL_INVITATION_ACTIVATION?: string
+  ENABLE_AUTH_SESSIONS?: string
+  AUTH_APP_ORIGIN?: string
   DB?: Parameters<typeof drizzle>[0]
   INVITATION_ACTIVATION_LIMIT?: {
     limit: (input: { key: string }) => Promise<{ success: boolean }>
@@ -16,8 +19,14 @@ export default defineEventHandler(async (event) => {
 
   const env = event.context.cloudflare?.env as ActivationEnv | undefined
 
-  if (env?.ENABLE_LOCAL_INVITATION_ACTIVATION !== 'true') {
+  if (env?.ENABLE_LOCAL_INVITATION_ACTIVATION !== 'true' && env?.ENABLE_AUTH_SESSIONS !== 'true') {
     throw createError({ statusCode: 404, statusMessage: 'Not Found' })
+  }
+
+  const origin = resolveSessionOrigin(env)
+
+  if (env.ENABLE_AUTH_SESSIONS === 'true' && (!origin || getHeader(event, 'origin') !== origin)) {
+    throw createError({ statusCode: 403, statusMessage: 'Invalid request origin' })
   }
 
   if (!env.DB || !env.INVITATION_ACTIVATION_LIMIT) {

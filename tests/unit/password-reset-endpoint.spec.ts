@@ -16,7 +16,7 @@ vi.mock(import('../../server/services/auth/request-password-reset'), async (impo
 const origin = 'https://127.0.0.1:8787'
 const knownEmail = 'staff@example.test'
 
-function createLocalHandler(enabled: boolean) {
+function createLocalHandler(enabled: boolean, overrides: Record<string, unknown> = {}) {
   const background: Promise<unknown>[] = []
   const app = createApp()
   app.use(defineEventHandler((event) => {
@@ -30,6 +30,7 @@ function createLocalHandler(enabled: boolean) {
         BREVO_API_KEY: 'synthetic-test-key',
         BREVO_SENDER_EMAIL: 'accounts@example.test',
         PASSWORD_RESET_LIMIT: { limit: async () => ({ success: true }) },
+        ...overrides,
       },
     }
     event.context.waitUntil = (task: Promise<unknown>) => {
@@ -41,12 +42,12 @@ function createLocalHandler(enabled: boolean) {
 
   return {
     background,
-    request(email: string) {
+    request(email: string, requestOrigin = origin) {
       const body = JSON.stringify({ email })
       return dispatch(new Request(`${origin}/api/auth/request-password-reset`, {
         method: 'POST',
         headers: {
-          origin,
+          origin: requestOrigin,
           'content-type': 'application/json',
           'content-length': String(new TextEncoder().encode(body).byteLength),
         },
@@ -102,5 +103,24 @@ describe('local password reset endpoint', () => {
     expect(background).toHaveLength(0)
     expect(requestPasswordReset).not.toHaveBeenCalled()
     expect(createPasswordResetDelivery).not.toHaveBeenCalled()
+  })
+
+  it('accepts a configured remote origin and rejects a different origin', async () => {
+    const remoteOrigin = 'https://staging.example.test'
+    vi.mocked(createPasswordResetDelivery).mockReturnValue(vi.fn(async () => undefined))
+    vi.mocked(requestPasswordReset).mockResolvedValue(passwordResetReply)
+    const { request, background } = createLocalHandler(false, {
+      ENABLE_LOCAL_PASSWORD_RESET: 'false',
+      ENABLE_AUTH_SESSIONS: 'true',
+      AUTH_APP_ORIGIN: remoteOrigin,
+      PASSWORD_RESET_EMAIL_APP_ORIGIN: remoteOrigin,
+    })
+
+    expect((await request(knownEmail, origin)).status).toBe(403)
+    expect(background).toHaveLength(0)
+
+    expect((await request(knownEmail, remoteOrigin)).status).toBe(202)
+    await Promise.all(background)
+    expect(requestPasswordReset).toHaveBeenCalledTimes(1)
   })
 })
