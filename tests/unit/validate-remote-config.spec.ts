@@ -43,6 +43,10 @@ describe('remote configuration isolation', () => {
     expect(validateRemoteConfigs(config('staging'), config('production'))).toEqual([])
   })
 
+  it('validates staging before production resources exist', () => {
+    expect(validateRemoteConfigs(config('staging'))).toEqual([])
+  })
+
   it('rejects shared resources and rate-limit namespaces', () => {
     const staging = config('staging')
     const production = config('production')

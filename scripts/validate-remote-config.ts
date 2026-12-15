@@ -28,11 +28,13 @@ function configured(value: unknown): value is string {
     && !value.includes('replace.example.test') && !value.endsWith('-local')
 }
 
-export function validateRemoteConfigs(stagingInput: unknown, productionInput: unknown): string[] {
+export function validateRemoteConfigs(stagingInput: unknown, productionInput?: unknown): string[] {
   const errors: string[] = []
   const seen = new Map<string, string>()
+  const configs: Array<readonly ['staging' | 'production', unknown]> = [['staging', stagingInput]]
+  if (productionInput !== undefined) configs.push(['production', productionInput])
 
-  for (const [label, input] of [['staging', stagingInput], ['production', productionInput]] as const) {
+  for (const [label, input] of configs) {
     const config = record(input)
     const vars = record(config.vars)
     const worker = text(config.name)
@@ -109,13 +111,15 @@ export function validateRemoteConfigs(stagingInput: unknown, productionInput: un
     }
   }
 
-  const stagingVars = record(record(stagingInput).vars)
-  const productionVars = record(record(productionInput).vars)
-  if (stagingVars.AUTH_APP_ORIGIN === productionVars.AUTH_APP_ORIGIN) {
-    errors.push('staging and production must use different application origins')
-  }
-  if (stagingVars.TURNSTILE_SITE_KEY === productionVars.TURNSTILE_SITE_KEY) {
-    errors.push('staging and production must use different Turnstile site keys')
+  if (productionInput !== undefined) {
+    const stagingVars = record(record(stagingInput).vars)
+    const productionVars = record(record(productionInput).vars)
+    if (stagingVars.AUTH_APP_ORIGIN === productionVars.AUTH_APP_ORIGIN) {
+      errors.push('staging and production must use different application origins')
+    }
+    if (stagingVars.TURNSTILE_SITE_KEY === productionVars.TURNSTILE_SITE_KEY) {
+      errors.push('staging and production must use different Turnstile site keys')
+    }
   }
 
   return errors
@@ -129,12 +133,15 @@ function loadConfig(path: string): unknown {
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
   const [stagingPath, productionPath] = process.argv.slice(2)
-  if (!stagingPath || !productionPath) {
-    console.error('Usage: tsx scripts/validate-remote-config.ts <staging.jsonc> <production.jsonc>')
+  if (!stagingPath) {
+    console.error('Usage: tsx scripts/validate-remote-config.ts <staging.jsonc> [production.jsonc]')
     process.exitCode = 1
   } else {
     try {
-      const errors = validateRemoteConfigs(loadConfig(stagingPath), loadConfig(productionPath))
+      const errors = validateRemoteConfigs(
+        loadConfig(stagingPath),
+        productionPath ? loadConfig(productionPath) : undefined,
+      )
       if (errors.length) {
         for (const error of errors) console.error(error)
         process.exitCode = 1

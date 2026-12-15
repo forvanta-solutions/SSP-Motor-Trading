@@ -170,6 +170,7 @@ Status: Phases 1–5 complete. The implemented Phase 6 inventory flows passed lo
   - CI now also invokes a Wrangler dry run against Nuxt's generated `.output/server/wrangler.json` after the build. Local and GitHub runner results remain pending; this is a package validation step, not a deploy or remote environment acceptance.
   - Added a non-runnable remote Wrangler binding template with placeholders and disabled remote sessions. Staging/production IDs, bucket names, hostnames, secrets, Access protection and generated-config preservation are unverified; no resource was created or deployed.
   - Added a local preflight for two completed remote configurations and unit cases for separate resources, shared resources, placeholders and local settings. Tests and real environment checks are pending user verification; the preflight cannot verify Cloudflare account state or secret presence.
+  - The user confirmed that no remote D1 or R2 resources exist. Added a staging-first manual setup procedure and made the preflight accept staging alone; separate production setup remains later. No resource creation or deployment occurred. User-run tests for the updated preflight are pending.
   - [ ] Relevant checks pass; commit and record evidence.
 - [ ] Phase 22: Backup/recovery
   - [ ] Acceptance: daily 03:00 SL backups, retention, encrypted offline copy, isolated restore drill
