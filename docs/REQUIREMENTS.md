@@ -75,7 +75,7 @@ Independent representatives; optional assignment before handover. CEO or Manager
 
 ## 14. Public website and CMS
 
-Premium light English website; catalogue 12 vehicles per page, search/filter by supported vehicle attributes. Show approved published stock, incoming Coming Soon, reserved/sold labels as applicable; exclude private customer allocations, sensitive details and internal video. Public enquiries, showroom/test-drive appointments and dedicated import request; consent, Turnstile and rate limits. Appointments do not reserve; CEO/Manager/Staff confirm/reject/reschedule, manual confirmation email. CEO/Staff convert import requests into drafts. CMS version history; static FAQ; testimonials require consent; privacy/terms CEO-controlled. No signup. Public forms never expose internal records.
+Premium light English website; catalogue 12 vehicles per page, search/filter by supported vehicle attributes. Show approved published stock, incoming Coming Soon, reserved/sold labels as applicable; exclude private customer allocations, sensitive details and internal video. Public enquiries, showroom/test-drive appointments and dedicated import request; consent, Turnstile and rate limits. Appointments do not reserve; CEO/Manager/Staff confirm/reject/reschedule, manual confirmation email. CEO/Staff convert import requests into drafts. Static FAQ; testimonials require consent and content version history. No signup. Public forms never expose internal records. The home hero, home approach, privacy policy and website terms CMS workflows and pages were removed at the owner's request. Public-form consent remains required; legal review must determine the appropriate privacy notice and website terms before production.
 
 ## 15. Customer documents and references
 

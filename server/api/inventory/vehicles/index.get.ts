@@ -53,6 +53,10 @@ export default defineEventHandler(async (event) => {
     branch: branches.name,
     approvedPriceMinor: forSale ? latestPrice : sql<null>`NULL`,
     saleFinancialStatus: purpose.data ? sql<null>`NULL` : vehicleSaleFinancialStatus(sql`${vehicles.id}`),
+    canReserve: sql<number>`CASE WHEN ${vehicles.availabilityRestriction} IS NULL
+      AND ${latestPrice} IS NOT NULL
+      AND NOT EXISTS (SELECT 1 FROM ${vehicleAllocations} WHERE ${vehicleAllocations.vehicleId} = ${vehicles.id})
+      THEN 1 ELSE 0 END`,
   }).from(vehicles)
     .innerJoin(branches, eq(vehicles.branchId, branches.id))
     .where(and(branch.data ? eq(vehicles.branchId, branch.data) : undefined, term ? sql`

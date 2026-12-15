@@ -122,7 +122,6 @@ Enquiries start as **New**. CEO, Manager, and Staff can move New enquiries to **
 |---|---|---|
 | CMS content revision | page/section, title/body/media, draft/publish action | revision history; precise delegation open |
 | Testimonial | name/display text, consent evidence, visibility | consent required |
-| Privacy/terms revision | text, version, publish | CEO |
 | Shared PDF settings (proposed) | company identity, official branding, bank instructions, signatory, approved terms | CEO-approved values; snapshot at issue; not public sensitive records |
 | Generate transactional PDF | approved/eligible source, variant if applicable | six types; role checks and version preservation; statement manual |
 | Dashboard/table filters | date range, period, status, search, sort, page | authorized data only; bounded pagination; no report exports |

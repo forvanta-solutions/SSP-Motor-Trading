@@ -2,6 +2,7 @@
 import { createReservationSchema } from '../../shared/validation/reservation'
 
 const props = defineProps<{ vehicleId: string }>()
+const emit = defineEmits<{ reserved: [] }>()
 type CustomerOption = { id: string, name: string, reference: string }
 const term = ref('')
 const submittedTerm = ref('')
@@ -52,6 +53,7 @@ async function reserve() {
       retry: 0,
     })
     reference.value = result.reference
+    emit('reserved')
   } catch (error: unknown) {
     const code = error instanceof Error && 'statusCode' in error ? error.statusCode : undefined
     errorMessage.value = code === 409

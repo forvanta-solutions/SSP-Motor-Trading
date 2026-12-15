@@ -18,10 +18,10 @@ Eight milestones and 24 phases, matching diagram 30. Phase titles and deliverabl
 | 12 | Payments/refunds | stage targets, multi-installments, mixed payers, verification, transfer deduplication, refund/correction, manual statement |
 | 13 | Handovers | checklist, review/CEO approval, atomic full settlement guard, linked import completion |
 | 14 | Commissions and customer PDF completion | historical bracket policy, earned/payout/recovery, all six document variants and permissions |
-| 15 | Public website shell/CMS | premium light English pages, revisions and consent |
+| 15 | Public website shell | premium light English pages and consent; home hero/approach CMS removed by owner decision |
 | 16 | Public vehicle catalogue | 12/page, filters, correct labels, no private inventory or video |
 | 17 | Public engagement | enquiry, appointments, test-drive/import requests, Turnstile/rate limiting, confirmation email |
-| 18 | Public import tracking and content | reference+phone sanitized milestones, disable at completion, FAQ/testimonials/privacy/terms |
+| 18 | Public import tracking and content | reference+phone sanitized milestones, disable at completion, FAQ/testimonials; privacy/terms CMS removed by owner decision |
 | 19 | Five dashboards | authorized metrics, period comparisons, drill-down and operational tables; no reports |
 | 20 | Notifications and scheduled tasks | persistent 90-day notifications, 60s poll, expiry jobs, delivery status/retries, no excluded events |
 | 21 | Infrastructure and deployment | local/staging/prod separation, CI, manual deploy/migration and rollback process |

@@ -7,6 +7,7 @@ definePageMeta({ layout: 'account' })
 useSeoMeta({ title: 'Enquiry inbox', robots: 'noindex, nofollow' })
 
 const page = ref(1)
+const enquiryOpen = ref(false)
 const statusFilter = ref('all')
 const statusOptions = [
   { label: 'All statuses', value: 'all' },
@@ -42,8 +43,15 @@ async function showNewestEnquiry() {
 
 <template>
   <main class="mx-auto max-w-4xl space-y-5 px-4 py-10">
-    <h1 class="text-2xl font-semibold">Enquiry inbox</h1>
-    <InternalEnquiryForm v-if="data && !error" @saved="showNewestEnquiry" />
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <h1 class="text-2xl font-semibold">Enquiry inbox</h1>
+      <UModal v-if="data && !error" v-model:open="enquiryOpen" scrollable :dismissible="false" :close="false" title="New enquiry" :ui="{ content: 'sm:max-w-2xl' }">
+        <UButton>New enquiry</UButton>
+        <template #body>
+          <InternalEnquiryForm v-if="enquiryOpen" in-dialog @saved="showNewestEnquiry" @close="enquiryOpen = false" />
+        </template>
+      </UModal>
+    </div>
     <UFormField v-if="data && !error" label="Filter by status">
       <USelect v-model="statusFilter" :items="statusOptions" :disabled="status === 'pending'" />
     </UFormField>

@@ -95,12 +95,12 @@ Status: Phases 1–5 complete. The implemented Phase 6 inventory flows passed lo
   - [x] Verified committed work was fast-forwarded from `phase-14-commissions-documents` into local `main` at `40109aa`. No push or deployment was performed.
 ### Public website and engagement
 
-- [ ] Phase 15: Public website shell/CMS
-  - [ ] Acceptance: premium light English pages, revisions and consent
+- [ ] Owner-directed removal of the home hero, home approach, privacy and website terms CMS workflows and pages is present in the working tree. Homepage copy is static; historical migrations and tables are retained. Lint, typecheck, tests, build and browser checks for this removal have not yet been reported.
+- [ ] Phase 15: Public website shell
+  - [ ] Acceptance: premium light English pages and consent; home hero/approach editing removed by owner decision
   - The responsive public layout and SSP home page were committed at `7ab9ab1`. CEO-only home hero text revisions and explicit publication were committed at `c95377f`; the user reported migration 0091, the CMS integration test, lint, typecheck, build, and CEO draft/publish browser checks passed.
   - Shared CEO-only revision and publication flow for the home hero and "Our approach" sections was committed at `c665723`. The user reported that lint, typecheck, the CMS integration test, build, and CEO/Manager browser checks passed. Section isolation and permissions have integration assertions.
-  - Home text CMS is verified. CMS media awaits official assets; public form consent belongs with the Phase 17 forms; FAQ, testimonials, privacy, and terms are in Phase 18. These dependencies do not block the Phase 16 catalogue. Phase 15 remains open for its remaining acceptance checks.
-  - [x] Home text CMS checks passed and evidence recorded.
+  - The earlier home text CMS checks passed at the time; that workflow has since been removed by owner decision. The public homepage retains static copy. Public form consent belongs with Phase 17; FAQ and testimonials remain in Phase 18.
 - [x] Phase 16: Public vehicle catalogue
   - [x] Acceptance: 12/page, filters, correct labels, no private inventory or video
   - The first public list slice was committed at `718e29d`: sanitized approved/published stock, exclusion of active customer-specific imports, 12-item pagination, search, and a responsive catalogue page. The user reported lint, typecheck, integration test, build, and browser checks passed.
@@ -109,20 +109,20 @@ Status: Phases 1–5 complete. The implemented Phase 6 inventory flows passed lo
   - [x] Verified commits were fast-forwarded from `phase-16-public-catalogue` into local `main` at `39453b5`. No push or deployment was performed.
 - [x] Phase 17: Public engagement
   - [x] Acceptance: enquiry, appointments, test-drive/import requests, Turnstile/rate limiting, confirmation email
-  - Public enquiry submission was committed at `47feead`. The user reported migration 0092, lint, typecheck, focused tests, build, and browser checks passed. The form records consent time and a website ENQ reference in the shared inbox. Privacy policy version acknowledgement remains dependent on Phase 18 content.
+  - Public enquiry submission was committed at `47feead`. The user reported migration 0092, lint, typecheck, focused tests, build, and browser checks passed. The form records consent time and a website ENQ reference in the shared inbox. Legal review of the consent notice remains open after the privacy CMS removal.
   - Public showroom and test-drive requests were committed at `da19b85`. The user reported migration 0093, lint, typecheck, appointment tests, build, and browser checks passed. Requests use the shared ENQ inbox without allocation or automatic email.
   - Versioned CEO/Manager/Staff appointment decisions were committed at `31b2952`. The user reported migration 0094, lint, typecheck, the appointment decision test, build, and browser role/history checks passed.
   - Manual appointment confirmation email was committed at `a688373`. The user reported migration 0095, lint, typecheck, email and decision tests, build, and safe browser checks passed. Provider acceptance and uncertain results remain separate from inbox delivery; no real email was sent during implementation.
   - Public import requests were committed at `bf22883`. The user reported migration 0096, lint, typecheck, focused test, build, and browser checks passed. Submission stores an ENQ inbox record without creating an import order.
   - CEO/Staff conversion of a linked public request into a customer-specific import draft was committed at `1fcb07f`. The existing import draft form is prefilled from the request; D1 guarded creation links the source once and preserves normal import creation. The integration test covers concurrent conversion, authorization and payment terms. The user reported migration 0097, lint, typecheck, integration test, build, and CEO/Staff browser checks passed.
   - [x] Relevant checks pass; commit and record evidence. Verified Phase 17 commits were fast-forwarded into local `main` at `2966500`; no push or deployment was performed.
-  - Real Brevo delivery remains unverified; the email test uses a mock provider. Privacy policy version acknowledgement depends on Phase 18 content.
+  - Real Brevo delivery remains unverified; the email test uses a mock provider. Legal review of public consent wording remains open.
 - [ ] Phase 18: Public import tracking and content
-  - [ ] Acceptance: reference+phone sanitized milestones, disable at completion, FAQ/testimonials/privacy/terms
+  - [ ] Acceptance: reference+phone sanitized milestones, disable at completion, FAQ/testimonials; privacy/terms CMS removed by owner decision
   - Public import tracking lookup was committed at `33e4ac4` with phone normalization, Turnstile, per-IP rate limiting, and a sanitized milestone response. The lookup excludes draft, cancelled, revoked, released and completed imports. The user reported lint, typecheck, integration test, build, and browser checks passed.
   - A static public FAQ based on the existing reservation, import, appointment, tracking and handover rules was committed at `e0809a8`. The user reported lint, typecheck, build, and desktop/mobile review passed.
   - CEO-only privacy and terms revision/publication controls were committed at `018026a` with generated migration 0098. Public pages read published revisions only. The user reported migration, lint, typecheck, integration test, build, and browser checks passed. No official text is available; both pages remain unpublished.
-  - Testimonial editing and publication remain open: the user directed that delegation be decided later, and the consent evidence format has not yet been confirmed. No testimonial content was created or published. Versioned privacy acknowledgement for public forms depends on approved privacy text; the current forms still record consent time only.
+  - The earlier privacy/terms checks passed at the time; those workflows and pages have since been removed by owner decision. Migration 0098 and its database tables remain to preserve migration history. Testimonial editing and publication remain open: delegation and consent evidence are unconfirmed. Public forms still record consent time only; legal review of their notice is open.
   - Verified Phase 18 commits were fast-forwarded from `phase-18-public-tracking-content` into local `main` at `82bdd5e`. Phase 18 remains open for the content and consent dependencies above; no push or deployment was performed.
   - [ ] Relevant checks pass; commit and record evidence.
 ### Dashboards and notifications

@@ -10,6 +10,12 @@ const { data: session, status: sessionStatus } = await useFetch('/api/auth/sessi
   server: false,
 })
 const canCreate = computed(() => session.value?.role === 'ceo' || session.value?.role === 'manager')
+const page = ref(1)
+const searchInput = ref('')
+const search = ref('')
+const { data: candidates, status: candidatesStatus, error: candidatesError } = await useFetch('/api/sales/imports/candidates', {
+  key: 'sale-import-candidates', query: { page, search }, server: false,
+})
 const referenceInput = ref('')
 const reference = ref('')
 const saving = ref(false)
@@ -23,6 +29,16 @@ const { data: order, status, error, execute } = await useFetch('/api/sales/impor
   watch: false,
 })
 const settlementLabels = { customer: 'Customer', finance_company: 'Finance company', both: 'Customer and finance company' }
+
+function applySearch() {
+  page.value = 1
+  search.value = searchInput.value.trim()
+}
+
+async function selectImport(importReference: string) {
+  referenceInput.value = importReference
+  await findImport()
+}
 
 async function findImport() {
   if (!canCreate.value || saving.value || status.value === 'pending') return
@@ -71,12 +87,40 @@ async function createDraft() {
     <p v-if="sessionStatus === 'idle' || sessionStatus === 'pending'" role="status">Checking access…</p>
     <p v-else-if="!canCreate" role="alert">Sign in as CEO or Manager to create an import-linked sale.</p>
     <template v-else>
-      <form class="flex flex-wrap items-end gap-2" @submit.prevent="findImport">
-        <UFormField label="Customer import reference" :error="validationError || undefined" required>
-          <UInput v-model="referenceInput" type="search" :maxlength="24" :disabled="saving || status === 'pending'" required />
+      <form class="flex flex-wrap items-end gap-2" @submit.prevent="applySearch">
+        <UFormField label="Search customer name, customer reference, or import reference">
+          <UInput v-model="searchInput" type="search" :maxlength="150" :disabled="saving" />
         </UFormField>
-        <UButton type="submit" :loading="status === 'pending'" :disabled="saving || status === 'pending'">Find import</UButton>
+        <UButton type="submit" :disabled="saving || candidatesStatus === 'pending'">Search</UButton>
+        <UButton v-if="search" type="button" variant="ghost" @click="searchInput = ''; applySearch()">Clear</UButton>
       </form>
+      <p v-if="candidatesStatus === 'pending' || candidatesStatus === 'idle'" role="status">Loading customer imports…</p>
+      <p v-else-if="candidatesError" role="alert">Customer imports could not be loaded. Check your session and permissions.</p>
+      <template v-else-if="candidates">
+        <p v-if="!candidates.imports.length" role="status">No customer imports match this page or search.</p>
+        <ul v-else class="divide-y divide-default" aria-label="Customer imports">
+          <li v-for="item in candidates.imports" :key="item.reference" class="flex flex-wrap items-center justify-between gap-3 py-3">
+            <div>
+              <p class="font-medium">{{ item.customerName }} · {{ item.customerReference }}</p>
+              <p class="text-sm">{{ item.reference }} · {{ item.cancelled ? 'Cancelled' : item.status }}</p>
+            </div>
+            <UButton
+              v-if="item.canSelect"
+              variant="outline"
+              :disabled="saving || status === 'pending'"
+              :aria-label="`Select ${item.reference} for ${item.customerName}`"
+              @click="selectImport(item.reference)"
+            >Select import</UButton>
+            <span v-else class="text-sm text-muted">Not ready for sale</span>
+          </li>
+        </ul>
+        <nav v-if="page > 1 || candidates.hasNextPage" class="flex items-center gap-2" aria-label="Customer import pages">
+          <UButton variant="outline" :disabled="page === 1" @click="page--">Previous</UButton>
+          <span>Page {{ page }}</span>
+          <UButton variant="outline" :disabled="!candidates.hasNextPage || page >= 100_000" @click="page++">Next</UButton>
+        </nav>
+      </template>
+      <p v-if="validationError" role="alert" class="text-error">{{ validationError }}</p>
       <p v-if="notice" role="status">{{ notice }}</p>
       <p v-if="saveError" role="alert" class="text-error">{{ saveError }}</p>
       <p v-if="status === 'pending'" role="status">Loading customer import…</p>

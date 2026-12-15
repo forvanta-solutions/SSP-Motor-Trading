@@ -50,6 +50,7 @@ const importForRelease = ref<Draft | null>(null)
 const importForAgreement = ref<Draft | null>(null)
 const agreementHistoryId = ref<string | null>(null)
 const importForFinalPrice = ref<Draft | null>(null)
+const paymentImportReference = ref<string | null>(null)
 const lifecycleForm = ref<{ draft: Draft, action: 'hold' | 'resume' | 'cancel' | 'revoke-tracking' } | null>(null)
 const dateMilestoneForm = ref<{
   draft: Draft
@@ -59,7 +60,7 @@ const dateMilestoneForm = ref<{
 const hasOpenForm = computed(() => Boolean(
   draftUnderReview.value || orderForPurchase.value || importForBillOfLading.value
   || importForShipment.value || dateMilestoneForm.value || importForRelease.value
-  || importForAgreement.value || importForFinalPrice.value || lifecycleForm.value,
+  || importForAgreement.value || importForFinalPrice.value || lifecycleForm.value || paymentImportReference.value,
 ))
 const recordedVehicle = ref<{ id: string, reference: string } | null>(null)
 const decision = ref<'approve' | 'reject'>('approve')
@@ -436,6 +437,13 @@ const decisionDateFormatter = new Intl.DateTimeFormat('en-GB', {
           <p class="font-medium">{{ draft.reference }} · <span class="capitalize">{{ draft.status }}</span></p>
           <UBadge v-if="draft.heldAt !== null" color="warning" variant="subtle">On hold</UBadge>
           <p v-if="draft.customerReference" class="text-sm">Customer {{ draft.customerReference }}</p>
+          <UButton
+            v-if="session?.role === 'ceo' && draft.type === 'customer_specific' && (draft.status === 'confirmed' || draft.status === 'purchased')"
+            variant="outline"
+            :disabled="hasOpenForm"
+            :aria-label="`Payments for ${draft.reference}`"
+            @click="paymentImportReference = draft.reference"
+          >Payments</UButton>
           <div v-if="session?.role === 'ceo' && draft.type === 'customer_specific'" class="flex flex-wrap items-center gap-2">
             <UButton v-if="draft.status === 'draft'" variant="outline" :disabled="hasOpenForm" @click="importForAgreement = draft">
               {{ draft.hasSignedAgreement ? 'Upload new agreement version' : 'Upload signed agreement' }}
@@ -594,5 +602,10 @@ const decisionDateFormatter = new Intl.DateTimeFormat('en-GB', {
         <UButton variant="outline" :disabled="!data.hasNextPage || page >= 100_000" @click="page++">Next</UButton>
       </nav>
     </template>
+    <UModal :open="paymentImportReference !== null" scrollable :dismissible="false" :close="false" :title="paymentImportReference ? `Payments for ${paymentImportReference}` : 'Import payments'" :ui="{ content: 'sm:max-w-3xl' }">
+      <template #body>
+        <ImportPaymentWorkspace v-if="paymentImportReference" :key="paymentImportReference" :initial-reference="paymentImportReference" embedded @close="paymentImportReference = null" />
+      </template>
+    </UModal>
   </main>
 </template>
