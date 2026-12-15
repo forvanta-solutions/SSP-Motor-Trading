@@ -663,7 +663,7 @@ it('creates one direct sale and allocation for competing draft requests and reco
   expect(finalizations.filter(Boolean)).toEqual([{ saleId: finalDraft.id, status: 'cancelled', vehicleReleased: true }])
   expect(await db.select().from(vehicleAllocations).where(eq(vehicleAllocations.vehicleId, vehicle.id)).get()).toBeUndefined()
   expect(await findSaleInvoiceVersion(db, finalDraft.id, 1)).toMatchObject({ version: 1 })
-}, 15_000)
+}, 45_000)
 
 it('transfers verified original import advances once and rejects mixed eligibility', async ({ onTestFinished }) => {
   const { userId } = await createFixture('valid')

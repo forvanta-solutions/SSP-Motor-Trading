@@ -171,6 +171,8 @@ Status: Phases 1–5 complete. The implemented Phase 6 inventory flows passed lo
   - Added a non-runnable remote Wrangler binding template with placeholders and disabled remote sessions. Staging/production IDs, bucket names, hostnames, secrets, Access protection and generated-config preservation are unverified; no resource was created or deployed.
   - Added a local preflight for two completed remote configurations and unit cases for separate resources, shared resources, placeholders and local settings. Tests and real environment checks are pending user verification; the preflight cannot verify Cloudflare account state or secret presence.
   - The user confirmed that no remote D1 or R2 resources exist. Added a staging-first manual setup procedure and made the preflight accept staging alone; separate production setup remains later. No resource creation or deployment occurred. User-run tests for the updated preflight are pending.
+  - Added a read-only generated-Worker-config comparison with unit cases for preserved and dropped bindings. It is intended for a future completed staging config; the current binding-free build output should fail it. User-run verification is pending.
+  - The user reported a full-suite run with 285 passed and one timeout in the long direct-sale D1 integration case (`15_000` ms). Its individual timeout was raised to `45_000` ms; targeted and full reruns are pending. The result is not recorded as a passing suite.
   - [ ] Relevant checks pass; commit and record evidence.
 - [ ] Phase 22: Backup/recovery
   - [ ] Acceptance: daily 03:00 SL backups, retention, encrypted offline copy, isolated restore drill
