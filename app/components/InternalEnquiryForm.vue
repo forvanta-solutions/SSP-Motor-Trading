@@ -2,7 +2,8 @@
 import { z } from 'zod'
 import { internalEnquirySchema } from '../../shared/validation/internal-enquiry'
 
-const emit = defineEmits<{ saved: [] }>()
+defineProps<{ inDialog?: boolean }>()
+const emit = defineEmits<{ saved: [], close: [] }>()
 const channels = [
   { label: 'Walk-in', value: 'walk-in' },
   { label: 'Phone', value: 'phone' },
@@ -13,6 +14,12 @@ const fieldErrors = ref<Partial<Record<keyof typeof draft, string>>>({})
 const saving = ref(false)
 const reference = ref('')
 const errorMessage = ref('')
+
+function close() {
+  if (saving.value) return
+  if (Object.values(draft).some(value => value && value !== 'walk-in') && !window.confirm('Discard this enquiry?')) return
+  emit('close')
+}
 
 async function submitEnquiry() {
   if (saving.value) return
@@ -78,7 +85,10 @@ async function submitEnquiry() {
           <UTextarea v-model="draft.message" class="w-full" :maxlength="500" required />
         </UFormField>
       </fieldset>
-      <UButton type="submit" :loading="saving" :disabled="saving">Save enquiry</UButton>
+      <div class="flex flex-wrap gap-2">
+        <UButton type="submit" :loading="saving" :disabled="saving">Save enquiry</UButton>
+        <UButton v-if="inDialog" type="button" variant="outline" :disabled="saving" @click="close">{{ reference ? 'Close' : 'Cancel' }}</UButton>
+      </div>
       <p v-if="reference" role="status">Enquiry saved as {{ reference }}.</p>
       <p v-if="errorMessage" role="alert" class="text-error">{{ errorMessage }}</p>
     </form>

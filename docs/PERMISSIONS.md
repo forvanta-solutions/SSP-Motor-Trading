@@ -44,7 +44,6 @@ Source: [Requirements](REQUIREMENTS.md) and diagrams 04–17, 23–25. Deny by d
 | View commission details | — | Y | Y | — | O |
 | View representative leaderboard | — | Y | Y | — | Y |
 | Manage public CMS content | — | Y | P | P | — |
-| Approve privacy/terms | — | Y | — | — | — |
 | Authorize destructive recovery | — | Y | — | — | — |
 | Record/verify Representative recovery repayment | — | Y | — | — | — |
 

@@ -26,16 +26,17 @@ const cards = computed(() => data.value ? [
 </script>
 
 <template>
-  <UContainer class="space-y-8 py-6">
-    <div class="flex flex-wrap items-center justify-between gap-4">
+  <UContainer class="max-w-screen-2xl space-y-9 py-6 sm:py-9">
+    <div class="text-sm text-muted">Overview <span class="px-2">/</span> Technical dashboard</div>
+    <div class="flex flex-wrap items-end justify-between gap-5">
       <div class="space-y-2">
-        <h1 class="text-3xl font-semibold">Technical dashboard</h1>
-        <p class="text-sm text-muted">Account and session summaries for system administration.</p>
+        <h1 class="text-3xl font-semibold tracking-tight sm:text-4xl">Technical dashboard</h1>
+        <p class="text-muted">Account and session summaries for system administration.</p>
       </div>
       <UButton to="/account/accounts" variant="outline">Manage accounts</UButton>
     </div>
-    <UFormField label="Comparison period" class="max-w-44">
-      <USelect v-model="period" :items="dashboardPeriodOptions" />
+    <UFormField label="Comparison period" class="w-full sm:w-44">
+      <USelect v-model="period" :items="dashboardPeriodOptions" class="w-full" />
     </UFormField>
     <p v-if="status === 'pending'" role="status">Loading technical summary…</p>
     <div v-else-if="status === 'error'" role="alert" class="space-y-3">
@@ -43,12 +44,15 @@ const cards = computed(() => data.value ? [
       <UButton variant="outline" @click="refresh()">Retry</UButton>
     </div>
     <template v-else-if="data">
-      <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <UCard v-for="card in cards" :key="card.label">
-          <p class="text-sm text-muted">{{ card.label }}</p>
-          <p class="mt-2 text-3xl font-semibold">{{ card.value }}</p>
-        </UCard>
-      </div>
+      <section class="space-y-4" aria-labelledby="admin-accounts">
+        <h2 id="admin-accounts" class="text-xl font-semibold">Account activity</h2>
+        <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <UCard v-for="card in cards" :key="card.label">
+            <p class="text-sm text-muted">{{ card.label }}</p>
+            <p class="mt-2 text-3xl font-semibold tabular-nums text-primary">{{ card.value }}</p>
+          </UCard>
+        </div>
+      </section>
       <DashboardPeriodComparison
         heading="Account activations" :period-days="Number(period)"
         :current="data.activationComparison.currentPeriod"
