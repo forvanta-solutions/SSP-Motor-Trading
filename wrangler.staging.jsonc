@@ -1,0 +1,36 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "ssp-motor-trading-staging",
+  "compatibility_date": "2026-12-08",
+  "compatibility_flags": ["no_nodejs_compat_v2"],
+  "triggers": { "crons": ["*/15 * * * *", "0 0 * * *"] },
+  "vars": {
+    "ENABLE_AUTH_SESSIONS": "false",
+    "AUTH_APP_ORIGIN": "https://ssp-motor-trading-staging.forvanta-solutions.workers.dev",
+    "INVITATION_EMAIL_APP_ORIGIN": "https://ssp-motor-trading-staging.forvanta-solutions.workers.dev",
+    "PASSWORD_RESET_EMAIL_APP_ORIGIN": "https://ssp-motor-trading-staging.forvanta-solutions.workers.dev",
+    "TURNSTILE_SITE_KEY": "0x4AAAAAAGyVG_OxCAggP68Y",
+    "TURNSTILE_EXPECTED_HOSTNAME": "ssp-motor-trading-staging.forvanta-solutions.workers.dev"
+  },
+  "d1_databases": [{
+    "binding": "DB",
+    "database_name": "ssp-db-staging",
+    "database_id": "36a54671-dbbb-46e2-b108-ca267704cfb0",
+    "migrations_dir": "database/migrations",
+    "remote": true
+  }],
+  "r2_buckets": [
+    { "binding": "PUBLIC_FILES", "bucket_name": "ssp-public-files-staging", "remote": true },
+    { "binding": "PRIVATE_FILES", "bucket_name": "ssp-private-files-staging", "remote": true }
+  ],
+  "ratelimits": [
+    { "name": "INVITATION_ACTIVATION_LIMIT", "namespace_id": "501", "simple": { "limit": 5, "period": 60 } },
+    { "name": "TOTP_ENROLLMENT_LIMIT", "namespace_id": "502", "simple": { "limit": 10, "period": 60 } },
+    { "name": "LOCAL_LOGIN_LIMIT", "namespace_id": "503", "simple": { "limit": 5, "period": 60 } },
+    { "name": "PASSWORD_RESET_LIMIT", "namespace_id": "504", "simple": { "limit": 5, "period": 60 } },
+    { "name": "PUBLIC_ENQUIRY_LIMIT", "namespace_id": "505", "simple": { "limit": 5, "period": 60 } },
+    { "name": "PUBLIC_APPOINTMENT_LIMIT", "namespace_id": "506", "simple": { "limit": 5, "period": 60 } },
+    { "name": "PUBLIC_IMPORT_REQUEST_LIMIT", "namespace_id": "507", "simple": { "limit": 5, "period": 60 } },
+    { "name": "PUBLIC_IMPORT_TRACKING_LIMIT", "namespace_id": "508", "simple": { "limit": 5, "period": 60 } }
+  ]
+}
