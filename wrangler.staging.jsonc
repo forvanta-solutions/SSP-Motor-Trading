@@ -5,7 +5,7 @@
   "compatibility_flags": ["no_nodejs_compat_v2"],
   "triggers": { "crons": ["*/15 * * * *", "0 0 * * *"] },
   "vars": {
-    "ENABLE_AUTH_SESSIONS": "false",
+    "ENABLE_AUTH_SESSIONS": "true",
     "AUTH_APP_ORIGIN": "https://ssp-motor-trading-staging.forvanta-solutions.workers.dev",
     "INVITATION_EMAIL_APP_ORIGIN": "https://ssp-motor-trading-staging.forvanta-solutions.workers.dev",
     "PASSWORD_RESET_EMAIL_APP_ORIGIN": "https://ssp-motor-trading-staging.forvanta-solutions.workers.dev",
