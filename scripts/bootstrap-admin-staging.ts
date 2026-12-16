@@ -66,7 +66,8 @@ async function main() {
 
 try {
   await main()
-} catch {
-  console.error('Staging Admin setup failed. Check the input, staging config and remote migrations.')
+} catch (error) {
+  const message = error instanceof Error ? error.message : 'Unknown error'
+  console.error(`Staging Admin setup failed: ${message.replace(/(?:[0-9a-f]{64}|Bearer\s+\S+)/gi, '[redacted]')}`)
   process.exitCode = 1
 }
