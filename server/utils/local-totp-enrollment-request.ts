@@ -4,6 +4,7 @@ import type { H3Event } from 'h3'
 import type { ZodType } from 'zod'
 import { importTotpEncryptionKey } from '../services/auth/totp-secret'
 import { readAuthJson } from './read-auth-json'
+import { clientIpKey } from './client-rate-limit-key'
 import { resolveSessionOrigin } from './local-session-request'
 
 interface TotpEnrollmentEnv {
@@ -40,7 +41,7 @@ export async function readLocalTotpEnrollmentRequest<Input>(
     throw createError({ statusCode: 503, statusMessage: 'TOTP enrollment unavailable' })
   }
 
-  const { success } = await env.TOTP_ENROLLMENT_LIMIT.limit({ key: 'local-totp-enrollment' })
+  const { success } = await env.TOTP_ENROLLMENT_LIMIT.limit({ key: clientIpKey(event, 'totp-enrollment') })
 
   if (!success) {
     throw createError({ statusCode: 429, statusMessage: 'Too many enrollment attempts' })

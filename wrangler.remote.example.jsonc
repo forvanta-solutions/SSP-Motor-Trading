@@ -37,6 +37,7 @@
     { "name": "PUBLIC_ENQUIRY_LIMIT", "namespace_id": "REPLACE_WITH_UNIQUE_ID_5", "simple": { "limit": 5, "period": 60 } },
     { "name": "PUBLIC_APPOINTMENT_LIMIT", "namespace_id": "REPLACE_WITH_UNIQUE_ID_6", "simple": { "limit": 5, "period": 60 } },
     { "name": "PUBLIC_IMPORT_REQUEST_LIMIT", "namespace_id": "REPLACE_WITH_UNIQUE_ID_7", "simple": { "limit": 5, "period": 60 } },
-    { "name": "PUBLIC_IMPORT_TRACKING_LIMIT", "namespace_id": "REPLACE_WITH_UNIQUE_ID_8", "simple": { "limit": 5, "period": 60 } }
+    { "name": "PUBLIC_IMPORT_TRACKING_LIMIT", "namespace_id": "REPLACE_WITH_UNIQUE_ID_8", "simple": { "limit": 5, "period": 60 } },
+    { "name": "LOGIN_IP_LIMIT", "namespace_id": "REPLACE_WITH_UNIQUE_ID_9", "simple": { "limit": 30, "period": 60 } }
   ]
 }

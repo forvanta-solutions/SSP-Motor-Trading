@@ -3,6 +3,7 @@ import { createError, defineEventHandler, getHeader, readBody, setResponseHeader
 import { invitationActivationSchema } from '../../../shared/validation/invitation-activation'
 import { hasMinimumPasswordLength, minimumPasswordLength } from '../../../shared/validation/password-link'
 import { redeemInvitation } from '../../services/auth/redeem-invitation'
+import { clientIpKey } from '../../utils/client-rate-limit-key'
 import { resolveSessionOrigin } from '../../utils/local-session-request'
 
 interface ActivationEnv {
@@ -34,7 +35,7 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 503, statusMessage: 'Activation unavailable' })
   }
 
-  const { success } = await env.INVITATION_ACTIVATION_LIMIT.limit({ key: 'local-activation' })
+  const { success } = await env.INVITATION_ACTIVATION_LIMIT.limit({ key: clientIpKey(event, 'activation') })
 
   if (!success) {
     throw createError({ statusCode: 429, statusMessage: 'Too many activation attempts' })

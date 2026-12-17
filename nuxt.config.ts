@@ -1,3 +1,21 @@
+import { readFileSync } from 'node:fs'
+import ts from 'typescript'
+import { validateRemoteConfigs } from './scripts/validate-remote-config'
+
+if (process.env.SSP_BUILD_TARGET && process.env.SSP_BUILD_TARGET !== 'staging') {
+  throw new Error('Unknown SSP build target.')
+}
+
+const stagingConfig = process.env.SSP_BUILD_TARGET === 'staging'
+  ? ts.parseConfigFileTextToJson('wrangler.staging.jsonc', readFileSync('wrangler.staging.jsonc', 'utf8'))
+  : null
+
+if (stagingConfig?.error) throw new Error('The staging Wrangler config could not be parsed.')
+if (stagingConfig) {
+  const errors = validateRemoteConfigs(stagingConfig.config)
+  if (errors.length) throw new Error(`Staging Wrangler config is incomplete: ${errors.join('; ')}`)
+}
+
 export default defineNuxtConfig({
   compatibilityDate: '2026-12-08',
   modules: ['@nuxt/ui', '@nuxt/eslint'],
@@ -5,6 +23,38 @@ export default defineNuxtConfig({
 
   ui: {
     colorMode: false,
+  },
+
+  // Resolve Geist from the installed @fontsource package so builds never depend on font CDNs.
+  fonts: {
+    families: [{ name: 'Geist', provider: 'npm' }],
+  },
+
+  routeRules: {
+    '/**': {
+      headers: {
+        'Content-Security-Policy': [
+          "default-src 'self'",
+          // Nuxt hydration payloads are inline scripts; Turnstile loads from Cloudflare.
+          "script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com",
+          "style-src 'self' 'unsafe-inline'",
+          "img-src 'self' data: blob:",
+          "font-src 'self' data:",
+          // Nuxt Icon falls back to the Iconify API when an icon is not bundled.
+          "connect-src 'self' https://api.iconify.design https://api2.iconify.design",
+          'frame-src https://challenges.cloudflare.com',
+          "frame-ancestors 'none'",
+          "base-uri 'self'",
+          "form-action 'self'",
+          "object-src 'none'",
+        ].join('; '),
+        'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
+        'X-Content-Type-Options': 'nosniff',
+        'X-Frame-Options': 'DENY',
+        'Referrer-Policy': 'strict-origin-when-cross-origin',
+        'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=()',
+      },
+    },
   },
 
   // Public company details and finance rates. Override per environment with
@@ -22,6 +72,7 @@ export default defineNuxtConfig({
     cloudflare: {
       deployConfig: true,
       nodeCompat: true,
+      ...(stagingConfig ? { wrangler: stagingConfig.config } : {}),
     },
   },
 })

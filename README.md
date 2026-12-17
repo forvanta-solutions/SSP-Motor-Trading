@@ -71,6 +71,8 @@ For each remote environment, record and verify its Worker name, D1 database ID a
 
 `wrangler.remote.example.jsonc` is a non-runnable binding checklist with deliberate placeholders. Create distinct staging and production configurations only after provisioning; use production logical D1 name `ssp-db` and a separate staging database. Give each rate-limit binding a unique positive numeric namespace ID across the Cloudflare account so staging and production do not share counters. Keep `ENABLE_AUTH_SESSIONS` false until remote authentication and environment checks pass. Set `BREVO_API_KEY`, `TURNSTILE_SECRET` and `TOTP_ENCRYPTION_KEY` as environment-specific secrets outside Git. After completing a configuration, build and inspect Nuxt's generated `.output/server/wrangler.json` to confirm every required binding survived generation before any manual remote action.
 
+The reviewed `wrangler.staging.jsonc` now names the isolated staging resources and public Turnstile site key. Use `$env:SSP_BUILD_TARGET = 'staging'` before `npm.cmd run build` so Nitro generates a Worker config with those bindings; clear the variable afterward. The staging Admin bootstrap script accepts only a synthetic `@example.test` account, checks the staging Worker name and D1 UUID, and saves its one-time activation token under ignored `.wrangler/`. Run it only after remote staging migrations, with `npm.cmd exec -- tsx scripts/bootstrap-admin-staging.ts .wrangler/first-admin-staging.json`. Do not put the token, Turnstile secret or TOTP encryption key in Git or command output. No Brevo sender is configured for the initial staging walkthrough.
+
 After a real staging configuration exists, run `npm.cmd exec -- tsx scripts/validate-remote-config.ts <staging-config.jsonc>` from the repository root. Add `<production-config.jsonc>` once production is configured to check cross-environment separation. The preflight rejects placeholders, local D1 IDs/settings, missing bindings, shared D1/R2 resources or rate-limit namespaces, and mismatched account email/Turnstile origins. It reads configuration files only; it does not contact Cloudflare or prove that the resources exist. The example template intentionally fails this check.
 
 #### Manual staging setup, when resource creation is authorized
@@ -84,6 +86,14 @@ After a real staging configuration exists, run `npm.cmd exec -- tsx scripts/vali
 The manual release order is: verify CI and the intended environment; review pending migrations; validate them against staging; manually deploy and smoke-test staging; take a verified production backup before database changes; apply reviewed production migrations; manually deploy the compatible Worker; smoke-test; then record the release. If a Worker rollback is needed, check schema compatibility first. A Worker rollback does not reverse D1 migrations. Follow the authorized database recovery procedure for data restoration. These steps are a release checklist, not evidence that remote infrastructure exists or has been tested.
 
 Use short feature branches, small Conventional Commits, exact staged paths and local merges after checks. Deploy manually through the documented staging and production process. See Architecture for safeguards.
+
+### Launch hardening notes
+
+- **Workers plan.** Password hashing runs 6 × 100,000 PBKDF2-SHA256 rounds to respect the Workers WebCrypto iteration cap. That work exceeds the Workers Free plan's 10 ms CPU limit, so staging and production must run on Workers Paid. Hashes in the old single-call `pbkdf2-sha256-v1` format cannot be verified on Workers; reset those accounts' passwords instead.
+- **Invitations.** `SYNTHETIC_ACCOUNTS_ONLY=true` (set in the local and staging configs) restricts invitations to `@example.test` accounts. Leave it unset in production so real staff can be invited.
+- **Rate limits.** Sign-in is limited per client IP (`LOGIN_IP_LIMIT`, 30/min) and per username (`LOCAL_LOGIN_LIMIT`, 5/min). Activation, password reset, reset requests and TOTP enrollment are limited per client IP. No limiter uses a single shared key, so one caller cannot lock out everyone.
+- **Security headers.** `nuxt.config.ts` sets CSP, HSTS, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy` and `nosniff` on every response. Check the browser console on staging after changing third-party scripts.
+- **Fonts.** Geist is bundled from `@fontsource/geist`, so builds need no font CDN.
 
 ### Local authentication verification
 

@@ -6,6 +6,7 @@ import { digestOpaqueToken } from '../../services/auth/opaque-token'
 import { createPasswordResetDelivery } from '../../services/auth/password-reset-email'
 import { passwordResetReply, requestPasswordReset } from '../../services/auth/request-password-reset'
 import { readAuthJson } from '../../utils/read-auth-json'
+import { clientIpKey } from '../../utils/client-rate-limit-key'
 import { resolveSessionOrigin } from '../../utils/local-session-request'
 
 interface LocalPasswordResetRequestEnv {
@@ -65,7 +66,7 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 403, statusMessage: 'Invalid request origin' })
   }
 
-  const { success } = await limiter.limit({ key: 'local-reset-request' })
+  const { success } = await limiter.limit({ key: clientIpKey(event, 'reset-request') })
 
   if (!success) {
     throw createError({ statusCode: 429, statusMessage: 'Too many password reset requests' })

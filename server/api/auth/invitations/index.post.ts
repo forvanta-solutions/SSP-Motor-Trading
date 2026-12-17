@@ -1,14 +1,19 @@
 import { accountInvitationSchema } from '../../../../shared/validation/account-invitation'
 import { inviteAccount } from '../../../services/auth/invite-account'
 import { requireLocalInvitationAdmin } from '../../../utils/local-admin-invitation-request'
+import { isInvitationEmailAllowed } from '../../../utils/invitation-email-policy'
 import { readAuthJson } from '../../../utils/read-auth-json'
 
 export default defineEventHandler(async (event) => {
   const { binding, token } = await requireLocalInvitationAdmin(event)
   const parsed = accountInvitationSchema.safeParse(await readAuthJson(event))
 
-  if (!parsed.success || !parsed.data.email.endsWith('@example.test')) {
-    throw createError({ statusCode: 400, statusMessage: 'Provide a valid synthetic invitation' })
+  if (!parsed.success) {
+    throw createError({ statusCode: 400, statusMessage: 'Provide valid account details' })
+  }
+
+  if (!isInvitationEmailAllowed(event.context.cloudflare?.env, parsed.data.email)) {
+    throw createError({ statusCode: 400, statusMessage: 'This environment only accepts @example.test accounts' })
   }
 
   const invitation = await inviteAccount(binding, token, parsed.data).catch((error: unknown) => {

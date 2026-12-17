@@ -4,7 +4,7 @@ import { validateRemoteConfigs } from '../../scripts/validate-remote-config'
 const names = [
   'INVITATION_ACTIVATION_LIMIT', 'TOTP_ENROLLMENT_LIMIT', 'LOCAL_LOGIN_LIMIT',
   'PASSWORD_RESET_LIMIT', 'PUBLIC_ENQUIRY_LIMIT', 'PUBLIC_APPOINTMENT_LIMIT',
-  'PUBLIC_IMPORT_REQUEST_LIMIT', 'PUBLIC_IMPORT_TRACKING_LIMIT',
+  'PUBLIC_IMPORT_REQUEST_LIMIT', 'PUBLIC_IMPORT_TRACKING_LIMIT', 'LOGIN_IP_LIMIT',
 ]
 
 function config(label: 'staging' | 'production') {

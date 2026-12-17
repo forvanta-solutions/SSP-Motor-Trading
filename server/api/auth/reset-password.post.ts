@@ -3,6 +3,7 @@ import { createError, defineEventHandler, getHeader, setResponseHeader, setRespo
 import { hasMinimumPasswordLength, passwordLinkSchema } from '../../../shared/validation/password-link'
 import { redeemPasswordReset } from '../../services/auth/redeem-password-reset'
 import { readAuthJson } from '../../utils/read-auth-json'
+import { clientIpKey } from '../../utils/client-rate-limit-key'
 import { resolveSessionOrigin } from '../../utils/local-session-request'
 
 interface LocalPasswordResetEnv {
@@ -40,7 +41,7 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 503, statusMessage: 'Password reset unavailable' })
   }
 
-  const { success } = await env.PASSWORD_RESET_LIMIT.limit({ key: 'local-password-reset' })
+  const { success } = await env.PASSWORD_RESET_LIMIT.limit({ key: clientIpKey(event, 'password-reset') })
 
   if (!success) {
     throw createError({ statusCode: 429, statusMessage: 'Too many password reset attempts' })
