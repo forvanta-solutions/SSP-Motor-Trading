@@ -33,6 +33,11 @@ const availabilityLabels = {
         <h1 class="text-4xl font-semibold tracking-tight">{{ vehicle.title }}</h1>
         <div class="flex flex-wrap items-center gap-4">
           <p class="text-xl font-semibold">LKR {{ formatLkrMinorUnits(vehicle.priceMinor) }}</p>
+          <NuxtLink
+            :to="{ path: '/finance', query: { price: formatLkrMinorUnits(vehicle.priceMinor) } }"
+            class="text-sm font-semibold underline underline-offset-4">
+            Estimate finance payments
+          </NuxtLink>
           <UBadge color="neutral" variant="subtle">{{ availabilityLabels[vehicle.availability] }}</UBadge>
           <span v-if="vehicle.negotiable" class="text-sm">Negotiable, subject to approval</span>
           <NuxtLink :to="`/enquire?vehicle=${vehicle.reference}`" class="text-sm font-semibold underline">Enquire about this vehicle</NuxtLink>
