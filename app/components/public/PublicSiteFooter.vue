@@ -14,6 +14,7 @@ const explore = [
   { label: 'Track vehicle', to: '/track-import' },
   { label: 'Book a visit', to: '/appointments/request' },
   { label: 'Request an import', to: '/import-request' },
+  { label: 'About SSP', to: '/about' },
   { label: 'Questions and answers', to: '/faq' },
 ]
 </script>

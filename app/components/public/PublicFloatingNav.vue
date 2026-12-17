@@ -6,6 +6,7 @@ const leftLinks = [
   { label: 'Home', to: '/' },
   { label: 'Vehicles', to: '/vehicles' },
   { label: 'Finance', to: '/finance' },
+  { label: 'About', to: '/about' },
 ]
 const rightLinks = [
   { label: 'Track vehicle', to: '/track-import' },

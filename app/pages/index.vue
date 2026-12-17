@@ -246,7 +246,7 @@ const services = [
         <p class="mb-1.5 text-[13px] font-semibold tracking-[0.14em] text-ssp-red uppercase">About SSP</p>
         <h2 id="about-title" class="font-display text-4xl font-bold tracking-tight">A considered approach to finding your vehicle.</h2>
         <p class="mt-3 text-ssp-muted">Explore current listings, understand the details, then connect with our team when you are ready to take the next step.</p>
-        <NuxtLink to="/contact" class="mt-4 inline-block font-semibold underline underline-offset-4">Discover SSP <span aria-hidden="true">→</span></NuxtLink>
+        <NuxtLink to="/about" class="mt-4 inline-block font-semibold underline underline-offset-4">Discover SSP <span aria-hidden="true">→</span></NuxtLink>
       </div>
       <div class="overflow-hidden rounded-[28px] bg-black p-8">
         <img src="/brand/ssp-logo.webp" srcset="/brand/ssp-logo.webp 1x, /brand/ssp-logo@2x.webp 2x" alt="SSP Motor Trading" width="560" height="265" loading="lazy" class="mx-auto h-auto w-full max-w-md">
