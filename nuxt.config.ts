@@ -77,7 +77,13 @@ export default defineNuxtConfig({
   // NUXT_PUBLIC_COMPANY_ADDRESS, NUXT_PUBLIC_COMPANY_HOURS and NUXT_PUBLIC_FINANCE_TERMS (JSON).
   runtimeConfig: {
     public: {
-      company: { phone: '', whatsapp: '', email: '', address: '', hours: '' },
+      company: {
+        phone: '+94 70 686 8788',
+        whatsapp: '+94 70 686 8788',
+        email: 'sspmotors.support@gmail.com',
+        address: '96 Kandy - Colombo Rd, Sri Lanka',
+        hours: 'Open every day, 8 AM to 10 PM',
+      },
       financeTerms: [] as Array<{ id: string, label: string, months: number | null, monthlyPer100k: string }>,
     },
   },
