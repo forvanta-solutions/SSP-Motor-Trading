@@ -1,3 +1,13 @@
+<script setup lang="ts">
+// Link previews on WhatsApp, Facebook and Google use the SSP logo.
+useSeoMeta({
+  ogSiteName: 'SSP Motor Trading',
+  ogType: 'website',
+  ogImage: `${useRequestURL().origin}/brand/og-image.jpg`,
+  twitterCard: 'summary_large_image',
+})
+</script>
+
 <template>
   <div class="min-h-screen bg-white font-public text-ssp-ink">
     <NuxtLoadingIndicator color="#d4192c" :height="3" />

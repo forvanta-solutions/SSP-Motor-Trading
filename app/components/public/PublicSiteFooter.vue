@@ -19,10 +19,12 @@ const explore = [
 </script>
 
 <template>
-  <footer class="bg-ssp-ink text-[#c3c7cc]">
+  <footer class="bg-black text-[#c3c7cc]">
     <div class="mx-auto grid max-w-[1200px] gap-8 px-6 pt-12 pb-7 sm:grid-cols-2 lg:grid-cols-4">
       <div class="flex flex-col gap-3">
-        <SspWordmark tone="light" class="self-start" />
+        <NuxtLink to="/" class="self-start" aria-label="SSP Motor Trading home">
+          <img src="/brand/ssp-logo.webp" srcset="/brand/ssp-logo.webp 1x, /brand/ssp-logo@2x.webp 2x" alt="SSP Motor Trading" width="240" height="114" loading="lazy" class="h-auto w-[240px]">
+        </NuxtLink>
         <p class="text-sm leading-relaxed">Vehicle import, sales and finance.</p>
       </div>
       <nav aria-label="Footer" class="flex flex-col gap-2 text-sm">

@@ -38,3 +38,23 @@
 @media (prefers-reduced-motion: reduce) {
   .ssp-spin, .ssp-sweep, .ssp-skeleton { animation: none; }
 }
+
+/* Home hero: cut-out cars drive in from the right, hold, then leave to the left (v1 behaviour). */
+.ssp-hero-watermark { animation: ssp-fade-in 0.9s ease-out both; }
+.ssp-hero-image { animation: ssp-car-enter 1.05s 0.12s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.ssp-hero-visual.hero-phase-enter .ssp-hero-image { animation: ssp-car-enter 0.8s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.ssp-hero-visual.hero-phase-exit .ssp-hero-image { animation: ssp-car-exit 0.8s cubic-bezier(0.7, 0, 0.84, 0) both; }
+.ssp-hero-visual.is-motion-paused .ssp-hero-image { animation-play-state: paused; }
+.ssp-hero-search { animation: ssp-rise-in 0.6s 0.3s ease-out both; }
+.ssp-marquee-track { animation: ssp-marquee 60s linear infinite; }
+.ssp-marquee:hover .ssp-marquee-track,
+.ssp-marquee:focus-within .ssp-marquee-track,
+.ssp-marquee.is-paused .ssp-marquee-track { animation-play-state: paused; }
+@keyframes ssp-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ssp-rise-in { from { opacity: 0; translate: 0 8px; } to { opacity: 1; translate: 0 0; } }
+@keyframes ssp-car-enter { from { opacity: 0; translate: 115vw 0; } to { opacity: 1; translate: 0 0; } }
+@keyframes ssp-car-exit { from { opacity: 1; translate: 0 0; } to { opacity: 0; translate: -115vw 0; } }
+@keyframes ssp-marquee { to { transform: translateX(-50%); } }
+@media (prefers-reduced-motion: reduce) {
+  .ssp-hero-watermark, .ssp-hero-image, .ssp-hero-search, .ssp-marquee-track { animation: none !important; }
+}

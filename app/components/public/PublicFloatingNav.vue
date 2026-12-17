@@ -37,7 +37,7 @@ watch(() => route.fullPath, () => { menuOpen.value = false })
         </nav>
 
         <NuxtLink to="/" aria-label="SSP Motor Trading home" class="flex shrink-0 items-center py-1">
-          <SspWordmark />
+          <img src="/brand/ssp-logo-cutout.webp" srcset="/brand/ssp-logo-cutout.webp 1x, /brand/ssp-logo-cutout@2x.webp 2x" alt="SSP Motor Trading" width="200" height="85" fetchpriority="high" class="h-11 w-auto sm:h-14">
         </NuxtLink>
 
         <div class="hidden flex-1 items-center justify-end gap-7 text-[15px] font-medium lg:flex">
