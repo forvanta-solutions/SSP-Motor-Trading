@@ -1,4 +1,5 @@
 import type { drizzle } from 'drizzle-orm/d1'
+import { importMilestones } from '../../../shared/imports/milestones'
 
 type Database = ReturnType<typeof drizzle>
 
@@ -16,15 +17,7 @@ type TrackingRow = {
   branchArrived: number
 }
 
-const milestones = [
-  ['confirmed', 'Import order confirmed'],
-  ['purchased', 'Vehicle purchased'],
-  ['billOfLadingApproved', 'Shipping document approved'],
-  ['shipped', 'Vehicle shipped'],
-  ['arrivedInSriLanka', 'Arrived in Sri Lanka'],
-  ['customsCleared', 'Customs cleared'],
-  ['branchArrived', 'Arrived at SSP branch'],
-] as const
+const milestones = importMilestones
 
 export async function readPublicImportTracking(db: Database, reference: string, phone: string) {
   const row = await db.$client.prepare(`
