@@ -87,6 +87,14 @@ The manual release order is: verify CI and the intended environment; review pend
 
 Use short feature branches, small Conventional Commits, exact staged paths and local merges after checks. Deploy manually through the documented staging and production process. See Architecture for safeguards.
 
+### Launch hardening notes
+
+- **Workers plan.** Password hashing runs 6 × 100,000 PBKDF2-SHA256 rounds to respect the Workers WebCrypto iteration cap. That work exceeds the Workers Free plan's 10 ms CPU limit, so staging and production must run on Workers Paid. Hashes in the old single-call `pbkdf2-sha256-v1` format cannot be verified on Workers; reset those accounts' passwords instead.
+- **Invitations.** `SYNTHETIC_ACCOUNTS_ONLY=true` (set in the local and staging configs) restricts invitations to `@example.test` accounts. Leave it unset in production so real staff can be invited.
+- **Rate limits.** Sign-in is limited per client IP (`LOGIN_IP_LIMIT`, 30/min) and per username (`LOCAL_LOGIN_LIMIT`, 5/min). Activation, password reset, reset requests and TOTP enrollment are limited per client IP. No limiter uses a single shared key, so one caller cannot lock out everyone.
+- **Security headers.** `nuxt.config.ts` sets CSP, HSTS, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy` and `nosniff` on every response. Check the browser console on staging after changing third-party scripts.
+- **Fonts.** Geist is bundled from `@fontsource/geist`, so builds need no font CDN.
+
 ### Local authentication verification
 
 From the repository root in PowerShell, apply local migrations, build the Worker, and start it over HTTPS:
