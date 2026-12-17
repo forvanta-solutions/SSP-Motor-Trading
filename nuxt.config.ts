@@ -21,13 +21,28 @@ export default defineNuxtConfig({
   modules: ['@nuxt/ui', '@nuxt/eslint'],
   css: ['~/assets/css/main.css'],
 
+  app: {
+    head: {
+      link: [
+        { rel: 'icon', href: '/favicon.ico', sizes: '48x48' },
+        { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' },
+      ],
+      meta: [{ name: 'theme-color', content: '#000000' }],
+    },
+  },
+
   ui: {
     colorMode: false,
   },
 
   // Resolve Geist from the installed @fontsource package so builds never depend on font CDNs.
   fonts: {
-    families: [{ name: 'Geist', provider: 'npm' }],
+    families: [
+      { name: 'Geist', provider: 'npm' },
+      // Public website type: Inter for text, Archivo for headings and the SSP wordmark.
+      { name: 'Inter', provider: 'npm', weights: [400, 500, 600, 700] },
+      { name: 'Archivo', provider: 'npm', weights: [600, 700, 800, 900], styles: ['normal', 'italic'] },
+    ],
   },
 
   routeRules: {
