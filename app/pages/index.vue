@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatLkrMinorUnits } from '../../shared/money/lkr'
+import { formatLkrForDisplay } from '../../shared/money/lkr'
 import type { listPublicCatalogue } from '../../server/services/public/catalogue-list'
 
 type CataloguePage = Awaited<ReturnType<typeof listPublicCatalogue>>
@@ -221,7 +221,7 @@ const services = [
           <div class="flex flex-col gap-1 px-1">
             <p class="text-sm text-ssp-muted">{{ [vehicle.manufactureYear, vehicle.make].filter(Boolean).join(' · ') }}</p>
             <h3 class="font-display text-[19px] font-bold">{{ vehicle.title }}</h3>
-            <p class="mt-1 font-display text-xl font-bold text-ssp-red-dark">LKR {{ formatLkrMinorUnits(vehicle.priceMinor) }}</p>
+            <p class="mt-1 font-display text-xl font-bold text-ssp-red-dark">LKR {{ formatLkrForDisplay(vehicle.priceMinor) }}</p>
             <NuxtLink :to="`/vehicles/${vehicle.reference}`" class="mt-1 text-sm font-semibold">View details <span aria-hidden="true">→</span></NuxtLink>
           </div>
         </article>
