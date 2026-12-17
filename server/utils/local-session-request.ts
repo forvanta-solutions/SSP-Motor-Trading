@@ -19,6 +19,9 @@ interface LocalSessionEnv {
   LOCAL_LOGIN_LIMIT?: {
     limit: (input: { key: string }) => Promise<{ success: boolean }>
   }
+  LOGIN_IP_LIMIT?: {
+    limit: (input: { key: string }) => Promise<{ success: boolean }>
+  }
 }
 
 export function resolveSessionOrigin(env: LocalSessionEnv): string | null {

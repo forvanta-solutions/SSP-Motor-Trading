@@ -16,6 +16,7 @@
 
   "vars": {
     "ENABLE_D1_SMOKE_CHECK": "true",
+    "SYNTHETIC_ACCOUNTS_ONLY": "true",
     "ENABLE_R2_SMOKE_CHECK": "true",
     "ENABLE_PASSWORD_HASH_CHECK": "true",
     "ENABLE_LOCAL_INVITATION_ACTIVATION": "true",
@@ -40,6 +41,11 @@
       "name": "LOCAL_LOGIN_LIMIT",
       "namespace_id": "403",
       "simple": { "limit": 5, "period": 60 }
+    },
+    {
+      "name": "LOGIN_IP_LIMIT",
+      "namespace_id": "409",
+      "simple": { "limit": 30, "period": 60 }
     },
     {
       "name": "PASSWORD_RESET_LIMIT",
