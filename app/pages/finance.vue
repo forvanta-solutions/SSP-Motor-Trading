@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { defaultFinanceTerms, estimateMonthlyPayment } from '../../shared/finance/estimate'
-import type { FinanceEstimate, FinanceTerm } from '../../shared/finance/estimate'
+import type { FinanceTerm } from '../../shared/finance/estimate'
+import { formatLkrForDisplay, parseLkrMinorUnits } from '../../shared/money/lkr'
 
 definePageMeta({ layout: 'public' })
 useSeoMeta({
@@ -10,96 +11,126 @@ useSeoMeta({
 
 const config = useRuntimeConfig()
 const route = useRoute()
+const company = config.public.company as { whatsapp?: string }
 const configuredTerms = config.public.financeTerms as FinanceTerm[] | undefined
 const terms = configuredTerms?.length ? configuredTerms : defaultFinanceTerms
 
+// Amounts are typed freely; commas are added when the field loses focus.
+const withCommas = (value: string) => {
+  const [whole = '', cents] = value.replace(/,/g, '').split('.')
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+  return cents === undefined ? grouped : `${grouped}.${cents}`
+}
 const initialPrice = typeof route.query.price === 'string' && /^\d{1,14}(\.\d{1,2})?$/.test(route.query.price)
-  ? route.query.price : ''
+  ? withCommas(route.query.price.replace(/\.00$/, '')) : ''
 const vehiclePrice = ref(initialPrice)
 const downPayment = ref('')
-const termId = ref(terms[1]?.id ?? terms[0]!.id)
-const result = ref<FinanceEstimate | null>(null)
-
+const termId = ref(terms.find(term => term.months === 60)?.id ?? terms[0]!.id)
 const selectedTerm = computed(() => terms.find(term => term.id === termId.value) ?? terms[0]!)
-const termItems = terms.map(term => ({
-  label: term.months ? `${term.label} (${term.months} months)` : term.label,
-  value: term.id,
-}))
+const rateText = computed(() => formatLkrForDisplay(parseLkrMinorUnits(selectedTerm.value.monthlyPer100k) ?? 0))
 
-watch([vehiclePrice, downPayment, termId], () => { result.value = null })
+const result = computed(() => vehiclePrice.value.trim()
+  ? estimateMonthlyPayment(vehiclePrice.value, downPayment.value, selectedTerm.value.monthlyPer100k)
+  : null)
+const downPercent = computed(() => (result.value?.ok ? `${Math.round(result.value.downPaymentMinor / result.value.priceMinor * 100)}%` : '0%'))
 
-function lkr(minor: number) {
-  return `LKR ${new Intl.NumberFormat('en-LK', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(minor / 100)}`
+function tidy(field: 'price' | 'down') {
+  const target = field === 'price' ? vehiclePrice : downPayment
+  if (/^[\d,]*(\.\d{0,2})?$/.test(target.value.trim())) target.value = withCommas(target.value.trim())
 }
 
-function calculate() {
-  result.value = estimateMonthlyPayment(vehiclePrice.value, downPayment.value, selectedTerm.value.monthlyPer100k)
-}
+const whatsappLink = computed(() => {
+  const digits = (company.whatsapp || '').replace(/\D/g, '')
+  if (!digits) return ''
+  const text = result.value?.ok
+    ? `Hi SSP, I'd like to ask about finance for a vehicle around LKR ${formatLkrForDisplay(result.value.priceMinor)}.`
+    : 'Hi SSP, I\'d like to ask about vehicle finance.'
+  return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`
+})
+
+const inputClass = 'min-h-[50px] w-full rounded-xl border border-[#d5d2cb] bg-white px-3.5 text-[17px] font-semibold text-ssp-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ssp-red'
 </script>
 
 <template>
-  <UContainer class="max-w-5xl space-y-10 py-12 sm:py-16">
-    <div class="space-y-3">
-      <p class="text-sm font-semibold tracking-[0.12em] text-[#52615a] uppercase">Illustrative estimates</p>
-      <h1 class="text-4xl font-semibold tracking-tight">Finance calculator</h1>
-      <p class="max-w-2xl text-[#52615a]">See an indicative monthly payment based on the amount you plan to finance.</p>
-    </div>
+  <div class="bg-ssp-paper">
+    <section class="mx-auto flex max-w-[1200px] flex-col gap-2.5 px-6 pt-9 pb-2">
+      <nav aria-label="Breadcrumb" class="text-sm text-ssp-muted">
+        <NuxtLink to="/" class="hover:text-ssp-red">Home</NuxtLink> / Finance calculator
+      </nav>
+      <h1 class="font-display text-[46px] leading-none font-bold tracking-tight">Finance calculator</h1>
+      <p class="max-w-[660px] leading-relaxed text-ssp-muted">See what a vehicle could cost each month. Change the price, the down payment and the period.</p>
+    </section>
 
-    <div class="grid gap-6 lg:grid-cols-2">
-      <form class="space-y-5 rounded-2xl border border-[#d9dbd5] bg-white p-6" novalidate @submit.prevent="calculate">
-        <h2 class="text-lg font-semibold">Your details</h2>
-        <UFormField label="Vehicle price (LKR)" required>
-          <UInput v-model="vehiclePrice" class="w-full" inputmode="decimal" placeholder="e.g. 8,500,000" />
-        </UFormField>
-        <UFormField label="Down payment (LKR)" hint="Cannot exceed the vehicle price">
-          <UInput v-model="downPayment" class="w-full" inputmode="decimal" placeholder="0" />
-        </UFormField>
-        <UFormField label="Estimate term">
-          <USelect v-model="termId" :items="termItems" class="w-full" />
-        </UFormField>
-        <p v-if="result && !result.ok" role="alert" class="text-sm text-red-700">{{ result.error }}</p>
-        <UButton type="submit" size="lg" color="neutral">Calculate estimate</UButton>
+    <section class="mx-auto flex max-w-[1200px] flex-col gap-6 px-6 pt-6 pb-16 lg:flex-row lg:items-start">
+      <form class="flex min-w-0 flex-1 flex-col gap-5 rounded-3xl border border-ssp-line bg-white p-8" novalidate @submit.prevent>
+        <h2 class="font-display text-2xl font-bold">Your vehicle</h2>
+        <label class="flex flex-col gap-1.5 text-[13px] font-semibold text-ssp-muted">
+          Vehicle price (LKR)
+          <input v-model="vehiclePrice" inputmode="decimal" autocomplete="off" placeholder="e.g. 8,500,000" maxlength="20" :class="inputClass" @blur="tidy('price')">
+        </label>
+        <label class="flex flex-col gap-1.5 text-[13px] font-semibold text-ssp-muted">
+          Down payment (LKR)
+          <span class="flex gap-2">
+            <input v-model="downPayment" inputmode="decimal" autocomplete="off" placeholder="0" maxlength="20" :class="inputClass" class="flex-1" @blur="tidy('down')">
+            <span class="flex min-w-[72px] items-center justify-center rounded-xl bg-ssp-paper text-[15px] text-ssp-ink" aria-label="Down payment as a share of the price">{{ downPercent }}</span>
+          </span>
+          <span class="font-normal">The down payment depends on the vehicle. Ask us for the amount on the car you like.</span>
+        </label>
+        <fieldset>
+          <legend class="mb-2.5 text-[13px] font-semibold text-ssp-muted">Repayment period</legend>
+          <div class="flex flex-wrap gap-2.5">
+            <label
+              v-for="term in terms"
+              :key="term.id"
+              class="flex min-h-12 cursor-pointer items-center rounded-full border-[1.5px] border-ssp-ink px-5 font-semibold has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ssp-red"
+              :class="termId === term.id ? 'bg-ssp-ink text-white' : 'bg-white text-ssp-ink hover:bg-ssp-paper'">
+              <input v-model="termId" type="radio" name="term" :value="term.id" class="sr-only">
+              {{ term.label }}
+            </label>
+          </div>
+        </fieldset>
+        <p v-if="result && !result.ok" role="alert" class="rounded-xl bg-[#fdecee] px-4 py-3 text-sm text-[#7a0d19]">{{ result.error }}</p>
+        <NuxtLink to="/vehicles" class="text-[15px] font-semibold underline underline-offset-4">Pick a vehicle from our stock to fill in the price</NuxtLink>
       </form>
 
-      <section class="space-y-5 rounded-2xl border border-[#d9dbd5] bg-[#eef0e9] p-6" aria-live="polite">
-        <h2 class="text-lg font-semibold">Your estimate</h2>
-        <dl class="space-y-3 text-sm">
-          <div class="flex justify-between gap-4">
-            <dt class="text-[#52615a]">Vehicle price</dt>
-            <dd>{{ result?.ok ? lkr(result.priceMinor) : '—' }}</dd>
+      <div class="flex flex-col gap-4 lg:w-[400px] lg:shrink-0">
+        <div class="overflow-hidden rounded-3xl border border-ssp-line bg-white">
+          <div class="flex flex-col gap-1.5 bg-ssp-ink p-7 text-white" aria-live="polite">
+            <span class="text-sm text-[#c3c7cc]">Estimated monthly payment</span>
+            <strong class="font-display text-[44px] leading-tight tracking-tight">
+              {{ result?.ok ? `LKR ${formatLkrForDisplay(result.monthlyMinor)}` : 'LKR —' }}
+            </strong>
+            <span class="text-sm text-[#c3c7cc]">
+              <template v-if="!result?.ok">Enter a vehicle price to see your estimate</template>
+              <template v-else-if="selectedTerm.months">for {{ selectedTerm.months }} months</template>
+              <template v-else>{{ selectedTerm.label }}, not a fixed-term instalment</template>
+            </span>
           </div>
-          <div class="flex justify-between gap-4">
-            <dt class="text-[#52615a]">Down payment</dt>
-            <dd>{{ result?.ok ? lkr(result.downPaymentMinor) : '—' }}</dd>
+          <dl class="flex flex-col gap-3 px-7 py-5 text-[15px]">
+            <div class="flex justify-between gap-3 border-b border-[#f0eeea] pb-2.5">
+              <dt class="text-ssp-muted">Vehicle price</dt><dd class="font-semibold">{{ result?.ok ? `LKR ${formatLkrForDisplay(result.priceMinor)}` : '—' }}</dd>
+            </div>
+            <div class="flex justify-between gap-3 border-b border-[#f0eeea] pb-2.5">
+              <dt class="text-ssp-muted">Down payment</dt><dd class="font-semibold">{{ result?.ok ? `LKR ${formatLkrForDisplay(result.downPaymentMinor)}` : '—' }}</dd>
+            </div>
+            <div class="flex justify-between gap-3 border-b border-[#f0eeea] pb-2.5">
+              <dt class="text-ssp-muted">Amount financed</dt><dd class="font-semibold">{{ result?.ok ? `LKR ${formatLkrForDisplay(result.financedMinor)}` : '—' }}</dd>
+            </div>
+            <div class="flex justify-between gap-3">
+              <dt class="text-ssp-muted">Rate</dt><dd class="text-right font-semibold">LKR {{ rateText }} a month per LKR 100,000</dd>
+            </div>
+          </dl>
+          <div class="flex flex-col gap-2.5 px-7 pb-7">
+            <NuxtLink to="/enquire" class="flex min-h-[50px] items-center justify-center rounded-full bg-ssp-red font-semibold text-white hover:bg-ssp-red-dark">Ask us about finance</NuxtLink>
+            <a v-if="whatsappLink" :href="whatsappLink" target="_blank" rel="noopener" class="text-center font-semibold underline underline-offset-4">Or message us on WhatsApp</a>
           </div>
-          <div class="flex justify-between gap-4">
-            <dt class="text-[#52615a]">Amount financed</dt>
-            <dd>{{ result?.ok ? lkr(result.financedMinor) : '—' }}</dd>
-          </div>
-          <div class="flex justify-between gap-4">
-            <dt class="text-[#52615a]">Term</dt>
-            <dd>{{ selectedTerm.label }}</dd>
-          </div>
-        </dl>
-        <div class="rounded-xl bg-white p-5">
-          <p class="text-sm text-[#52615a]">Estimated monthly payment</p>
-          <p class="text-3xl font-semibold">{{ result?.ok ? lkr(result.monthlyMinor) : 'Calculate to view' }}</p>
-          <p v-if="result?.ok" class="mt-2 text-xs text-[#52615a]">
-            Based on LKR {{ selectedTerm.monthlyPer100k }} per LKR 100,000 financed.
-          </p>
         </div>
-      </section>
-    </div>
-
-    <aside class="space-y-3 text-sm text-[#52615a]">
-      <h2 class="text-base font-semibold text-[#202522]">Important information</h2>
-      <ul class="list-disc space-y-1 pl-5">
-        <li>These figures are planning estimates, not a credit offer or lender quote.</li>
-        <li>Actual rates, fees, eligibility and payments depend on the lender's assessment and final terms.</li>
-        <li>Speed draft / OD estimates are not directly comparable with fixed-term instalments.</li>
-        <li>Confirm vehicle availability and the final price with SSP Motor Trading.</li>
-      </ul>
-      <NuxtLink to="/vehicles" class="font-semibold text-[#202522] underline underline-offset-4">Browse vehicles</NuxtLink>
-    </aside>
-  </UContainer>
+        <div role="note" class="flex flex-col gap-1.5 rounded-[20px] border border-ssp-line bg-white px-6 py-5 text-sm leading-relaxed text-ssp-muted">
+          <strong class="text-ssp-ink">Good to know</strong>
+          <span>This is an estimate for planning, not an offer. The final rate, fees and approval come from the finance company.</span>
+          <span>Speed draft / OD figures are not the same as a fixed monthly instalment.</span>
+        </div>
+      </div>
+    </section>
+  </div>
 </template>
