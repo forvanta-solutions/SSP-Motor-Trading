@@ -75,14 +75,15 @@ const services = [
 
     <section aria-labelledby="services-title" class="mx-auto max-w-[1200px] px-6 pb-16">
       <h2 id="services-title" class="mb-5 font-display text-[28px] font-bold">What we do</h2>
-      <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <NuxtLink v-for="service in services" :key="service.title" :to="service.link" class="group flex flex-col gap-2 rounded-2xl border border-ssp-line bg-white p-6 hover:border-[#d5d2cb] hover:shadow-[0_8px_24px_rgb(17_19_21/8%)]">
-          <svg aria-hidden="true" viewBox="0 0 24 24" class="size-5 text-ssp-red" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
-          <h3 class="font-display text-lg font-bold">{{ service.title }}</h3>
-          <p class="flex-1 text-[15px] text-ssp-muted">{{ service.text }}</p>
-          <span class="font-semibold group-hover:text-ssp-red">{{ service.action }} <span aria-hidden="true">→</span></span>
-        </NuxtLink>
-      </div>
+      <ul class="divide-y divide-ssp-line rounded-3xl border border-ssp-line bg-white px-6 sm:px-8">
+        <li v-for="service in services" :key="service.title">
+          <NuxtLink :to="service.link" class="group grid gap-1 py-5 sm:grid-cols-[220px_1fr_auto] sm:items-center sm:gap-6">
+            <h3 class="font-display text-lg font-bold group-hover:text-ssp-red">{{ service.title }}</h3>
+            <p class="text-[15px] text-ssp-muted">{{ service.text }}</p>
+            <span class="text-sm font-semibold underline underline-offset-4">{{ service.action }}</span>
+          </NuxtLink>
+        </li>
+      </ul>
     </section>
   </div>
 </template>

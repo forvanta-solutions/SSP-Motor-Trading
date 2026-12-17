@@ -6,6 +6,7 @@ type CataloguePage = Awaited<ReturnType<typeof listPublicCatalogue>>
 type CatalogueVehicle = CataloguePage['vehicles'][number]
 
 definePageMeta({ layout: 'public' })
+const company = useRuntimeConfig().public.company as { address?: string, hours?: string }
 useSeoMeta({
   title: 'SSP Motor Trading | Premium vehicles in Sri Lanka',
   description: 'Browse vehicles, import a car from Japan and estimate finance with SSP Motor Trading (Pvt) Ltd in Sri Lanka.',
@@ -90,11 +91,10 @@ function photoUrl(vehicle: CatalogueVehicle) {
   return `/api/public/vehicles/${vehicle.reference}/photos/${vehicle.thumbnailId}?variant=thumbnail`
 }
 
-const services = [
-  { number: '01 / SALES', title: 'Vehicle sales', text: 'Browse the live catalogue and ask about an available vehicle.', link: '/vehicles', action: 'View available vehicles' },
-  { number: '02 / IMPORTS', title: 'Personal imports', text: 'Have a vehicle in mind? Tell us and we import it from Japan for you.', link: '/import-request', action: 'Request an import' },
-  { number: '03 / TRACKING', title: 'Track your import', text: 'Follow your vehicle through each step from Japan to our branch.', link: '/track-import', action: 'Track a vehicle' },
-  { number: '04 / FINANCE', title: 'Finance assistance', text: 'Plan with illustrative estimates and request follow-up from the team.', link: '/finance', action: 'Explore finance estimates' },
+const importSteps = [
+  'Tell us the make, model and budget.',
+  'We find it in Japan and send you the full price.',
+  'Follow it online from purchase to our branch.',
 ]
 </script>
 
@@ -114,10 +114,12 @@ const services = [
         </div>
         <button
           type="button"
-          class="absolute bottom-2.5 left-4 rounded-full border border-ssp-line bg-white/90 px-3 py-1.5 text-xs text-ssp-muted hover:text-ssp-ink sm:left-[max(1rem,calc((100vw-82rem)/2))]"
+          class="absolute bottom-2.5 left-4 flex size-9 items-center justify-center rounded-full bg-white/90 text-ssp-muted hover:text-ssp-ink sm:left-[max(1rem,calc((100vw-82rem)/2))]"
           :aria-pressed="heroPaused"
+          :aria-label="heroPaused ? 'Resume car animation' : 'Pause car animation'"
           @click="heroPaused = !heroPaused">
-          {{ heroPaused ? 'Resume vehicle motion' : 'Pause vehicle motion' }}
+          <svg v-if="heroPaused" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l12.5-7.5z" /></svg>
+          <svg v-else aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><rect x="5.5" y="4.5" width="4.5" height="15" rx="1" /><rect x="14" y="4.5" width="4.5" height="15" rx="1" /></svg>
         </button>
         <span class="sr-only" aria-live="polite">Featured vehicle: {{ currentHero.name }}</span>
       </section>
@@ -158,9 +160,10 @@ const services = [
 
     <section id="makes" aria-label="Vehicle manufacturers" class="pt-7 pb-5">
       <div class="mx-auto mb-4 grid max-w-[1240px] grid-cols-[1fr_auto_1fr] items-center gap-3 px-6">
-        <p class="col-start-2 text-[.72rem] font-semibold tracking-[.1em] text-[#676c71] uppercase">Vehicle manufacturers</p>
-        <button type="button" class="col-start-3 justify-self-end rounded-full border border-ssp-line px-3 py-1.5 text-xs whitespace-nowrap text-ssp-muted" :aria-pressed="marqueePaused" @click="marqueePaused = !marqueePaused">
-          {{ marqueePaused ? 'Resume motion' : 'Pause motion' }}
+        <h2 class="col-start-2 font-display text-lg font-bold">Shop by make</h2>
+        <button type="button" class="col-start-3 flex size-9 items-center justify-center justify-self-end rounded-full text-ssp-muted hover:bg-ssp-paper hover:text-ssp-ink" :aria-pressed="marqueePaused" :aria-label="marqueePaused ? 'Resume logo scrolling' : 'Pause logo scrolling'" @click="marqueePaused = !marqueePaused">
+          <svg v-if="marqueePaused" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l12.5-7.5z" /></svg>
+          <svg v-else aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><rect x="5.5" y="4.5" width="4.5" height="15" rx="1" /><rect x="14" y="4.5" width="4.5" height="15" rx="1" /></svg>
         </button>
       </div>
       <div class="ssp-marquee overflow-hidden py-2" :class="{ 'is-paused': marqueePaused }">
@@ -185,11 +188,10 @@ const services = [
     <section id="featured" aria-labelledby="featured-title" class="mx-auto max-w-[1240px] px-6 py-12">
       <div class="mb-6 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p class="mb-1.5 text-[13px] font-semibold tracking-[0.14em] text-ssp-red uppercase">Our collection</p>
-          <h2 id="featured-title" class="font-display text-4xl font-bold tracking-tight">Featured vehicles</h2>
-          <p class="mt-1 text-ssp-muted">Current published and available stock.</p>
+          <h2 id="featured-title" class="font-display text-4xl font-bold tracking-tight">In the showroom now</h2>
+          <p class="mt-1 text-ssp-muted">Ready to see, test drive and take home.</p>
         </div>
-        <NuxtLink to="/vehicles" class="font-semibold underline underline-offset-4">View all vehicles <span aria-hidden="true">→</span></NuxtLink>
+        <NuxtLink to="/vehicles" class="font-semibold underline underline-offset-4">See all vehicles</NuxtLink>
       </div>
 
       <div v-if="status === 'pending'" class="grid gap-5 sm:grid-cols-2 lg:grid-cols-4" aria-hidden="true">
@@ -206,8 +208,7 @@ const services = [
       </div>
       <div v-else-if="!featured.length" class="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-ssp-paper p-6">
         <div>
-          <p class="text-[13px] font-semibold tracking-[0.14em] text-ssp-muted uppercase">Current availability</p>
-          <h3 class="mt-1 font-display text-xl font-bold">No vehicles are listed right now.</h3>
+          <h3 class="font-display text-xl font-bold">No vehicles are listed right now.</h3>
           <p class="text-ssp-muted">Tell us what you have in mind and our team will follow up.</p>
         </div>
         <NuxtLink to="/import-request" class="flex min-h-12 items-center rounded-full bg-ssp-ink px-6 font-semibold text-white">Request a quote</NuxtLink>
@@ -219,34 +220,59 @@ const services = [
             <span v-else class="flex size-full items-center justify-center text-sm text-ssp-muted">Photo coming soon</span>
           </NuxtLink>
           <div class="flex flex-col gap-1 px-1">
-            <p class="text-sm text-ssp-muted">{{ [vehicle.manufactureYear, vehicle.make].filter(Boolean).join(' · ') }}</p>
             <h3 class="font-display text-[19px] font-bold">{{ vehicle.title }}</h3>
+            <p class="text-sm text-ssp-muted">{{ [vehicle.manufactureYear, vehicle.fuelType, vehicle.transmission].filter(Boolean).join(', ') }}</p>
             <p class="mt-1 font-display text-xl font-bold text-ssp-red-dark">LKR {{ formatLkrForDisplay(vehicle.priceMinor) }}</p>
-            <NuxtLink :to="`/vehicles/${vehicle.reference}`" class="mt-1 text-sm font-semibold">View details <span aria-hidden="true">→</span></NuxtLink>
           </div>
         </article>
       </div>
     </section>
 
     <section id="services" aria-labelledby="services-title" class="mx-auto max-w-[1240px] px-6 py-12">
-      <p class="mb-1.5 text-[13px] font-semibold tracking-[0.14em] text-ssp-red uppercase">Our services</p>
-      <h2 id="services-title" class="mb-6 font-display text-4xl font-bold tracking-tight">Support for every step.</h2>
-      <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <article v-for="service in services" :key="service.number" class="flex flex-col gap-2 rounded-2xl border border-ssp-line p-6">
-          <span class="text-xs font-semibold tracking-[.1em] text-ssp-red">{{ service.number }}</span>
-          <h3 class="font-display text-xl font-bold">{{ service.title }}</h3>
-          <p class="flex-1 text-[15px] text-ssp-muted">{{ service.text }}</p>
-          <NuxtLink :to="service.link" class="font-semibold">{{ service.action }} <span aria-hidden="true">→</span></NuxtLink>
-        </article>
+      <h2 id="services-title" class="mb-6 max-w-[640px] font-display text-4xl font-bold tracking-tight">Buy from our showroom, or have one brought from Japan.</h2>
+      <div class="grid gap-5 lg:grid-cols-[1fr_1.15fr]">
+        <div class="flex flex-col justify-between gap-6 rounded-[28px] border border-ssp-line bg-white p-8">
+          <div>
+            <h3 class="font-display text-2xl font-bold">From the showroom</h3>
+            <p class="mt-2 max-w-[440px] text-ssp-muted">Every car on the site is parked at our branch or on its way. Come in, look it over and take it for a drive.</p>
+            <dl v-if="company.address || company.hours" class="mt-6 grid gap-4 border-t border-ssp-line pt-5 sm:grid-cols-2">
+              <div v-if="company.address">
+                <dt class="text-[13px] text-ssp-muted">Showroom</dt>
+                <dd class="font-semibold">{{ company.address }}</dd>
+              </div>
+              <div v-if="company.hours">
+                <dt class="text-[13px] text-ssp-muted">Opening hours</dt>
+                <dd class="font-semibold">{{ company.hours }}</dd>
+              </div>
+            </dl>
+          </div>
+          <div class="flex flex-wrap gap-3">
+            <NuxtLink to="/vehicles" class="flex min-h-12 items-center rounded-full bg-ssp-ink px-6 font-semibold text-white hover:bg-black">Browse vehicles</NuxtLink>
+            <NuxtLink to="/appointments/request" class="flex min-h-12 items-center rounded-full border-[1.5px] border-ssp-ink px-6 font-semibold hover:bg-ssp-ink hover:text-white">Book a visit</NuxtLink>
+          </div>
+        </div>
+        <div class="flex flex-col gap-6 rounded-[28px] bg-ssp-ink p-8 text-white">
+          <h3 class="font-display text-2xl font-bold">Imported for you</h3>
+          <ol class="flex flex-col gap-4">
+            <li v-for="(step, index) in importSteps" :key="step" class="flex items-start gap-4">
+              <span class="flex size-8 shrink-0 items-center justify-center rounded-full border border-white/30 font-display text-sm font-bold">{{ index + 1 }}</span>
+              <span class="pt-1 text-[#d7dadd]">{{ step }}</span>
+            </li>
+          </ol>
+          <div class="flex flex-wrap items-center gap-x-5 gap-y-3">
+            <NuxtLink to="/import-request" class="flex min-h-12 items-center rounded-full bg-ssp-red px-6 font-semibold text-white hover:bg-ssp-red-dark">Request a quote</NuxtLink>
+            <NuxtLink to="/track-import" class="font-semibold underline underline-offset-4">Track an import</NuxtLink>
+          </div>
+        </div>
       </div>
+      <p class="mt-5 text-ssp-muted">Paying monthly? <NuxtLink to="/finance" class="font-semibold text-ssp-ink underline underline-offset-4">Work out the payments</NuxtLink> before you call us.</p>
     </section>
 
     <section aria-labelledby="about-title" class="mx-auto grid max-w-[1240px] items-center gap-8 px-6 py-12 md:grid-cols-2">
       <div>
-        <p class="mb-1.5 text-[13px] font-semibold tracking-[0.14em] text-ssp-red uppercase">About SSP</p>
-        <h2 id="about-title" class="font-display text-4xl font-bold tracking-tight">A considered approach to finding your vehicle.</h2>
-        <p class="mt-3 text-ssp-muted">Explore current listings, understand the details, then connect with our team when you are ready to take the next step.</p>
-        <NuxtLink to="/about" class="mt-4 inline-block font-semibold underline underline-offset-4">Discover SSP <span aria-hidden="true">→</span></NuxtLink>
+        <h2 id="about-title" class="font-display text-4xl font-bold tracking-tight">Open every day on the Kandy - Colombo road.</h2>
+        <p class="mt-3 max-w-[520px] text-ssp-muted">Rated 5.0 by our customers on Google. Drop in, call, or message us on WhatsApp and talk to the people who will sell you the car.</p>
+        <NuxtLink to="/about" class="mt-4 inline-block font-semibold underline underline-offset-4">More about SSP</NuxtLink>
       </div>
       <div class="overflow-hidden rounded-[28px] bg-black p-8">
         <img src="/brand/ssp-logo.webp" srcset="/brand/ssp-logo.webp 1x, /brand/ssp-logo@2x.webp 2x" alt="SSP Motor Trading" width="560" height="265" loading="lazy" class="mx-auto h-auto w-full max-w-md">
@@ -256,14 +282,13 @@ const services = [
     <section aria-labelledby="contact-title" class="mx-auto max-w-[1240px] px-6 pt-6 pb-16">
       <div class="flex flex-wrap items-center justify-between gap-6 rounded-[28px] bg-ssp-ink p-8 text-white sm:p-11">
         <div>
-          <p class="mb-1.5 text-[13px] font-semibold tracking-[0.14em] text-[#ff8a95] uppercase">Start a conversation</p>
-          <h2 id="contact-title" class="font-display text-3xl font-bold">Tell us what you're looking for.</h2>
-          <p class="mt-1 text-[#c3c7cc]">Ask for a quote, arrange a visit, or send a general enquiry.</p>
+          <h2 id="contact-title" class="font-display text-3xl font-bold">Can't see the car you want?</h2>
+          <p class="mt-1 text-[#c3c7cc]">Tell us what you're after and we'll find it, here or in Japan.</p>
         </div>
         <div class="flex flex-wrap items-center gap-3">
           <NuxtLink to="/import-request" class="flex min-h-12 items-center rounded-full bg-ssp-red px-6 font-semibold text-white hover:bg-ssp-red-dark">Request a quote</NuxtLink>
           <NuxtLink to="/appointments/request" class="flex min-h-12 items-center rounded-full border-[1.5px] border-white px-6 font-semibold">Book a visit</NuxtLink>
-          <NuxtLink to="/contact" class="px-2 font-semibold underline underline-offset-4">General enquiry <span aria-hidden="true">→</span></NuxtLink>
+          <NuxtLink to="/contact" class="px-2 font-semibold underline underline-offset-4">Contact us</NuxtLink>
         </div>
       </div>
     </section>
