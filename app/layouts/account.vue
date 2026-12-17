@@ -27,6 +27,7 @@ async function signOut() {
   signOutError.value = ''
   try {
     await $fetch('/api/auth/logout', { method: 'POST' })
+    clearNuxtState('account-access-session')
     clearNuxtData(['account-layout-session', 'notification-unread-count', 'admin-account-list', 'own-account-profile', 'vehicle-registration-branches', 'operational-vehicle-list', 'operational-vehicle-details', 'internal-customer-details', 'internal-enquiry-inbox', 'internal-enquiry-details', 'internal-import-advances', 'internal-sale-list'])
     await navigateTo('/sign-in', { replace: true })
   } catch {

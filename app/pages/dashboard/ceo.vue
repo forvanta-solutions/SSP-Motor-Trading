@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { dashboardPeriodOptions } from '../../../shared/validation/dashboard-period'
 
-definePageMeta({ layout: 'account' })
+definePageMeta({ layout: 'account', roles: ['ceo'] })
 useSeoMeta({ title: 'CEO dashboard | SSP Motor Trading', robots: 'noindex, nofollow' })
 
 type CeoDashboard = {
