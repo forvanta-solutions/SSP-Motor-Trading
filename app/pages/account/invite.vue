@@ -25,8 +25,8 @@ async function issueInvitation() {
 
   errorMessage.value = ''
   const parsed = accountInvitationSchema.safeParse(account)
-  if (!parsed.success || !parsed.data.email.endsWith('@example.test')) {
-    errorMessage.value = 'Enter valid account details and use an @example.test email. Usernames may contain letters, numbers, dots, underscores, and hyphens.'
+  if (!parsed.success) {
+    errorMessage.value = 'Enter valid account details. Usernames may contain letters, numbers, dots, underscores, and hyphens.'
     return
   }
 
@@ -38,9 +38,12 @@ async function issueInvitation() {
     activationLink.value = link.href
     clearNuxtData('admin-account-list')
   } catch (error: unknown) {
-    errorMessage.value = error instanceof Error && 'statusCode' in error && error.statusCode === 409
+    const statusCode = error instanceof Error && 'statusCode' in error ? error.statusCode : undefined
+    errorMessage.value = statusCode === 409
       ? 'That username or email is already in use, or a CEO account already exists.'
-      : 'The invitation could not be issued. Check your Admin session before retrying.'
+      : statusCode === 400
+        ? 'This environment only accepts @example.test test accounts.'
+        : 'The invitation could not be issued. Check your Admin session before retrying.'
   } finally {
     submitting.value = false
   }
@@ -84,7 +87,7 @@ async function copyLink() {
       <UFormField label="Username" required>
         <UInput v-model="account.username" class="w-full" :maxlength="64" required />
       </UFormField>
-      <UFormField label="Email" hint="Use @example.test" required>
+      <UFormField label="Email" required>
         <UInput v-model="account.email" class="w-full" type="email" :maxlength="254" required />
       </UFormField>
       <UFormField label="Phone" required>
