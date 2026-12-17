@@ -7,15 +7,18 @@ type CataloguePage = Awaited<ReturnType<typeof listPublicCatalogue>>
 definePageMeta({ layout: 'public' })
 useSeoMeta({ title: 'Vehicles | SSP Motor Trading', description: 'Browse published SSP Motor Trading vehicles in Sri Lanka.' })
 
+// Start from the link's query so home page searches and make links open pre-filtered.
+const route = useRoute()
+const initial = (key: string) => (typeof route.query[key] === 'string' ? (route.query[key] as string).slice(0, 100) : '')
 const page = ref(1)
-const searchInput = ref('')
-const search = ref('')
-const makeInput = ref('')
-const fuelInput = ref('')
-const transmissionInput = ref('')
+const searchInput = ref(initial('search'))
+const search = ref(searchInput.value)
+const makeInput = ref(initial('make'))
+const fuelInput = ref(initial('fuelType'))
+const transmissionInput = ref(initial('transmission'))
 const minYearInput = ref('')
 const maxYearInput = ref('')
-const filters = ref({ make: '', fuelType: '', transmission: '', minYear: undefined as number | undefined, maxYear: undefined as number | undefined })
+const filters = ref({ make: makeInput.value, fuelType: fuelInput.value, transmission: transmissionInput.value, minYear: undefined as number | undefined, maxYear: undefined as number | undefined })
 const { data, status, refresh } = await useFetch<CataloguePage>('/api/public/vehicles', {
   query: computed(() => ({ page: page.value, search: search.value, ...filters.value })),
 })
