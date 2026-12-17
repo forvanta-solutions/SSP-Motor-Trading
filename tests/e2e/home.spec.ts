@@ -13,7 +13,7 @@ describe('home page', async () => {
 
     expect(response.status).toBe(200)
     const html = await response.text()
-    expect(html).toMatch(/<h1\b[^>]*>\s*SSP Motor Trading\s*<\/h1>/)
+    expect(html).toMatch(/<h1\b[^>]*>[\s\S]*?SSP Motor Trading[\s\S]*?Imported from Japan\.[\s\S]*?<\/h1>/)
     expect(html).toContain('id="main-content"')
     expect(html).toContain('id="makes"')
     expect(html).toContain('id="featured"')

@@ -83,29 +83,31 @@ function goToPage(next: number) {
   if (import.meta.client) window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
 }
 
-const selectClass = 'min-h-11 w-full rounded-[10px] border border-[#d5d2cb] bg-white px-2.5 text-[15px] text-ssp-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ssp-red'
+const selectClass = 'min-h-11 w-full rounded-[10px] border border-[#cfd3d8] bg-white px-2.5 text-[15px] text-ssp-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ssp-red'
 </script>
 
 <template>
   <div class="bg-ssp-paper">
-    <section class="mx-auto flex max-w-[1200px] flex-wrap items-end justify-between gap-4 px-6 pt-10 pb-4">
-      <div class="flex flex-col gap-2">
-        <h1 class="font-display text-[44px] leading-none font-bold tracking-tight">Vehicles</h1>
-        <p class="text-ssp-muted">Cars in our showroom or arriving soon.</p>
+    <div class="ssp-page-head -mt-[4.75rem] pt-[4.75rem] text-white sm:-mt-24 sm:pt-24">
+    <section class="mx-auto flex max-w-[1200px] flex-wrap items-end justify-between gap-4 px-6 pt-10 pb-12 sm:pt-12">
+      <div class="flex flex-col gap-3">
+        <h1 class="font-display text-[clamp(2.75rem,5.2vw,4.4rem)] leading-[0.95] font-bold tracking-[-0.02em]">Vehicles</h1>
+        <p class="text-[#b9bec5]">Cars in our showroom or arriving soon.</p>
       </div>
       <form role="search" class="flex w-full max-w-md items-end gap-2 sm:w-auto" @submit.prevent="submitSearch">
-        <label class="flex flex-1 flex-col gap-1.5 text-[13px] font-semibold text-ssp-muted">
+        <label class="flex flex-1 flex-col gap-1.5 text-[13px] font-semibold text-[#b9bec5]">
           Search
-          <input v-model="searchInput" type="search" maxlength="100" placeholder="Make, model or name" class="min-h-11 w-full rounded-[10px] border border-[#d5d2cb] bg-white px-3 text-[15px] text-ssp-ink sm:w-72">
+          <input v-model="searchInput" type="search" maxlength="100" placeholder="Make, model or name" class="min-h-11 w-full rounded-[10px] border border-[#cfd3d8] bg-white px-3 text-[15px] text-ssp-ink sm:w-72">
         </label>
-        <button type="submit" class="min-h-11 rounded-[10px] bg-ssp-ink px-5 font-semibold text-white hover:bg-black">Search</button>
+        <button type="submit" class="min-h-11 rounded-[10px] bg-ssp-red px-5 font-semibold text-white hover:bg-ssp-red-dark">Search</button>
       </form>
     </section>
+    </div>
 
-    <section class="mx-auto flex max-w-[1200px] flex-col gap-6 px-6 pt-4 pb-14 lg:flex-row lg:items-start">
+    <section class="mx-auto flex max-w-[1200px] flex-col gap-6 px-6 pt-8 pb-14 lg:flex-row lg:items-start">
       <button
         type="button"
-        class="flex min-h-11 items-center justify-center gap-2 rounded-[10px] border border-[#d5d2cb] bg-white font-semibold lg:hidden"
+        class="flex min-h-11 items-center justify-center gap-2 rounded-[10px] border border-[#cfd3d8] bg-white font-semibold lg:hidden"
         aria-controls="vehicle-filters"
         :aria-expanded="filtersOpen"
         @click="filtersOpen = !filtersOpen">
@@ -203,8 +205,8 @@ const selectClass = 'min-h-11 w-full rounded-[10px] border border-[#d5d2cb] bg-w
               v-for="vehicle in data.vehicles"
               :key="vehicle.reference"
               :to="`/vehicles/${vehicle.reference}`"
-              class="group flex flex-col overflow-hidden rounded-2xl border border-ssp-line bg-white text-ssp-ink hover:border-[#d5d2cb] hover:shadow-[0_8px_24px_rgb(17_19_21/8%)]">
-              <div class="relative aspect-[4/3] overflow-hidden bg-[#efedea]">
+              class="group flex flex-col overflow-hidden rounded-2xl border border-ssp-line bg-white text-ssp-ink hover:border-[#cfd3d8] hover:shadow-[0_8px_24px_rgb(17_19_21/8%)]">
+              <div class="relative aspect-[4/3] overflow-hidden bg-[#eceef1]">
                 <img
                   v-if="vehicle.thumbnailId"
                   :src="`/api/public/vehicles/${vehicle.reference}/photos/${vehicle.thumbnailId}?variant=thumbnail`"
@@ -222,9 +224,9 @@ const selectClass = 'min-h-11 w-full rounded-[10px] border border-[#d5d2cb] bg-w
           </div>
 
           <nav v-if="page > 1 || data.hasNextPage" aria-label="Pages" class="flex items-center justify-center gap-2 pt-2">
-            <button type="button" class="min-h-11 rounded-[10px] border border-[#d5d2cb] bg-white px-4 font-semibold disabled:opacity-40" :disabled="page === 1" @click="goToPage(page - 1)">Previous</button>
+            <button type="button" class="min-h-11 rounded-[10px] border border-[#cfd3d8] bg-white px-4 font-semibold disabled:opacity-40" :disabled="page === 1" @click="goToPage(page - 1)">Previous</button>
             <span class="flex size-11 items-center justify-center rounded-[10px] bg-ssp-ink font-semibold text-white" aria-current="page">{{ page }}</span>
-            <button type="button" class="min-h-11 rounded-[10px] border border-[#d5d2cb] bg-white px-4 font-semibold disabled:opacity-40" :disabled="!data.hasNextPage" @click="goToPage(page + 1)">Next</button>
+            <button type="button" class="min-h-11 rounded-[10px] border border-[#cfd3d8] bg-white px-4 font-semibold disabled:opacity-40" :disabled="!data.hasNextPage" @click="goToPage(page + 1)">Next</button>
           </nav>
         </template>
       </div>

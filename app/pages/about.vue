@@ -23,16 +23,18 @@ const services = [
 
 <template>
   <div class="bg-ssp-paper">
-    <section class="mx-auto flex max-w-[1200px] flex-col gap-2.5 px-6 pt-9 pb-2">
-      <nav aria-label="Breadcrumb" class="text-sm text-ssp-muted">
-        <NuxtLink to="/" class="hover:text-ssp-red">Home</NuxtLink> / About
-      </nav>
-      <h1 class="font-display text-[46px] leading-none font-bold tracking-tight">About SSP Motor Trading</h1>
-      <p class="max-w-[680px] leading-relaxed text-ssp-muted">
-        A vehicle importer and dealer<template v-if="company.address"> on {{ company.address.replace(/,\s*Sri Lanka$/i, '').replace(/^\d+\s*/, '') }}</template>,
-        helping customers find, finance and register the right vehicle.
-      </p>
-    </section>
+    <div class="ssp-page-head -mt-[4.75rem] pt-[4.75rem] text-white sm:-mt-24 sm:pt-24">
+      <section class="mx-auto flex max-w-[1200px] flex-col gap-3 px-6 pt-10 pb-12 sm:pt-12 sm:pb-14">
+        <nav aria-label="Breadcrumb" class="mb-1 text-sm text-[#b9bec5]">
+          <NuxtLink to="/" class="hover:text-white">Home</NuxtLink> / About
+        </nav>
+        <h1 class="font-display text-[clamp(2.75rem,5.2vw,4.4rem)] leading-[0.95] font-bold tracking-[-0.02em]">About SSP Motor Trading</h1>
+        <p class="max-w-[680px] leading-relaxed text-[#b9bec5]">
+          A vehicle importer and dealer<template v-if="company.address"> on {{ company.address.replace(/,\s*Sri Lanka$/i, '').replace(/^\d+\s*/, '') }}</template>,
+          helping customers find, finance and register the right vehicle.
+        </p>
+      </section>
+    </div>
 
     <section class="mx-auto grid max-w-[1200px] gap-6 px-6 pt-6 pb-10 lg:grid-cols-[1.4fr_1fr]">
       <div class="flex min-h-[320px] items-center justify-center overflow-hidden rounded-3xl bg-black p-10">

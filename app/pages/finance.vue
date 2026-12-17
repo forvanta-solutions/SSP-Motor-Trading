@@ -48,18 +48,20 @@ const whatsappLink = computed(() => {
   return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`
 })
 
-const inputClass = 'min-h-[50px] w-full rounded-xl border border-[#d5d2cb] bg-white px-3.5 text-[17px] font-semibold text-ssp-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ssp-red'
+const inputClass = 'min-h-[50px] w-full rounded-xl border border-[#cfd3d8] bg-white px-3.5 text-[17px] font-semibold text-ssp-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ssp-red'
 </script>
 
 <template>
   <div class="bg-ssp-paper">
-    <section class="mx-auto flex max-w-[1200px] flex-col gap-2.5 px-6 pt-9 pb-2">
-      <nav aria-label="Breadcrumb" class="text-sm text-ssp-muted">
-        <NuxtLink to="/" class="hover:text-ssp-red">Home</NuxtLink> / Finance calculator
-      </nav>
-      <h1 class="font-display text-[46px] leading-none font-bold tracking-tight">Finance calculator</h1>
-      <p class="max-w-[660px] leading-relaxed text-ssp-muted">See what a vehicle could cost each month. Change the price, the down payment and the period.</p>
-    </section>
+    <div class="ssp-page-head -mt-[4.75rem] pt-[4.75rem] text-white sm:-mt-24 sm:pt-24">
+      <section class="mx-auto flex max-w-[1200px] flex-col gap-3 px-6 pt-10 pb-12 sm:pt-12 sm:pb-14">
+        <nav aria-label="Breadcrumb" class="mb-1 text-sm text-[#b9bec5]">
+          <NuxtLink to="/" class="hover:text-white">Home</NuxtLink> / Finance calculator
+        </nav>
+        <h1 class="font-display text-[clamp(2.75rem,5.2vw,4.4rem)] leading-[0.95] font-bold tracking-[-0.02em]">Finance calculator</h1>
+        <p class="max-w-[660px] leading-relaxed text-[#b9bec5]">See what a vehicle could cost each month. Change the price, the down payment and the period.</p>
+      </section>
+    </div>
 
     <section class="mx-auto flex max-w-[1200px] flex-col gap-6 px-6 pt-6 pb-16 lg:flex-row lg:items-start">
       <form class="flex min-w-0 flex-1 flex-col gap-5 rounded-3xl border border-ssp-line bg-white p-8" novalidate @submit.prevent>

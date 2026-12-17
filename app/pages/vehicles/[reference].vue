@@ -108,7 +108,7 @@ const similar = computed(() => (similarPage.value?.vehicles ?? []).filter(item =
     <template v-else>
       <section class="mx-auto flex max-w-[1200px] flex-col gap-8 px-6 pt-5 pb-10 lg:flex-row lg:items-start">
         <div class="flex min-w-0 flex-1 flex-col gap-3">
-          <div class="relative aspect-[16/10] overflow-hidden rounded-[18px] bg-[#efedea]">
+          <div class="relative aspect-[16/10] overflow-hidden rounded-[18px] bg-[#eceef1]">
             <img v-if="photoIds.length" :key="photoIds[activePhoto]" :src="photoUrl(photoIds[activePhoto]!)" :alt="`${vehicle.title}, photo ${activePhoto + 1} of ${photoIds.length}`" class="size-full object-cover">
             <span v-else class="flex size-full items-center justify-center text-ssp-muted">Photos coming soon</span>
             <template v-if="photoIds.length > 1">
@@ -128,7 +128,7 @@ const similar = computed(() => (similarPage.value?.vehicles ?? []).filter(item =
               type="button"
               :aria-label="`Show photo ${index + 1}`"
               :aria-current="index === activePhoto ? 'true' : undefined"
-              class="aspect-[4/3] overflow-hidden rounded-[10px] border bg-[#efedea]"
+              class="aspect-[4/3] overflow-hidden rounded-[10px] border bg-[#eceef1]"
               :class="index === activePhoto ? 'border-2 border-ssp-ink' : 'border-ssp-line opacity-80 hover:opacity-100'"
               @click="activePhoto = index">
               <img :src="photoUrl(id, 'thumbnail')" alt="" loading="lazy" class="size-full object-cover">
@@ -203,7 +203,7 @@ const similar = computed(() => (similarPage.value?.vehicles ?? []).filter(item =
         <h2 id="similar-title" class="mb-5 font-display text-[28px] font-bold">Similar vehicles</h2>
         <div class="grid grid-cols-[repeat(auto-fill,minmax(250px,1fr))] gap-5">
           <NuxtLink v-for="item in similar" :key="item.reference" :to="`/vehicles/${item.reference}`" class="group flex flex-col overflow-hidden rounded-2xl border border-ssp-line bg-white hover:shadow-[0_8px_24px_rgb(17_19_21/8%)]">
-            <div class="aspect-[4/3] overflow-hidden bg-[#efedea]">
+            <div class="aspect-[4/3] overflow-hidden bg-[#eceef1]">
               <img v-if="item.thumbnailId" :src="`/api/public/vehicles/${item.reference}/photos/${item.thumbnailId}?variant=thumbnail`" :alt="item.title" loading="lazy" class="size-full object-cover transition-transform duration-500 group-hover:scale-[1.03] motion-reduce:transition-none">
             </div>
             <div class="flex flex-col gap-1.5 p-4">

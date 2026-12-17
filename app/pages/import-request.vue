@@ -100,20 +100,22 @@ function startAgain() {
 
 const fieldClass = (key: string) => [
   'min-h-12 w-full rounded-xl border bg-white px-3.5 text-base text-ssp-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ssp-red',
-  errors.value[key] ? 'border-ssp-red' : 'border-[#d5d2cb]',
+  errors.value[key] ? 'border-ssp-red' : 'border-[#cfd3d8]',
 ]
 const labelClass = 'flex flex-col gap-1.5 text-[13px] font-semibold text-ssp-muted'
 </script>
 
 <template>
   <div class="bg-ssp-paper">
-    <section class="mx-auto flex max-w-[1200px] flex-col gap-2.5 px-6 pt-9 pb-2">
-      <nav aria-label="Breadcrumb" class="text-sm text-ssp-muted">
-        <NuxtLink to="/" class="hover:text-ssp-red">Home</NuxtLink> / Request a quote
-      </nav>
-      <h1 class="font-display text-[46px] leading-none font-bold tracking-tight">Request a quote</h1>
-      <p class="max-w-[660px] leading-relaxed text-ssp-muted">Tell us what you are looking for. We will find it in our stock or import it, and come back with our best price.</p>
-    </section>
+    <div class="ssp-page-head -mt-[4.75rem] pt-[4.75rem] text-white sm:-mt-24 sm:pt-24">
+      <section class="mx-auto flex max-w-[1200px] flex-col gap-3 px-6 pt-10 pb-12 sm:pt-12 sm:pb-14">
+        <nav aria-label="Breadcrumb" class="mb-1 text-sm text-[#b9bec5]">
+          <NuxtLink to="/" class="hover:text-white">Home</NuxtLink> / Request a quote
+        </nav>
+        <h1 class="font-display text-[clamp(2.75rem,5.2vw,4.4rem)] leading-[0.95] font-bold tracking-[-0.02em]">Request a quote</h1>
+        <p class="max-w-[660px] leading-relaxed text-[#b9bec5]">Tell us what you are looking for. We will find it in our stock or import it, and come back with our best price.</p>
+      </section>
+    </div>
 
     <section class="mx-auto flex max-w-[1200px] flex-col gap-6 px-6 pt-6 pb-16 lg:flex-row lg:items-start">
       <div class="min-w-0 flex-1 rounded-3xl border border-ssp-line bg-white p-6 sm:p-8">
@@ -197,7 +199,7 @@ const labelClass = 'flex flex-col gap-1.5 text-[13px] font-semibold text-ssp-mut
           </div>
           <label :class="labelClass">
             <span>Anything else <span class="font-normal">(optional)</span></span>
-            <textarea v-model="form.notes" rows="3" maxlength="500" placeholder="Colour, mileage, features you need" class="rounded-xl border border-[#d5d2cb] px-3.5 py-3 text-base text-ssp-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ssp-red" />
+            <textarea v-model="form.notes" rows="3" maxlength="500" placeholder="Colour, mileage, features you need" class="rounded-xl border border-[#cfd3d8] px-3.5 py-3 text-base text-ssp-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ssp-red" />
           </label>
 
           <label class="flex items-start gap-3 text-sm">

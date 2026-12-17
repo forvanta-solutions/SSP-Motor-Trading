@@ -39,9 +39,9 @@ export default defineNuxtConfig({
   fonts: {
     families: [
       { name: 'Geist', provider: 'npm' },
-      // Public website type: Inter for text, Archivo for headings and the SSP wordmark.
-      { name: 'Inter', provider: 'npm', weights: [400, 500, 600, 700] },
-      { name: 'Archivo', provider: 'npm', weights: [600, 700, 800, 900], styles: ['normal', 'italic'] },
+      // Public website type: one family. Barlow for text, Barlow Semi Condensed for headings and prices.
+      { name: 'Barlow', provider: 'npm', weights: [400, 500, 600, 700] },
+      { name: 'Barlow Semi Condensed', provider: 'npm', weights: [600, 700, 800] },
     ],
   },
 

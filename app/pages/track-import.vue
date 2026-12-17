@@ -63,24 +63,26 @@ const currentIndex = computed(() => {
 
 <template>
   <div class="bg-ssp-paper">
-    <section class="mx-auto flex max-w-[1200px] flex-col gap-2.5 px-6 pt-9 pb-2">
-      <nav aria-label="Breadcrumb" class="text-sm text-ssp-muted">
-        <NuxtLink to="/" class="hover:text-ssp-red">Home</NuxtLink> / Track vehicle
-      </nav>
-      <h1 class="font-display text-[46px] leading-none font-bold tracking-tight">Track your vehicle</h1>
-      <p class="max-w-[660px] leading-relaxed text-ssp-muted">Enter the import reference from your receipt and the phone number you gave us to see where your vehicle is.</p>
-    </section>
+    <div class="ssp-page-head -mt-[4.75rem] pt-[4.75rem] text-white sm:-mt-24 sm:pt-24">
+      <section class="mx-auto flex max-w-[1200px] flex-col gap-3 px-6 pt-10 pb-12 sm:pt-12 sm:pb-14">
+        <nav aria-label="Breadcrumb" class="mb-1 text-sm text-[#b9bec5]">
+          <NuxtLink to="/" class="hover:text-white">Home</NuxtLink> / Track vehicle
+        </nav>
+        <h1 class="font-display text-[clamp(2.75rem,5.2vw,4.4rem)] leading-[0.95] font-bold tracking-[-0.02em]">Track your vehicle</h1>
+        <p class="max-w-[660px] leading-relaxed text-[#b9bec5]">Enter the import reference from your receipt and the phone number you gave us to see where your vehicle is.</p>
+      </section>
+    </div>
 
     <section class="mx-auto flex max-w-[1200px] flex-col gap-6 px-6 pt-6 pb-16 lg:flex-row lg:items-start">
       <div class="flex flex-col gap-5 lg:w-[380px] lg:shrink-0">
         <form class="flex flex-col gap-4 rounded-[20px] border border-ssp-line bg-white p-7" novalidate @submit.prevent="lookup">
           <label class="flex flex-col gap-1.5 text-[13px] font-semibold text-ssp-muted">
             Import reference
-            <input v-model="reference" maxlength="15" autocomplete="off" autocapitalize="characters" placeholder="IMP-2026-000087" class="min-h-12 rounded-[10px] border border-[#d5d2cb] px-3 text-base text-ssp-ink uppercase placeholder:normal-case focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ssp-red">
+            <input v-model="reference" maxlength="15" autocomplete="off" autocapitalize="characters" placeholder="IMP-2026-000087" class="min-h-12 rounded-[10px] border border-[#cfd3d8] px-3 text-base text-ssp-ink uppercase placeholder:normal-case focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ssp-red">
           </label>
           <label class="flex flex-col gap-1.5 text-[13px] font-semibold text-ssp-muted">
             Phone number
-            <input v-model="phone" type="tel" maxlength="40" autocomplete="tel" placeholder="07X XXX XXXX" class="min-h-12 rounded-[10px] border border-[#d5d2cb] px-3 text-base text-ssp-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ssp-red">
+            <input v-model="phone" type="tel" maxlength="40" autocomplete="tel" placeholder="07X XXX XXXX" class="min-h-12 rounded-[10px] border border-[#cfd3d8] px-3 text-base text-ssp-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ssp-red">
           </label>
           <PublicTurnstile v-if="config?.siteKey" :key="verificationAttempt" :site-key="config.siteKey" @token="turnstileToken = $event" />
           <p v-else role="status" class="rounded-[10px] bg-ssp-paper px-3 py-2.5 text-sm text-ssp-muted">Online tracking is unavailable right now. Please call us for an update.</p>

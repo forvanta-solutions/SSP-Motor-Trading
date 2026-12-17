@@ -65,6 +65,25 @@ onBeforeUnmount(() => {
 })
 const currentHero = computed(() => heroVehicles[heroIndex.value]!)
 
+// Live opening status in Sri Lanka time, read from the configured hours (e.g. "Open every day, 8 AM to 10 PM").
+const openStatus = ref<{ open: boolean, text: string } | null>(null)
+function to24(hour: string, meridiem: string) {
+  const value = Number(hour) % 12
+  return meridiem.toUpperCase() === 'PM' ? value + 12 : value
+}
+function updateOpenStatus() {
+  const match = /(\d{1,2})\s*(AM|PM)\s*to\s*(\d{1,2})\s*(AM|PM)/i.exec(company.hours ?? '')
+  if (!match || !/every day/i.test(company.hours ?? '')) return
+  const opens = to24(match[1]!, match[2]!)
+  const closes = to24(match[3]!, match[4]!)
+  const hour = Number(new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hourCycle: 'h23', timeZone: 'Asia/Colombo' }).format(new Date()))
+  const open = hour >= opens && hour < closes
+  openStatus.value = open
+    ? { open, text: `Showroom open now, until ${match[3]} ${match[4]!.toUpperCase()}` }
+    : { open, text: `Showroom closed, opens ${match[1]} ${match[2]!.toUpperCase()}` }
+}
+onMounted(updateOpenStatus)
+
 // Quick search: makes and models come from published stock, with the usual makes as a fallback.
 const make = ref('')
 const model = ref('')
@@ -100,33 +119,52 @@ const importSteps = [
 
 <template>
   <div>
-    <h1 class="sr-only">SSP Motor Trading</h1>
+    <div class="flex flex-col">
+      <section aria-labelledby="hero-title" class="ssp-hero-stage relative -mt-[5.5rem] overflow-hidden pt-[5.5rem] text-white sm:-mt-24 sm:pt-24">
+        <div class="relative mx-auto flex min-h-[34rem] max-w-[1240px] flex-col px-6 pb-20 sm:min-h-[clamp(36rem,calc(100svh-2rem),50rem)] sm:pb-24">
+          <div class="relative min-h-[13rem] flex-1">
+            <div
+              class="ssp-hero-visual absolute bottom-0 left-1/2 w-[min(100%,34rem)] -translate-x-1/2 sm:w-[min(78%,50rem)] lg:left-[58%]"
+              :class="[`hero-phase-${phase}`, { 'is-motion-paused': motionStopped }]">
+              <div class="ssp-hero-car relative">
+                <img :key="currentHero.src" :src="currentHero.src" alt="" fetchpriority="high" decoding="async" class="ssp-hero-image relative z-10 block h-auto w-full">
+                <span aria-hidden="true" class="ssp-hero-shadow absolute inset-x-[10%] bottom-[9%] h-[8%] rounded-[50%]" />
+              </div>
+            </div>
+          </div>
 
-    <div class="flex flex-col pb-[clamp(1.75rem,4vh,3rem)] sm:h-[clamp(29rem,calc(100svh-6rem),45rem)]">
-      <section aria-label="Featured vehicles in motion" class="relative h-[19rem] overflow-hidden sm:h-auto sm:min-h-0 sm:flex-1">
-        <div aria-hidden="true" class="ssp-hero-watermark pointer-events-none absolute top-[6%] left-1/2 -translate-x-1/2 font-display text-[clamp(10rem,32vw,38rem)] leading-[0.8] font-black tracking-[-0.08em] whitespace-nowrap text-[#efedea] italic select-none">
-          SSP
+          <div class="relative z-10 flex flex-col gap-5 pt-6">
+            <div>
+              <h1 id="hero-title" class="font-display text-[clamp(2.9rem,6.6vw,5.75rem)] leading-[0.92] font-bold tracking-[-0.025em]">
+                <span class="sr-only">SSP Motor Trading: </span>Imported from Japan.<br>Ready on the Kandy road.
+              </h1>
+            </div>
+            <div class="flex flex-wrap items-end justify-between gap-4">
+              <p class="max-w-[34rem] text-lg leading-relaxed text-[#c4c8ce]">Buy from our showroom stock, or tell us the car you want and we bring it over for you.</p>
+              <div class="flex items-center gap-3">
+              <p v-if="openStatus" class="flex items-center gap-2.5 rounded-full border border-white/15 bg-white/5 px-4 py-2.5 text-sm font-medium">
+                <span aria-hidden="true" class="size-2 rounded-full" :class="openStatus.open ? 'bg-[#3ccf74] shadow-[0_0_0_4px_rgb(60_207_116/18%)]' : 'bg-ssp-chrome'" />
+                {{ openStatus.text }}
+              </p>
+              <button
+                type="button"
+                class="flex size-10 items-center justify-center rounded-full border border-white/15 text-[#c4c8ce] hover:text-white"
+                :aria-pressed="heroPaused"
+                :aria-label="heroPaused ? 'Resume car animation' : 'Pause car animation'"
+                @click="heroPaused = !heroPaused">
+                <svg v-if="heroPaused" aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l12.5-7.5z" /></svg>
+                <svg v-else aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><rect x="5.5" y="4.5" width="4.5" height="15" rx="1" /><rect x="14" y="4.5" width="4.5" height="15" rx="1" /></svg>
+              </button>
+              </div>
+            </div>
+          </div>
         </div>
-        <div
-          class="ssp-hero-visual absolute top-1/2 left-1/2 w-[min(92vw,72rem)] -translate-x-1/2 -translate-y-1/2 sm:w-[min(64vw,72rem)]"
-          :class="[`hero-phase-${phase}`, { 'is-motion-paused': motionStopped }]">
-          <img :key="currentHero.src" :src="currentHero.src" alt="" fetchpriority="high" decoding="async" class="ssp-hero-image block h-auto w-full">
-        </div>
-        <button
-          type="button"
-          class="absolute bottom-2.5 left-4 flex size-9 items-center justify-center rounded-full bg-white/90 text-ssp-muted hover:text-ssp-ink sm:left-[max(1rem,calc((100vw-82rem)/2))]"
-          :aria-pressed="heroPaused"
-          :aria-label="heroPaused ? 'Resume car animation' : 'Pause car animation'"
-          @click="heroPaused = !heroPaused">
-          <svg v-if="heroPaused" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l12.5-7.5z" /></svg>
-          <svg v-else aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><rect x="5.5" y="4.5" width="4.5" height="15" rx="1" /><rect x="14" y="4.5" width="4.5" height="15" rx="1" /></svg>
-        </button>
-        <span class="sr-only" aria-live="polite">Featured vehicle: {{ currentHero.name }}</span>
+        <span class="sr-only" aria-live="polite">Showing: {{ currentHero.name }}</span>
       </section>
 
       <form
         aria-label="Search available vehicles"
-        class="ssp-hero-search relative mx-auto grid w-[min(calc(100%-2rem),52rem)] grid-cols-1 gap-1 rounded-[1.75rem] border border-[#e9eaec] bg-white p-3 shadow-[0_10px_35px_rgb(17_19_21/8%)] sm:min-h-20 sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-center sm:rounded-full sm:px-4 sm:py-2.5"
+        class="ssp-hero-search relative z-10 mx-auto -mt-12 grid w-[min(calc(100%-2rem),58rem)] grid-cols-1 gap-1 rounded-[1.75rem] border border-[#e4e6e9] bg-white p-3 shadow-[0_10px_35px_rgb(17_19_21/8%)] sm:min-h-20 sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-center sm:rounded-full sm:px-4 sm:py-2.5"
         @focusin="searchFocused = true"
         @focusout="onSearchFocusOut"
         @submit.prevent="submitSearch">
@@ -215,14 +253,15 @@ const importSteps = [
       </div>
       <div v-else class="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
         <article v-for="vehicle in featured" :key="vehicle.reference" class="group flex flex-col gap-3.5">
-          <NuxtLink :to="`/vehicles/${vehicle.reference}`" :aria-label="`View ${vehicle.title}`" class="relative block aspect-[4/3] overflow-hidden rounded-[18px] bg-[#f4f2ef]">
+          <NuxtLink :to="`/vehicles/${vehicle.reference}`" :aria-label="`View ${vehicle.title}`" class="relative block aspect-[4/3] overflow-hidden rounded-[18px] bg-[#eef0f2]">
             <img v-if="vehicle.thumbnailId" :src="photoUrl(vehicle)" :alt="vehicle.title" loading="lazy" class="size-full object-cover transition-transform duration-500 group-hover:scale-[1.03] motion-reduce:transition-none">
             <span v-else class="flex size-full items-center justify-center text-sm text-ssp-muted">Photo coming soon</span>
+            <span v-if="vehicle.availability === 'coming_soon' || vehicle.availability === 'reserved'" class="absolute top-3 left-3 rounded-full bg-ssp-ink px-2.5 py-1 text-xs font-semibold text-white">{{ vehicle.availability === 'coming_soon' ? 'Arriving soon' : 'Reserved' }}</span>
           </NuxtLink>
           <div class="flex flex-col gap-1 px-1">
-            <h3 class="font-display text-[19px] font-bold">{{ vehicle.title }}</h3>
+            <h3 class="font-display text-[22px] leading-tight font-bold"><NuxtLink :to="`/vehicles/${vehicle.reference}`" class="hover:text-ssp-red">{{ vehicle.title }}</NuxtLink></h3>
             <p class="text-sm text-ssp-muted">{{ [vehicle.manufactureYear, vehicle.fuelType, vehicle.transmission].filter(Boolean).join(', ') }}</p>
-            <p class="mt-1 font-display text-xl font-bold text-ssp-red-dark">LKR {{ formatLkrForDisplay(vehicle.priceMinor) }}</p>
+            <p class="mt-2 border-t border-ssp-line pt-2.5 font-display text-[22px] font-bold"><span class="mr-1 text-sm font-semibold text-ssp-muted">LKR</span>{{ formatLkrForDisplay(vehicle.priceMinor) }}</p>
           </div>
         </article>
       </div>
@@ -234,7 +273,7 @@ const importSteps = [
         <div class="flex flex-col justify-between gap-6 rounded-[28px] border border-ssp-line bg-white p-8">
           <div>
             <h3 class="font-display text-2xl font-bold">From the showroom</h3>
-            <p class="mt-2 max-w-[440px] text-ssp-muted">Every car on the site is parked at our branch or on its way. Come in, look it over and take it for a drive.</p>
+            <p class="mt-2 max-w-[440px] text-ssp-muted">Every car on the site is parked at our branch or on its way. Come in, look it over and take it for a drive. Our customers rate us 5.0 on Google.</p>
             <dl v-if="company.address || company.hours" class="mt-6 grid gap-4 border-t border-ssp-line pt-5 sm:grid-cols-2">
               <div v-if="company.address">
                 <dt class="text-[13px] text-ssp-muted">Showroom</dt>
@@ -266,17 +305,6 @@ const importSteps = [
         </div>
       </div>
       <p class="mt-5 text-ssp-muted">Paying monthly? <NuxtLink to="/finance" class="font-semibold text-ssp-ink underline underline-offset-4">Work out the payments</NuxtLink> before you call us.</p>
-    </section>
-
-    <section aria-labelledby="about-title" class="mx-auto grid max-w-[1240px] items-center gap-8 px-6 py-12 md:grid-cols-2">
-      <div>
-        <h2 id="about-title" class="font-display text-4xl font-bold tracking-tight">Open every day on the Kandy - Colombo road.</h2>
-        <p class="mt-3 max-w-[520px] text-ssp-muted">Rated 5.0 by our customers on Google. Drop in, call, or message us on WhatsApp and talk to the people who will sell you the car.</p>
-        <NuxtLink to="/about" class="mt-4 inline-block font-semibold underline underline-offset-4">More about SSP</NuxtLink>
-      </div>
-      <div class="overflow-hidden rounded-[28px] bg-black p-8">
-        <img src="/brand/ssp-logo.webp" srcset="/brand/ssp-logo.webp 1x, /brand/ssp-logo@2x.webp 2x" alt="SSP Motor Trading" width="560" height="265" loading="lazy" class="mx-auto h-auto w-full max-w-md">
-      </div>
     </section>
 
     <section aria-labelledby="contact-title" class="mx-auto max-w-[1240px] px-6 pt-6 pb-16">

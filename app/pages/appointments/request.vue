@@ -112,20 +112,22 @@ function clearForm() {
 const slotLabel = computed(() => timeSlots.find(slot => slot.value === form.time)?.label ?? '')
 const fieldClass = (key: string) => [
   'min-h-12 w-full rounded-xl border bg-white px-3.5 text-base text-ssp-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ssp-red',
-  errors.value[key] ? 'border-ssp-red' : 'border-[#d5d2cb]',
+  errors.value[key] ? 'border-ssp-red' : 'border-[#cfd3d8]',
 ]
 const labelClass = 'flex flex-col gap-1.5 text-[13px] font-semibold text-ssp-muted'
 </script>
 
 <template>
   <div class="bg-ssp-paper">
-    <section class="mx-auto flex max-w-[1200px] flex-col gap-2.5 px-6 pt-9 pb-2">
-      <nav aria-label="Breadcrumb" class="text-sm text-ssp-muted">
-        <NuxtLink to="/" class="hover:text-ssp-red">Home</NuxtLink> / Book a visit
-      </nav>
-      <h1 class="font-display text-[46px] leading-none font-bold tracking-tight">Book a visit or test drive</h1>
-      <p class="max-w-[660px] leading-relaxed text-ssp-muted">Choose a time and we will have the vehicle ready for you.</p>
-    </section>
+    <div class="ssp-page-head -mt-[4.75rem] pt-[4.75rem] text-white sm:-mt-24 sm:pt-24">
+      <section class="mx-auto flex max-w-[1200px] flex-col gap-3 px-6 pt-10 pb-12 sm:pt-12 sm:pb-14">
+        <nav aria-label="Breadcrumb" class="mb-1 text-sm text-[#b9bec5]">
+          <NuxtLink to="/" class="hover:text-white">Home</NuxtLink> / Book a visit
+        </nav>
+        <h1 class="font-display text-[clamp(2.75rem,5.2vw,4.4rem)] leading-[0.95] font-bold tracking-[-0.02em]">Book a visit or test drive</h1>
+        <p class="max-w-[660px] leading-relaxed text-[#b9bec5]">Choose a time and we will have the vehicle ready for you.</p>
+      </section>
+    </div>
 
     <section class="mx-auto flex max-w-[1200px] flex-col gap-6 px-6 pt-6 pb-16 lg:flex-row lg:items-start">
       <div class="min-w-0 flex-1 rounded-3xl border border-ssp-line bg-white p-6 sm:p-8">
@@ -203,7 +205,7 @@ const labelClass = 'flex flex-col gap-1.5 text-[13px] font-semibold text-ssp-mut
           </label>
           <label :class="labelClass">
             <span>Notes <span class="font-normal">(optional)</span></span>
-            <textarea v-model="form.notes" rows="3" maxlength="450" placeholder="e.g. I would like to discuss finance too" class="rounded-xl border border-[#d5d2cb] px-3.5 py-3 text-base text-ssp-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ssp-red" />
+            <textarea v-model="form.notes" rows="3" maxlength="450" placeholder="e.g. I would like to discuss finance too" class="rounded-xl border border-[#cfd3d8] px-3.5 py-3 text-base text-ssp-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ssp-red" />
           </label>
 
           <label class="flex items-start gap-3 text-sm">
@@ -220,14 +222,14 @@ const labelClass = 'flex flex-col gap-1.5 text-[13px] font-semibold text-ssp-mut
               <SspWheelLoader v-if="saving" size="sm" label="Booking" />
               {{ saving ? 'Booking…' : 'Book my visit' }}
             </button>
-            <button type="reset" class="min-h-[52px] rounded-full border-[1.5px] border-[#d5d2cb] bg-white px-6 font-semibold hover:border-ssp-ink">Clear</button>
+            <button type="reset" class="min-h-[52px] rounded-full border-[1.5px] border-[#cfd3d8] bg-white px-6 font-semibold hover:border-ssp-ink">Clear</button>
           </div>
         </form>
       </div>
 
       <aside class="flex flex-col gap-4 lg:w-[360px] lg:shrink-0">
-        <NuxtLink v-if="chosenVehicle" :to="`/vehicles/${chosenVehicle.reference}`" class="flex items-center gap-4 rounded-3xl border border-ssp-line bg-white p-5 hover:border-[#d5d2cb]">
-          <div class="aspect-[4/3] w-[120px] shrink-0 overflow-hidden rounded-xl bg-[#efedea]">
+        <NuxtLink v-if="chosenVehicle" :to="`/vehicles/${chosenVehicle.reference}`" class="flex items-center gap-4 rounded-3xl border border-ssp-line bg-white p-5 hover:border-[#cfd3d8]">
+          <div class="aspect-[4/3] w-[120px] shrink-0 overflow-hidden rounded-xl bg-[#eceef1]">
             <img v-if="chosenVehicle.photoIds[0]" :src="`/api/public/vehicles/${chosenVehicle.reference}/photos/${chosenVehicle.photoIds[0]}?variant=thumbnail`" alt="" class="size-full object-cover">
           </div>
           <div class="flex min-w-0 flex-col gap-1">
