@@ -25,6 +25,38 @@ export default defineNuxtConfig({
     colorMode: false,
   },
 
+  // Resolve Geist from the installed @fontsource package so builds never depend on font CDNs.
+  fonts: {
+    families: [{ name: 'Geist', provider: 'npm' }],
+  },
+
+  routeRules: {
+    '/**': {
+      headers: {
+        'Content-Security-Policy': [
+          "default-src 'self'",
+          // Nuxt hydration payloads are inline scripts; Turnstile loads from Cloudflare.
+          "script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com",
+          "style-src 'self' 'unsafe-inline'",
+          "img-src 'self' data: blob:",
+          "font-src 'self' data:",
+          // Nuxt Icon falls back to the Iconify API when an icon is not bundled.
+          "connect-src 'self' https://api.iconify.design https://api2.iconify.design",
+          'frame-src https://challenges.cloudflare.com',
+          "frame-ancestors 'none'",
+          "base-uri 'self'",
+          "form-action 'self'",
+          "object-src 'none'",
+        ].join('; '),
+        'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
+        'X-Content-Type-Options': 'nosniff',
+        'X-Frame-Options': 'DENY',
+        'Referrer-Policy': 'strict-origin-when-cross-origin',
+        'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=()',
+      },
+    },
+  },
+
   nitro: {
     preset: 'cloudflare_module',
     cloudflare: {
