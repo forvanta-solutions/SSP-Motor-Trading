@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatLkrMinorUnits, parseLkrMinorUnits } from '../../shared/money/lkr'
+import { formatLkrForDisplay, formatLkrMinorUnits, parseLkrMinorUnits } from '../../shared/money/lkr'
 
 describe('LKR minor units', () => {
   it.each([
@@ -25,5 +25,17 @@ describe('LKR minor units', () => {
 
   it.each([-1, 0.5, Number.MAX_SAFE_INTEGER + 1])('rejects invalid stored value %s', (minorUnits) => {
     expect(() => formatLkrMinorUnits(minorUnits)).toThrow(RangeError)
+  })
+})
+
+describe('formatLkrForDisplay', () => {
+  it('groups thousands and drops zero cents', () => {
+    expect(formatLkrForDisplay(850000000)).toBe('8,500,000')
+    expect(formatLkrForDisplay(100)).toBe('1')
+    expect(formatLkrForDisplay(0)).toBe('0')
+  })
+
+  it('keeps non-zero cents', () => {
+    expect(formatLkrForDisplay(123456789)).toBe('1,234,567.89')
   })
 })

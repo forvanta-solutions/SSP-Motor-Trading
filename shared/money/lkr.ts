@@ -20,3 +20,10 @@ export function formatLkrMinorUnits(minorUnits: number | bigint): string {
   const digits = String(minorUnits).padStart(3, '0')
   return digits.slice(0, -2) + '.' + digits.slice(-2)
 }
+
+// Customer-facing price text: thousands separators, and no cents when they are zero (8,500,000 or 8,500,000.50).
+export function formatLkrForDisplay(minorUnits: number | bigint): string {
+  const [whole = '0', cents = '00'] = formatLkrMinorUnits(minorUnits).split('.')
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+  return cents === '00' ? grouped : `${grouped}.${cents}`
+}
