@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { businessTimeZone } from '../../../shared/time/colombo'
 
-definePageMeta({ layout: 'account' })
+definePageMeta({ layout: 'account', roles: ['admin'] })
 useSeoMeta({ title: 'Email delivery | SSP Motor Trading', robots: 'noindex, nofollow' })
 
 type Attempt = {

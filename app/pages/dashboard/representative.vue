@@ -2,7 +2,7 @@
 import { formatLkrMinorUnits } from '../../../shared/money/lkr'
 import { dashboardPeriodOptions } from '../../../shared/validation/dashboard-period'
 
-definePageMeta({ layout: 'account' })
+definePageMeta({ layout: 'account', roles: ['representative'] })
 useSeoMeta({ title: 'Representative dashboard | SSP Motor Trading', robots: 'noindex, nofollow' })
 
 type RepresentativeDashboard = {

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { accountInvitationSchema } from '../../../shared/validation/account-invitation'
 
-definePageMeta({ layout: 'account' })
+definePageMeta({ layout: 'account', roles: ['admin'] })
 useSeoMeta({ title: 'Invite a test account', robots: 'noindex, nofollow' })
 
 const { data: session, status } = await useFetch('/api/auth/session', {
