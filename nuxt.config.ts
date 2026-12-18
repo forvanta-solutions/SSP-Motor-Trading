@@ -22,6 +22,8 @@ export default defineNuxtConfig({
   css: ['~/assets/css/main.css', '~/assets/css/public-intro.css'],
 
   app: {
+    // Public pages fade between each other; the CSS lives in public-intro.css and only targets the public layout.
+    pageTransition: { name: 'ssp-page', mode: 'out-in' },
     head: {
       link: [
         { rel: 'icon', href: '/favicon.ico', sizes: '48x48' },
