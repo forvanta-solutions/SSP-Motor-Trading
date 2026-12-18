@@ -107,6 +107,8 @@ npm.cmd exec -- wrangler dev --config wrangler.local.jsonc --local --local-proto
 
 Use synthetic accounts. The local Worker needs a development-only `TOTP_ENCRYPTION_KEY` in the ignored `.dev.vars` file. Keep the same key while reusing a local database with enrolled accounts.
 
+To try the internal system quickly, after the migrations run `npm.cmd run auth:seed-local-demo -- "<local password, 15+ characters>"`. It creates activated `demo.manager`, `demo.staff` and `demo.rep` accounts in local D1 only (synthetic `@example.test` addresses). `TOTP_ENCRYPTION_KEY` must be 64 hexadecimal characters.
+
 - Open `/account/accounts` as an enrolled Admin. Invite a synthetic Staff account, replace the link, and confirm the original link fails. Revoke the replacement and confirm it fails too. Issue another link and activate the same account.
 - Sign in as Staff in a separate browser session. Check My profile, save a synthetic phone number, and reload to confirm it persisted. Change the password and verify that other sessions end. Sign in with the new password, then deactivate the Staff account from the Admin session and confirm Staff access ends.
 - With an eligible synthetic Admin or CEO, confirm authenticator setup and sign in with the next code. Generate recovery codes, verify they are shown once, and test one successful recovery-code sign-in followed by rejection on reuse. Keep setup keys and recovery codes private.

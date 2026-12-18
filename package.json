@@ -13,7 +13,8 @@
     "lint": "nuxt prepare && eslint .",
     "typecheck": "nuxt typecheck",
     "db:generate": "drizzle-kit generate",
-    "auth:bootstrap-local": "tsx scripts/bootstrap-admin-local.ts"
+    "auth:bootstrap-local": "tsx scripts/bootstrap-admin-local.ts",
+    "auth:seed-local-demo": "tsx scripts/seed-local-demo-accounts.ts"
   },
   "repository": {
     "type": "git",
