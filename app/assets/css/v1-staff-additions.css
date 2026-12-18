@@ -285,3 +285,4 @@
   .v1-staff .reservation-status.is-failed, .v1-staff .reservation-status.is-uncertain { border: 1px solid #e8b9bc; background: #fbecee; color: #a3232b; }
 }
 @layer components { .v1-staff .reservation-table .reservation-status { white-space: nowrap; } }
+@layer components { .v1-staff .payment-stats { grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); } .v1-staff .reservation-table tbody tr[tabindex] { cursor: pointer; } }

@@ -119,6 +119,7 @@
   "payment-corrections/[correctionId]/evidence.get.ts": "roles:ceo",
   "payment-corrections/index.get.ts": "roles:ceo",
   "payment-corrections/index.post.ts": "roles:ceo",
+  "payments/index.get.ts": "roles:ceo,manager",
   "public/appointments/index.post.ts": "public:turnstile",
   "public/enquiries/index.post.ts": "public:turnstile",
   "public/import-requests/index.post.ts": "public:turnstile",
