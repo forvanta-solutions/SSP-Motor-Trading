@@ -285,3 +285,54 @@
   .v1-staff .reservation-status.is-failed, .v1-staff .reservation-status.is-uncertain { border: 1px solid #e8b9bc; background: #fbecee; color: #a3232b; }
 }
 @layer components { .v1-staff .reservation-table .reservation-status { white-space: nowrap; } }
+@layer components { .v1-staff .payment-stats { grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); } .v1-staff .reservation-table tbody tr[tabindex] { cursor: pointer; } }
+@layer components {
+  .v1-staff .rep-record { display: grid; grid-template-columns: 2.3rem minmax(0, 1fr) auto; align-items: center; gap: .7rem; width: 100%; font: inherit; text-align: left; cursor: pointer; }
+  .v1-staff .rep-record.is-selected { border-color: #c9252d; box-shadow: inset 3px 0 0 #c9252d; }
+  .v1-staff .rep-avatar { display: grid; place-items: center; width: 2.3rem; height: 2.3rem; border-radius: .3rem; background: #eceef0; font-weight: 800; }
+  .v1-staff .rep-record-text { display: grid; gap: .1rem; min-width: 0; }
+  .v1-staff .rep-record-text small { color: #72787d; font-size: .72rem; }
+}
+@layer components { .v1-staff .rep-record .reservation-status { font-size: .62rem; } }
+
+/* Activity log */
+@layer components {
+  .v1-staff .activity-filters { display: grid; grid-template-columns: minmax(14rem, 2fr) minmax(10rem, 1fr) repeat(2, minmax(9rem, 1fr)); align-items: end; gap: .6rem; }
+  .v1-staff .activity-filters label { display: grid; gap: .3rem; color: #343a40; font-size: .78rem; font-weight: 700; }
+  .v1-staff .activity-filters :is(input, select) { width: 100%; padding: .6rem .7rem; border: 1px solid #c8cdd1; border-radius: .4rem; background: #fff; font: inherit; font-size: .85rem; }
+  .v1-staff .activity-filter-actions { display: flex; gap: .5rem; grid-column: 1 / -1; }
+  .v1-staff .activity-list { display: grid; gap: .6rem; }
+  .v1-staff .activity-row { display: grid; grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(0, 1fr)); gap: .8rem; padding: .9rem 1rem; border: 1px solid #d4d9de; border-radius: .65rem; background: #fff; box-shadow: 0 2px 8px rgb(16 24 32 / 6%); }
+  .v1-staff .activity-row > div { display: grid; align-content: start; gap: .2rem; min-width: 0; font-size: .82rem; overflow-wrap: anywhere; }
+  .v1-staff .activity-row h2 { margin: 0; font-size: .92rem; font-weight: 800; }
+  .v1-staff .activity-row time { color: #72787d; font-size: .74rem; }
+  .v1-staff .activity-label { color: #747a80; font-size: .62rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+  .v1-staff .activity-reason { grid-column: 1 / -1; margin: 0; padding: .5rem .7rem; border-left: 3px solid #d4d9de; background: #f6f7f8; color: #454c52; font-size: .78rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+  @media (max-width: 900px) { .v1-staff .activity-filters, .v1-staff .activity-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+}
+@layer components { .v1-staff .activity-filter-actions > button { min-height: 2.5rem; padding: .5rem .95rem; font-size: .82rem; } }
+
+/* Sales summary (staff) and My sales (representative) */
+@layer components {
+  .v1-staff .sales-summary-note { margin-top: .75rem; color: #6b7280; font-size: .85rem; }
+  .v1-staff .my-sales-toolbar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(12rem, 18rem) auto; gap: 1rem; align-items: end; }
+  .v1-staff .my-sales-toolbar select { width: 100%; }
+  .v1-staff .my-sales-count { padding-bottom: .7rem; color: #6b7280; font-size: .8rem; white-space: nowrap; }
+  @media (max-width: 760px) { .v1-staff .my-sales-toolbar { grid-template-columns: 1fr; } }
+}
+@layer components {
+  .v1-staff .sales-summary-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); max-width: none; }
+  @media (max-width: 760px) { .v1-staff .sales-summary-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+}
+
+/* Bill of Lading approvals (CEO) */
+@layer components {
+  .v1-staff .bl-queue-layout.is-reviewing { display: grid; grid-template-columns: minmax(0, 1fr) minmax(18rem, 22rem); gap: 1rem; align-items: start; }
+  @media (max-width: 1100px) { .v1-staff .bl-queue-layout.is-reviewing { grid-template-columns: 1fr; } }
+}
+@layer components {
+  .v1-staff .bl-queue-table td:first-child strong,
+  .v1-staff .bl-queue-table td:nth-child(2) small,
+  .v1-staff .bl-queue-table td:nth-child(4) { white-space: nowrap; }
+  .v1-staff .bl-queue-table td:nth-child(5) { min-width: 14rem; }
+}
