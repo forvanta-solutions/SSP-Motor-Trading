@@ -311,3 +311,16 @@
   @media (max-width: 900px) { .v1-staff .activity-filters, .v1-staff .activity-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
 }
 @layer components { .v1-staff .activity-filter-actions > button { min-height: 2.5rem; padding: .5rem .95rem; font-size: .82rem; } }
+
+/* Sales summary (staff) and My sales (representative) */
+@layer components {
+  .v1-staff .sales-summary-note { margin-top: .75rem; color: #6b7280; font-size: .85rem; }
+  .v1-staff .my-sales-toolbar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(12rem, 18rem) auto; gap: 1rem; align-items: end; }
+  .v1-staff .my-sales-toolbar select { width: 100%; }
+  .v1-staff .my-sales-count { padding-bottom: .7rem; color: #6b7280; font-size: .8rem; white-space: nowrap; }
+  @media (max-width: 760px) { .v1-staff .my-sales-toolbar { grid-template-columns: 1fr; } }
+}
+@layer components {
+  .v1-staff .sales-summary-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); max-width: none; }
+  @media (max-width: 760px) { .v1-staff .sales-summary-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+}
