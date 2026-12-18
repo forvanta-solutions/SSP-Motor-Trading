@@ -5,6 +5,8 @@ import { changePasswordSchema } from '../../../shared/validation/change-password
 definePageMeta({ layout: 'account' })
 useSeoMeta({ title: 'My profile', robots: 'noindex, nofollow' })
 
+const roleNames: Record<string, string> = { admin: 'Admin', ceo: 'CEO', manager: 'MD/Manager', staff: 'Staff', representative: 'Representative' }
+
 const { data: profile, status, refresh } = await useFetch('/api/auth/profile', {
   key: 'own-account-profile',
   server: false,
@@ -92,14 +94,14 @@ async function submitPasswordChange() {
     </div>
     <div v-else class="record-grid">
       <section class="staff-record-detail" aria-labelledby="profile-heading">
-        <p class="public-eyebrow">{{ profile.role.toUpperCase() }} ACCOUNT</p>
+        <p class="public-eyebrow">{{ (roleNames[profile.role] ?? profile.role).toUpperCase() }} ACCOUNT</p>
         <h1 id="profile-heading">{{ profile.name }}</h1>
         <dl class="record-facts">
           <div><dt>Name</dt><dd>{{ profile.name }}</dd></div>
           <div><dt>Username</dt><dd>{{ profile.username }}</dd></div>
           <div><dt>Email</dt><dd>{{ profile.email }}</dd></div>
           <div><dt>Phone</dt><dd>{{ profile.phone }}</dd></div>
-          <div><dt>Role</dt><dd class="capitalize">{{ profile.role }}</dd></div>
+          <div><dt>Role</dt><dd>{{ roleNames[profile.role] ?? profile.role }}</dd></div>
         </dl>
       </section>
       <div class="record-side">

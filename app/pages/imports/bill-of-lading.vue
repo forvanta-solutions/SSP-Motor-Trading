@@ -89,7 +89,7 @@ const dateFormatter = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', ti
                 <td>{{ item.vehicle }}<small>{{ item.vehicleReference }}</small></td>
                 <td>{{ item.customerName ?? '—' }}</td>
                 <td class="inventory-nowrap">{{ dateFormatter.format(item.purchasedAt) }}</td>
-                <td>
+                <td class="is-wrap">
                   <template v-if="item.lastDecidedAt">{{ dateFormatter.format(item.lastDecidedAt) }}<small>{{ item.lastDecidedBy }}<template v-if="item.lastNotes"> · {{ item.lastNotes }}</template></small></template>
                   <span v-else class="sale-muted">None yet</span>
                 </td>
