@@ -2,9 +2,13 @@ import { Buffer } from 'node:buffer'
 import { timingSafeEqual } from 'node:crypto'
 
 const legacyFormat = 'pbkdf2-sha256-v1'
-const format = 'pbkdf2-sha256-v2'
+const chainedFormat = 'pbkdf2-sha256-v2'
+const format = 'pbkdf2-sha256-v3'
 const iterationsPerRound = 100_000
 const rounds = 6
+// Owner's choice: a light work factor so sign-in fits the Workers Free plan's 10 ms CPU limit.
+// shortcut: far below OWASP's 600,000; raise it under a new format once the site moves to Workers Paid.
+const freePlanIterations = 20_000
 
 async function deriveRound(input: Uint8Array<ArrayBuffer>, salt: Uint8Array<ArrayBuffer>, iterations: number) {
   const key = await crypto.subtle.importKey(
@@ -29,6 +33,10 @@ async function deriveKey(password: string, salt: Uint8Array<ArrayBuffer>, versio
     return new Uint8Array(await deriveRound(input, salt, 600_000))
   }
 
+  if (version === format) {
+    return new Uint8Array(await deriveRound(input, salt, freePlanIterations))
+  }
+
   for (let round = 0; round < rounds; round++) {
     // Separate each round so Workers' 100,000-iteration WebCrypto limit is respected.
     const roundSalt = Uint8Array.from([...salt, round])
@@ -48,7 +56,7 @@ export async function hashPassword(password: string): Promise<string> {
 export async function verifyPassword(password: string, encodedHash: string): Promise<boolean> {
   const [version, saltHex, keyHex, extra] = encodedHash.split('$')
 
-  if ((version !== format && version !== legacyFormat) || extra !== undefined
+  if ((version !== format && version !== chainedFormat && version !== legacyFormat) || extra !== undefined
     || !saltHex || !/^[0-9a-f]{32}$/.test(saltHex)
     || !keyHex || !/^[0-9a-f]{64}$/.test(keyHex)) {
     return false
