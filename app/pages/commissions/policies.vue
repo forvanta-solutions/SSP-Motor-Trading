@@ -66,42 +66,59 @@ async function save() {
 </script>
 
 <template>
-  <main class="mx-auto max-w-4xl space-y-6 px-4 py-10">
-    <h1 class="text-2xl font-semibold">Commission policies</h1>
-    <UCard>
-      <template #header><h2 class="font-semibold">New policy version</h2></template>
-      <form class="space-y-4" @submit.prevent="save">
-        <UFormField label="Effective date in Sri Lanka" required>
-          <UInput v-model="effectiveDate" type="date" />
-        </UFormField>
-        <div v-for="(row, index) in rows" :key="index" class="grid gap-3 sm:grid-cols-3">
-          <UFormField label="From LKR"><UInput :model-value="lowerPrice(index)" disabled /></UFormField>
-          <UFormField v-if="index < rows.length - 1" label="Through LKR" required>
-            <UInput v-model="row.maxPriceLkr" inputmode="decimal" />
-          </UFormField>
-          <p v-else class="self-end text-sm">No upper limit</p>
-          <UFormField label="Rate percent" required><UInput v-model="row.ratePercent" inputmode="decimal" /></UFormField>
+  <main class="v1-page workspace-page">
+    <header class="workspace-hero">
+      <p class="eyebrow">LEADERSHIP · COMMISSIONS</p>
+      <h1>Commission policy</h1>
+      <p class="workspace-description">Set the commission rate for each selling-price bracket. A new version applies from its effective date.</p>
+    </header>
+    <div class="record-grid">
+      <form class="reservation-form import-form" @submit.prevent="save">
+        <div class="reservation-form-heading">
+          <p class="eyebrow">NEW VERSION</p>
+          <h2>New policy version</h2>
         </div>
-        <div class="flex flex-wrap gap-2">
-          <UButton type="button" variant="outline" :disabled="rows.length >= 50" @click="addBracket">Add bracket</UButton>
-          <UButton type="submit" :loading="saving">Create version</UButton>
+        <label>Effective date in Sri Lanka
+          <input v-model="effectiveDate" type="date" required>
+        </label>
+        <div v-for="(row, index) in rows" :key="index" class="commission-bracket-row">
+          <label>From LKR
+            <input :value="lowerPrice(index)" disabled>
+          </label>
+          <label v-if="index < rows.length - 1">Through LKR
+            <input v-model="row.maxPriceLkr" inputmode="decimal" required>
+          </label>
+          <p v-else class="commission-no-limit">No upper limit</p>
+          <label>Rate percent
+            <input v-model="row.ratePercent" inputmode="decimal" required>
+          </label>
         </div>
-        <p v-if="message" :role="failed ? 'alert' : 'status'">{{ message }}</p>
+        <div class="reservation-detail-actions">
+          <button type="button" class="inventory-secondary" :disabled="rows.length >= 50" @click="addBracket">Add bracket</button>
+          <button type="submit" class="primary-button" :disabled="saving">{{ saving ? 'Saving…' : 'Create version' }}</button>
+        </div>
+        <p v-if="message" class="reservation-feedback" :class="{ 'is-error': failed }" :role="failed ? 'alert' : 'status'">{{ message }}</p>
       </form>
-    </UCard>
-    <section class="space-y-3">
-      <h2 class="font-semibold">Policy history</h2>
-      <p v-if="!policies?.length" role="status">No commission policy has been created.</p>
-      <UCard v-for="policy in policies" :key="policy.id">
-        <p class="font-medium">Version {{ policy.version }} · Effective {{ policy.effectiveDate }}</p>
-        <ul class="mt-2 space-y-1 text-sm">
-          <li v-for="(bracket, index) in policy.brackets" :key="index">
-            LKR {{ formatLkrForDisplay(bracket.minPriceMinor) }} to
-            {{ bracket.maxPriceMinor === null ? 'above' : `LKR ${formatLkrMinorUnits(bracket.maxPriceMinor)}` }}
-            at {{ (bracket.ratePartsPerMillion / 10_000).toFixed(4) }}%
-          </li>
-        </ul>
-      </UCard>
-    </section>
+      <section class="staff-record-detail" aria-labelledby="policy-history-heading">
+        <h2 id="policy-history-heading">Policy history</h2>
+        <p v-if="!policies?.length" class="import-subtle" role="status">No commission policy has been created.</p>
+        <article v-for="policy in policies" :key="policy.id" class="commission-policy-version">
+          <strong>Version {{ policy.version }}</strong>
+          <small>Effective {{ policy.effectiveDate }}</small>
+          <table class="reservation-table">
+            <thead><tr><th scope="col">Selling price</th><th scope="col">Rate</th></tr></thead>
+            <tbody>
+              <tr v-for="(bracket, index) in policy.brackets" :key="index">
+                <td>
+                  LKR {{ formatLkrForDisplay(bracket.minPriceMinor) }} to
+                  {{ bracket.maxPriceMinor === null ? 'above' : `LKR ${formatLkrForDisplay(bracket.maxPriceMinor)}` }}
+                </td>
+                <td>{{ (bracket.ratePartsPerMillion / 10_000).toFixed(4) }}%</td>
+              </tr>
+            </tbody>
+          </table>
+        </article>
+      </section>
+    </div>
   </main>
 </template>

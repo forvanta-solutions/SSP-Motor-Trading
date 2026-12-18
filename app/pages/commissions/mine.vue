@@ -9,32 +9,53 @@ const { data, status, refresh } = await useFetch('/api/commissions/mine', {
 </script>
 
 <template>
-  <UContainer class="space-y-5 py-6">
-    <div>
-      <h1 class="text-2xl font-semibold">My commissions</h1>
-      <p class="text-sm text-muted">Only sales currently assigned to you appear here.</p>
+  <main class="v1-page workspace-page reservation-page">
+    <header class="workspace-hero">
+      <p class="eyebrow">REPRESENTATIVE · COMMISSIONS</p>
+      <h1>My commissions</h1>
+      <p class="workspace-description">Only sales currently assigned to you appear here.</p>
+    </header>
+    <p v-if="status === 'pending'" class="public-state"><SspWheelLoader inline label="Loading commissions…" /></p>
+    <div v-else-if="status === 'error'" class="reservation-empty">
+      <h2>Commissions could not be loaded</h2>
+      <p class="reservation-empty-actions"><button type="button" class="inventory-secondary" @click="refresh()">Try again</button></p>
     </div>
-    <SspWheelLoader v-if="status === 'pending'" inline label="Loading commissions…" />
-    <p v-else-if="status === 'error'" role="alert">
-      Commissions could not be loaded. <UButton variant="link" @click="refresh()">Retry</UButton>
-    </p>
-    <UCard v-else-if="data">
-      <p v-if="!data.commissions.length" role="status">No assigned commissions on this page.</p>
-      <div
-        v-for="commission in data.commissions" :key="commission.saleReference"
-        class="space-y-1 border-b border-default py-3 last:border-0">
-        <p class="font-medium">{{ commission.saleReference }} · {{ commission.vehicle }}</p>
-        <p>Policy version {{ commission.policyVersion }} · LKR {{ formatLkrForDisplay(commission.amountMinor) }}</p>
-        <p class="capitalize">{{ commission.status.replaceAll('_', ' ') }}</p>
-        <p v-if="commission.payoutStatus" class="capitalize">Payout: {{ commission.payoutStatus }}</p>
-        <p v-if="commission.recoveryAmountMinor > 0">CEO-authorized recovery: LKR {{ formatLkrForDisplay(commission.recoveryAmountMinor) }}</p>
-        <p v-if="commission.recoveryAmountMinor > 0">Verified repayments: LKR {{ formatLkrForDisplay(commission.repaidMinor) }}</p>
-        <p v-if="commission.recoveryAmountMinor > 0">Remaining recovery: LKR {{ formatLkrForDisplay(commission.recoveryAmountMinor - commission.repaidMinor) }}</p>
+    <template v-else-if="data">
+      <div v-if="!data.commissions.length" class="reservation-empty" role="status">
+        <h2>No commissions yet</h2>
+        <p>No assigned commissions on this page.</p>
       </div>
-      <div class="mt-4 flex gap-2">
-        <UButton variant="outline" :disabled="page === 1" @click="page--">Previous</UButton>
-        <UButton variant="outline" :disabled="!data.hasNextPage" @click="page++">Next</UButton>
+      <div v-else class="reservation-table-wrap">
+        <table class="reservation-table commission-ledger-table">
+          <thead>
+            <tr><th scope="col">Sale</th><th scope="col">Policy</th><th scope="col">Commission</th><th scope="col">Status / payout</th><th scope="col">Recovery</th></tr>
+          </thead>
+          <tbody>
+            <tr v-for="commission in data.commissions" :key="commission.saleReference">
+              <td><strong>{{ commission.saleReference }}</strong><small>{{ commission.vehicle }}</small></td>
+              <td>Version {{ commission.policyVersion }}</td>
+              <td><strong>LKR {{ formatLkrForDisplay(commission.amountMinor) }}</strong></td>
+              <td>
+                <span class="reservation-status" :class="`is-${commission.status}`">{{ commission.status.replaceAll('_', ' ') }}</span>
+                <small v-if="commission.payoutStatus" class="capitalize">Payout: {{ commission.payoutStatus }}</small>
+              </td>
+              <td>
+                <template v-if="commission.recoveryAmountMinor > 0">
+                  LKR {{ formatLkrForDisplay(commission.recoveryAmountMinor) }}
+                  <small>Verified repayments LKR {{ formatLkrForDisplay(commission.repaidMinor) }}</small>
+                  <small>Remaining LKR {{ formatLkrForDisplay(commission.recoveryAmountMinor - commission.repaidMinor) }}</small>
+                </template>
+                <span v-else class="sale-muted">None</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
       </div>
-    </UCard>
-  </UContainer>
+      <nav v-if="page > 1 || data.hasNextPage" class="inventory-pagination" aria-label="Commission pages">
+        <button type="button" class="inventory-secondary" :disabled="page === 1" @click="page--">Previous</button>
+        <span>Page {{ page }}</span>
+        <button type="button" class="inventory-secondary" :disabled="!data.hasNextPage" @click="page++">Next</button>
+      </nav>
+    </template>
+  </main>
 </template>

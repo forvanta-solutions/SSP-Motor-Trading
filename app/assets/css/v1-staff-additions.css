@@ -207,3 +207,47 @@
   .v1-staff .import-table td:nth-child(2) { white-space: nowrap; }
 }
 @layer components { .v1-staff .import-directory-area .import-requirements-cell { max-width: 12rem; } .v1-staff .import-table td:last-child { padding-right: 1rem; } }
+
+/* Sales */
+@layer components {
+  .v1-staff .workspace-hero-row { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 1rem; }
+  .v1-staff .workspace-hero-row > div > p { margin: 0; }
+  .v1-staff .workspace-hero-row > div > p.workspace-description { margin-top: .2rem; }
+  .v1-staff .workspace-hero-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+  .v1-staff .sale-muted { color: #8a9096; }
+  .v1-staff .reservation-status.is-draft, .v1-staff .reservation-status.is-cancellation_pending { border-color: #e3c975; background: #fff6d5; color: #6c570c; }
+  .v1-staff .reservation-status.is-confirmed { border-color: #9bc7a7; background: #eaf5ed; color: #245d37; }
+  .v1-staff .reservation-status.is-completed { border-color: #aac1d8; background: #edf4fb; color: #315b85; }
+}
+@layer components { .v1-staff .sale-fact-note { display: block; color: #72787d; font-size: .68rem; font-weight: 500; } .v1-staff .record-facts > div > dd + dd { margin-top: .15rem; } .v1-staff .vehicle-record-hero .import-limitation { margin-top: .7rem; } }
+
+/* Handovers and commissions */
+@layer components {
+  .v1-staff .reservation-toolbar.is-search { grid-template-columns: minmax(0, 36rem) auto; }
+  .v1-staff .commission-ledger-table td > small { display: block; margin-top: .2rem; color: #777e84; font-size: .66rem; }
+  .v1-staff .commission-leaderboard-panel { display: grid; gap: .6rem; padding: 1rem; border: 1px solid #d4d9de; border-radius: .65rem; background: #fff; box-shadow: 0 2px 8px rgb(16 24 32 / 6%); }
+  .v1-staff .commission-leaderboard-panel .eyebrow { margin: 0; color: #747a80; font-size: .62rem; font-weight: 750; letter-spacing: .11em; }
+  .v1-staff .commission-leaderboard-panel h2 { margin: 0; font-size: 1rem; }
+  .v1-staff .leaderboard-rank { display: inline-grid; place-items: center; width: 1.7rem; height: 1.7rem; border-radius: 50%; background: #eceef0; font-size: .75rem; font-weight: 800; }
+  .v1-staff .leaderboard-rank.is-top { background: #c9252d; color: #fff; }
+  .v1-staff .commission-bracket-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; gap: .55rem; }
+  .v1-staff .commission-no-limit { margin: 0; padding-bottom: .6rem; color: #646b71; font-size: .75rem; }
+  .v1-staff .commission-policy-version { display: grid; gap: .3rem; padding-top: .7rem; border-top: 1px solid #e3e5e7; }
+  .v1-staff .commission-policy-version small { color: #72787d; font-size: .7rem; }
+  @media (max-width: 600px) { .v1-staff .commission-bracket-row { grid-template-columns: minmax(0, 1fr); } }
+}
+
+/* Nuxt UI cards inside v1 pages: v1 record-card type scale */
+@layer components {
+  .v1-staff .v1-page [data-slot="root"] { font-size: .84rem; }
+  .v1-staff .v1-page [data-slot="header"] :is(h2, h3) { margin: 0; font-size: 1rem; font-weight: 800; letter-spacing: -.01em; }
+  .v1-staff .v1-page [data-slot="root"] :is(h3, h4) { font-size: .9rem; }
+  .v1-staff .vehicle-record-hero { margin-bottom: .9rem; }
+  .v1-staff .workspace-hero-actions > :is(a, button) { min-height: 2.6rem; padding: .55rem .95rem; font-size: .84rem; }
+}
+@layer components {
+  .v1-staff .reservation-form-heading:has(> .eyebrow) { display: grid; justify-content: start; gap: .15rem; }
+  .v1-staff .reservation-form-heading:has(> .eyebrow) > .eyebrow { margin: 0; }
+  .v1-staff .reservation-form-heading:has(> .eyebrow) > :is(h1, h2) { margin: 0; font-size: 1.25rem; }
+  .v1-staff .commission-policy-version table { min-width: 0; }
+}

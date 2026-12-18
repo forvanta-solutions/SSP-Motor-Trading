@@ -5,9 +5,13 @@ const saleId = String(useRoute().params.saleId)
 </script>
 
 <template>
-  <main class="mx-auto max-w-4xl space-y-5 px-4 py-10">
-    <UButton to="/handovers" variant="link">Back to handovers</UButton>
-    <h1 class="text-2xl font-semibold">Handover preparation</h1>
+  <main class="v1-page workspace-page">
+    <NuxtLink to="/handovers" class="workspace-back">← Back to handovers</NuxtLink>
+    <header class="workspace-hero">
+      <p class="eyebrow">VEHICLE DELIVERY OPERATIONS</p>
+      <h1>Handover preparation</h1>
+      <p class="workspace-description">Complete the delivery checklist and documents before the vehicle leaves the branch.</p>
+    </header>
     <SaleHandoverPreparation :sale-id="saleId" />
   </main>
 </template>

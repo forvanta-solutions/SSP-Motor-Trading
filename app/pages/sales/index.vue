@@ -42,51 +42,70 @@ const expiryFormatter = new Intl.DateTimeFormat('en-GB', {
 </script>
 
 <template>
-  <main class="mx-auto max-w-4xl space-y-5 px-4 py-10">
-    <div class="flex flex-wrap items-center justify-between gap-3">
-      <h1 class="text-2xl font-semibold">Sales</h1>
-      <div v-if="data && !error" class="flex flex-wrap gap-2">
-        <UButton to="/sales/new">New sale</UButton>
-        <UButton to="/sales/from-import" variant="outline">New import-linked sale</UButton>
+  <main class="v1-page workspace-page reservation-page">
+    <header class="workspace-hero workspace-hero-row">
+      <div>
+        <p class="eyebrow">SALES DIRECTORY</p>
+        <h1>Sales</h1>
+        <p class="workspace-description">Draft, confirm and follow every vehicle sale through to handover.</p>
       </div>
-    </div>
-    <form v-if="data && !error" class="flex flex-wrap items-end gap-3" @submit.prevent="applySearch">
-      <UFormField label="Sale, customer, or vehicle reference">
-        <UInput v-model="searchInput" type="search" :maxlength="32" />
-      </UFormField>
-      <UButton type="submit" :disabled="status === 'pending'">Search</UButton>
-      <UButton v-if="search" type="button" variant="ghost" :disabled="status === 'pending'" @click="clearSearch">Clear</UButton>
+      <div v-if="data && !error" class="workspace-hero-actions">
+        <NuxtLink to="/sales/new" class="primary-button">+ New sale</NuxtLink>
+        <NuxtLink to="/sales/from-import" class="inventory-secondary">New import-linked sale</NuxtLink>
+      </div>
+    </header>
+    <form v-if="data && !error" class="reservation-toolbar" @submit.prevent="applySearch">
+      <label>Search
+        <span class="inventory-search-row">
+          <input v-model="searchInput" type="search" maxlength="32" placeholder="Sale, customer, or vehicle reference">
+          <button type="submit" class="inventory-secondary" :disabled="status === 'pending'">Search</button>
+          <button v-if="search" type="button" class="inventory-text-button" :disabled="status === 'pending'" @click="clearSearch">Clear</button>
+        </span>
+      </label>
+      <label>Status
+        <select v-model="statusFilter" :disabled="status === 'pending'">
+          <option v-for="option in statusOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
+        </select>
+      </label>
+      <span>{{ data.sales.length }} {{ data.sales.length === 1 ? 'record' : 'records' }} on this page</span>
     </form>
-    <UFormField v-if="data && !error" label="Sale status">
-      <USelect v-model="statusFilter" :items="statusOptions" :disabled="status === 'pending'" />
-    </UFormField>
-    <SspWheelLoader v-if="status === 'idle' || status === 'pending'" inline label="Loading sales…" />
-    <div v-else-if="error" class="space-y-3">
-      <p role="alert">Sales could not be loaded. Check your session and permissions.</p>
-      <UButton v-if="error.statusCode === 401" to="/sign-in">Sign in</UButton>
-      <UButton v-else-if="error.statusCode !== 403" variant="outline" @click="refresh()">Try again</UButton>
+    <p v-if="status === 'idle' || status === 'pending'" class="public-state"><SspWheelLoader inline label="Loading sales…" /></p>
+    <div v-else-if="error" class="reservation-empty">
+      <h2>Sales could not be loaded</h2>
+      <p role="alert">Check your session and permissions.</p>
+      <p class="reservation-empty-actions">
+        <NuxtLink v-if="error.statusCode === 401" class="primary-button" to="/sign-in">Sign in</NuxtLink>
+        <button v-else-if="error.statusCode !== 403" type="button" class="inventory-secondary" @click="refresh()">Try again</button>
+      </p>
     </div>
     <template v-else-if="data">
-      <p v-if="!data.sales.length" role="status">
-        {{ search || statusFilter !== 'all' ? 'No sales match your filters.' : 'No sales on this page.' }}
-      </p>
-      <ul v-else class="divide-y divide-default">
-        <li v-for="sale in data.sales" :key="sale.id" class="flex flex-wrap justify-between gap-2 py-3">
-          <div class="space-y-1">
-            <p class="font-medium">
-              <NuxtLink :to="`/sales/${sale.id}`" class="text-primary underline">{{ sale.reference }}</NuxtLink>
-              · <span class="capitalize">{{ sale.status.replaceAll('_', ' ') }}</span>
-            </p>
-            <p class="text-sm">{{ sale.vehicleMake }} {{ sale.vehicleModel }} · {{ sale.vehicleReference }}</p>
-            <p class="text-sm">Customer {{ sale.customerReference }}</p>
-          </div>
-          <p v-if="sale.status === 'draft' && sale.expiresAt !== null" class="text-sm">Draft expiry {{ expiryFormatter.format(sale.expiresAt) }} (Sri Lanka time)</p>
-        </li>
-      </ul>
-      <nav v-if="page > 1 || data.hasNextPage" aria-label="Sales pages" class="flex items-center gap-3">
-        <UButton variant="outline" :disabled="page === 1" @click="page--">Previous</UButton>
+      <div v-if="!data.sales.length" class="reservation-empty" role="status">
+        <h2>No sales found</h2>
+        <p>{{ search || statusFilter !== 'all' ? 'No sales match your filters.' : 'Draft and confirmed sales will appear here.' }}</p>
+      </div>
+      <div v-else class="reservation-table-wrap">
+        <table class="reservation-table">
+          <thead>
+            <tr><th scope="col">Sale</th><th scope="col">Vehicle</th><th scope="col">Customer</th><th scope="col">Status</th><th scope="col">Draft expiry</th></tr>
+          </thead>
+          <tbody>
+            <tr v-for="sale in data.sales" :key="sale.id" tabindex="0" @click="navigateTo(`/sales/${sale.id}`)" @keydown.enter="navigateTo(`/sales/${sale.id}`)">
+              <td><NuxtLink :to="`/sales/${sale.id}`" class="reservation-link" @click.stop><strong>{{ sale.reference }}</strong></NuxtLink></td>
+              <td>{{ sale.vehicleMake }} {{ sale.vehicleModel }}<small>{{ sale.vehicleReference }}</small></td>
+              <td>{{ sale.customerReference }}</td>
+              <td><span class="reservation-status" :class="`is-${sale.status}`">{{ sale.status.replaceAll('_', ' ') }}</span></td>
+              <td>
+                <template v-if="sale.status === 'draft' && sale.expiresAt !== null">{{ expiryFormatter.format(sale.expiresAt) }}<small>Sri Lanka time</small></template>
+                <span v-else class="sale-muted">None</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <nav v-if="page > 1 || data.hasNextPage" class="inventory-pagination" aria-label="Sales pages">
+        <button type="button" class="inventory-secondary" :disabled="page === 1" @click="page--">Previous</button>
         <span>Page {{ page }}</span>
-        <UButton variant="outline" :disabled="!data.hasNextPage || page >= 100_000" @click="page++">Next</UButton>
+        <button type="button" class="inventory-secondary" :disabled="!data.hasNextPage || page >= 100_000" @click="page++">Next</button>
       </nav>
     </template>
   </main>
