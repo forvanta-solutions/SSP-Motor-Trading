@@ -44,14 +44,16 @@ function clearSearch() {
 
 <template>
   <main class="v1-page workspace-page">
-    <header class="workspace-hero">
-      <p class="eyebrow">CUSTOMER CARE</p>
-      <h1>Customer directory</h1>
-      <p class="workspace-description">Customer details and enquiry history are restricted to authorized staff and leadership.</p>
+    <header class="workspace-hero workspace-hero-row">
+      <div>
+        <p class="eyebrow">CUSTOMER CARE</p>
+        <h1>Customer directory</h1>
+        <p class="workspace-description">Customer details and enquiry history are restricted to authorized staff and leadership.</p>
+      </div>
+      <div v-if="canRegister" class="workspace-hero-actions">
+        <button type="button" class="primary-button" @click="registrationOpen = true">Add customer</button>
+      </div>
     </header>
-    <div v-if="canRegister" class="customer-directory-actions">
-      <button type="button" class="primary-button" @click="registrationOpen = true">Add customer</button>
-    </div>
     <UModal v-if="canRegister" v-model:open="registrationOpen" scrollable :dismissible="false" :close="false" title="Register customer" :ui="{ content: 'sm:max-w-xl' }">
       <template #body>
         <CustomerRegistrationForm v-if="registrationOpen" in-dialog @registered="onRegistered" @close="registrationOpen = false" />

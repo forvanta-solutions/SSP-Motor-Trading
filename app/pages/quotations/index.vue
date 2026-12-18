@@ -96,7 +96,7 @@ const validityFormatter = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium'
               <td class="capitalize">{{ quotation.type }}</td>
               <td>{{ quotation.customerReference }}</td>
               <td v-if="quotation.vehicleReference">{{ quotation.vehicleReference }}<small>Stock vehicle</small></td>
-              <td v-else class="whitespace-pre-wrap break-words">{{ quotation.vehicleRequirements }}<small>Manual vehicle details</small></td>
+              <td v-else class="is-wrap whitespace-pre-wrap break-words">{{ quotation.vehicleRequirements }}<small>Manual vehicle details</small></td>
               <td>{{ quotation.revision }}</td>
               <td>{{ validityFormatter.format(quotation.expiresAt - 1) }}<small>Sri Lanka date</small></td>
               <td><span class="quotation-status" :class="`is-${quotation.status}`">{{ quotation.status }}</span></td>

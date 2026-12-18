@@ -53,14 +53,16 @@ async function showNewestEnquiry() {
 
 <template>
   <main class="v1-page workspace-page">
-    <header class="workspace-hero">
-      <p class="eyebrow">CUSTOMER CARE</p>
-      <h1>Enquiries inbox</h1>
-      <p class="workspace-description">Review requests, record staff-only notes, and confirm appointment times.</p>
+    <header class="workspace-hero workspace-hero-row">
+      <div>
+        <p class="eyebrow">CUSTOMER CARE</p>
+        <h1>Enquiries inbox</h1>
+        <p class="workspace-description">Review requests, record staff-only notes, and confirm appointment times.</p>
+      </div>
+      <div v-if="data && !error" class="workspace-hero-actions">
+        <button type="button" class="primary-button" @click="enquiryOpen = true">New enquiry</button>
+      </div>
     </header>
-    <div v-if="data && !error" class="customer-directory-actions">
-      <button type="button" class="primary-button" @click="enquiryOpen = true">New enquiry</button>
-    </div>
     <UModal v-if="data && !error" v-model:open="enquiryOpen" scrollable :dismissible="false" :close="false" title="New enquiry" :ui="{ content: 'sm:max-w-2xl' }">
       <template #body>
         <InternalEnquiryForm v-if="enquiryOpen" in-dialog @saved="showNewestEnquiry" @close="enquiryOpen = false" />
