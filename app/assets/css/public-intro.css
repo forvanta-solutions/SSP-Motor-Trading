@@ -1,0 +1,30 @@
+/* Public site opening screen: a rev gauge runs to 100, then the black screen lifts away. */
+
+/* Opening screen. The lift is CSS-only so the page is uncovered even if JavaScript never runs. */
+.ssp-intro {
+  position: fixed; inset: 0; z-index: 100;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.75rem;
+  background: #0b0c0e;
+  animation: ssp-intro-lift 0.75s 1.5s cubic-bezier(0.7, 0, 0.2, 1) forwards;
+  pointer-events: none;
+}
+.ssp-intro-gauge { width: min(260px, 70vw); height: auto; margin-top: 1.5rem; }
+.ssp-intro-arc { stroke-dasharray: 0 100; animation: ssp-intro-arc 1.3s cubic-bezier(0.3, 0, 0.2, 1) forwards; }
+.ssp-intro-needle { transform-origin: 120px 120px; transform: rotate(-90deg); animation: ssp-intro-needle 1.3s cubic-bezier(0.3, 0, 0.2, 1) forwards; }
+@keyframes ssp-intro-arc { to { stroke-dasharray: 100 100; } }
+@keyframes ssp-intro-needle { to { transform: rotate(90deg); } }
+@keyframes ssp-intro-lift { to { clip-path: ellipse(150% 0% at 50% 0%); visibility: hidden; } }
+.ssp-intro { clip-path: ellipse(150% 150% at 50% 0%); }
+
+/* Public site scale. At 100% browser zoom the desktop site looked too big; the owner liked it at about 80%.
+   CSS zoom shrinks everything inside the public layout (text, spacing, images) evenly. Phones and tablets keep full size.
+   Change the 0.8 here to make the whole public site bigger or smaller. */
+@media (min-width: 1024px) {
+  .ssp-public-scale { zoom: 0.8; min-height: 125vh; }
+}
+
+/* The 0 to 100 counter runs in CSS on the same clock as the needle, so it never lags behind while the page loads. */
+@property --ssp-rev { syntax: "<integer>"; initial-value: 0; inherits: false; }
+.ssp-intro-count { --ssp-rev: 0; counter-reset: ssp-rev var(--ssp-rev); animation: ssp-intro-count 1.3s cubic-bezier(0.3, 0, 0.2, 1) forwards; min-height: 1em; }
+.ssp-intro-count::after { content: counter(ssp-rev); }
+@keyframes ssp-intro-count { to { --ssp-rev: 100; } }
