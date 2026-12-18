@@ -33,11 +33,18 @@ export async function sendBrevoEmail(
       redirect: 'error',
       signal: AbortSignal.timeout(requestTimeoutMs),
     })
-  } catch {
-    throw new Error('Brevo request failed before acceptance could be confirmed')
+  } catch (error) {
+    console.warn('Brevo email request failed before a response', error instanceof Error ? error.name : 'unknown')
+    throw new Error('Brevo request failed before acceptance could be confirmed', { cause: error })
   }
 
   if (response.status !== 201) {
+    // Brevo explains refusals as { code, message }, e.g. an unverified sender or an unrecognised IP.
+    // Log it so `wrangler tail` and the Workers logs show why, without the key or the recipient.
+    const reason: unknown = await response.json().catch(() => null)
+    const code = reason && typeof reason === 'object' && 'code' in reason ? String(reason.code).slice(0, 80) : ''
+    const detail = reason && typeof reason === 'object' && 'message' in reason ? String(reason.message).slice(0, 300) : ''
+    console.warn(`Brevo refused the email: HTTP ${response.status} ${code} ${detail}`.trim())
     throw new Error(`Brevo returned HTTP ${response.status} for the email request`)
   }
 
