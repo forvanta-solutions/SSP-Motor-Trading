@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatLkrMinorUnits } from '../../../shared/money/lkr'
+import { formatLkrForDisplay } from '../../../shared/money/lkr'
 import { linkedImportSaleLookupSchema } from '../../../shared/validation/sale'
 
 definePageMeta({ layout: 'account' })
@@ -81,71 +81,75 @@ async function createDraft() {
 </script>
 
 <template>
-  <main class="mx-auto max-w-3xl space-y-5 px-4 py-10">
-    <UButton to="/sales" color="neutral" variant="ghost">Back to sales</UButton>
-    <h1 class="text-2xl font-semibold">New import-linked sale</h1>
-    <p v-if="sessionStatus === 'idle' || sessionStatus === 'pending'" role="status">Checking access…</p>
-    <p v-else-if="!canCreate" role="alert">Sign in as CEO or Manager to create an import-linked sale.</p>
-    <template v-else>
-      <form class="flex flex-wrap items-end gap-2" @submit.prevent="applySearch">
-        <UFormField label="Search customer name, customer reference, or import reference">
-          <UInput v-model="searchInput" type="search" :maxlength="150" :disabled="saving" />
-        </UFormField>
-        <UButton type="submit" :disabled="saving || candidatesStatus === 'pending'">Search</UButton>
-        <UButton v-if="search" type="button" variant="ghost" @click="searchInput = ''; applySearch()">Clear</UButton>
-      </form>
-      <p v-if="candidatesStatus === 'pending' || candidatesStatus === 'idle'" role="status">Loading customer imports…</p>
-      <p v-else-if="candidatesError" role="alert">Customer imports could not be loaded. Check your session and permissions.</p>
-      <template v-else-if="candidates">
-        <p v-if="!candidates.imports.length" role="status">No customer imports match this page or search.</p>
-        <ul v-else class="divide-y divide-default" aria-label="Customer imports">
-          <li v-for="item in candidates.imports" :key="item.reference" class="flex flex-wrap items-center justify-between gap-3 py-3">
-            <div>
-              <p class="font-medium">{{ item.customerName }} · {{ item.customerReference }}</p>
-              <p class="text-sm">{{ item.reference }} · {{ item.cancelled ? 'Cancelled' : item.status }}</p>
-            </div>
-            <UButton
-              v-if="item.canSelect"
-              variant="outline"
-              :disabled="saving || status === 'pending'"
-              :aria-label="`Select ${item.reference} for ${item.customerName}`"
-              @click="selectImport(item.reference)"
-            >Select import</UButton>
-            <span v-else class="text-sm text-muted">Not ready for sale</span>
-          </li>
-        </ul>
-        <nav v-if="page > 1 || candidates.hasNextPage" class="flex items-center gap-2" aria-label="Customer import pages">
-          <UButton variant="outline" :disabled="page === 1" @click="page--">Previous</UButton>
-          <span>Page {{ page }}</span>
-          <UButton variant="outline" :disabled="!candidates.hasNextPage || page >= 100_000" @click="page++">Next</UButton>
-        </nav>
+  <main class="v1-page workspace-page reservation-single">
+    <NuxtLink to="/sales" class="workspace-back">← Back to sales</NuxtLink>
+    <section class="reservation-form import-form" aria-labelledby="sale-import-heading">
+      <div class="reservation-form-heading">
+        <p class="eyebrow">IMPORT-LINKED SALE</p>
+        <h1 id="sale-import-heading">New import-linked sale</h1>
+      </div>
+      <p v-if="sessionStatus === 'idle' || sessionStatus === 'pending'" class="public-state" role="status">Checking access…</p>
+      <p v-else-if="!canCreate" class="reservation-feedback is-error" role="alert">Sign in as CEO or Manager to create an import-linked sale.</p>
+      <template v-else>
+        <form class="import-form" @submit.prevent="applySearch">
+          <label>Search customer name, customer reference, or import reference
+            <span class="inventory-search-row">
+              <input v-model="searchInput" type="search" maxlength="150" :disabled="saving">
+              <button type="submit" class="inventory-secondary" :disabled="saving || candidatesStatus === 'pending'">Search</button>
+              <button v-if="search" type="button" class="inventory-text-button" @click="searchInput = ''; applySearch()">Clear</button>
+            </span>
+          </label>
+        </form>
+        <p v-if="candidatesStatus === 'pending' || candidatesStatus === 'idle'" class="public-state"><SspWheelLoader inline label="Loading customer imports…" /></p>
+        <p v-else-if="candidatesError" class="reservation-feedback is-error" role="alert">Customer imports could not be loaded. Check your session and permissions.</p>
+        <template v-else-if="candidates">
+          <p v-if="!candidates.imports.length" class="import-subtle" role="status">No customer imports match this page or search.</p>
+          <ul v-else class="record-history" aria-label="Customer imports">
+            <li v-for="item in candidates.imports" :key="item.reference">
+              <div>
+                <strong>{{ item.customerName }} · {{ item.customerReference }}</strong>
+                <small>{{ item.reference }} · {{ item.cancelled ? 'Cancelled' : item.status }}</small>
+              </div>
+              <button
+                v-if="item.canSelect"
+                type="button"
+                class="inventory-secondary"
+                :disabled="saving || status === 'pending'"
+                :aria-label="`Select ${item.reference} for ${item.customerName}`"
+                @click="selectImport(item.reference)"
+              >Select import</button>
+              <span v-else class="record-history-current">Not ready for sale</span>
+            </li>
+          </ul>
+          <nav v-if="page > 1 || candidates.hasNextPage" class="inventory-pagination" aria-label="Customer import pages">
+            <button type="button" class="inventory-secondary" :disabled="page === 1" @click="page--">Previous</button>
+            <span>Page {{ page }}</span>
+            <button type="button" class="inventory-secondary" :disabled="!candidates.hasNextPage || page >= 100_000" @click="page++">Next</button>
+          </nav>
+        </template>
+        <p v-if="validationError" class="reservation-feedback is-error" role="alert">{{ validationError }}</p>
+        <p v-if="notice" class="reservation-feedback" role="status">{{ notice }}</p>
+        <p v-if="saveError" class="reservation-feedback is-error" role="alert">{{ saveError }}</p>
+        <p v-if="status === 'pending'" class="public-state"><SspWheelLoader inline label="Loading customer import…" /></p>
+        <p v-else-if="error" class="reservation-feedback is-error" role="alert">
+          {{ error.statusCode === 404 ? 'No purchased customer import with an approved final price matches that reference.' : 'Could not load the import. Check your session and try again.' }}
+        </p>
+        <section v-else-if="reference && order" class="quotation-form-section" aria-labelledby="sale-import-order">
+          <h4 id="sale-import-order">{{ order.reference }}</h4>
+          <p class="import-form-note">{{ order.customerName }} · {{ order.customerReference }} · {{ order.vehicleReference }}</p>
+          <dl class="record-facts">
+            <div><dt>Approved final price</dt><dd>LKR {{ formatLkrForDisplay(order.finalPriceMinor) }}</dd></div>
+            <div><dt>Agreed advance</dt><dd>LKR {{ formatLkrForDisplay(order.advanceMinor) }}</dd></div>
+            <div><dt>Agreed down payment</dt><dd>LKR {{ formatLkrForDisplay(order.downPaymentMinor) }}</dd></div>
+            <div><dt>Planned final balance</dt><dd>LKR {{ formatLkrForDisplay(order.plannedFinalMinor) }}<small>{{ settlementLabels[order.finalSettlementSource] }}</small></dd></div>
+          </dl>
+          <div class="reservation-detail-actions">
+            <NuxtLink v-if="order.saleId" :to="`/sales/${order.saleId}`" class="inventory-secondary">View linked draft {{ order.saleReference }}</NuxtLink>
+            <button v-else-if="order.canCreate" type="button" class="primary-button" :disabled="saving" @click="createDraft">{{ saving ? 'Creating…' : 'Create linked sale draft' }}</button>
+            <p v-else class="import-subtle">This import is currently ineligible for a linked sale.</p>
+          </div>
+        </section>
       </template>
-      <p v-if="validationError" role="alert" class="text-error">{{ validationError }}</p>
-      <p v-if="notice" role="status">{{ notice }}</p>
-      <p v-if="saveError" role="alert" class="text-error">{{ saveError }}</p>
-      <p v-if="status === 'pending'" role="status">Loading customer import…</p>
-      <p v-else-if="error" role="alert" class="text-error">
-        {{ error.statusCode === 404 ? 'No purchased customer import with an approved final price matches that reference.' : 'Could not load the import. Check your session and try again.' }}
-      </p>
-      <UCard v-else-if="reference && order">
-        <template #header>
-          <h2 class="font-semibold">{{ order.reference }}</h2>
-          <p class="text-sm">{{ order.customerName }} · {{ order.customerReference }} · {{ order.vehicleReference }}</p>
-        </template>
-        <dl class="grid gap-3 sm:grid-cols-2">
-          <div><dt>Approved final price</dt><dd>LKR {{ formatLkrMinorUnits(order.finalPriceMinor) }}</dd></div>
-          <div><dt>Agreed advance</dt><dd>LKR {{ formatLkrMinorUnits(order.advanceMinor) }}</dd></div>
-          <div><dt>Agreed down payment</dt><dd>LKR {{ formatLkrMinorUnits(order.downPaymentMinor) }}</dd></div>
-          <div><dt>Planned final balance</dt><dd>LKR {{ formatLkrMinorUnits(order.plannedFinalMinor) }} · {{ settlementLabels[order.finalSettlementSource] }}</dd></div>
-        </dl>
-        <template #footer>
-          <UButton v-if="order.saleId" :to="`/sales/${order.saleId}`" variant="outline">
-            View linked draft {{ order.saleReference }}
-          </UButton>
-          <UButton v-else-if="order.canCreate" :loading="saving" :disabled="saving" @click="createDraft">Create linked sale draft</UButton>
-          <p v-else class="text-sm text-muted">This import is currently ineligible for a linked sale.</p>
-        </template>
-      </UCard>
-    </template>
+    </section>
   </main>
 </template>

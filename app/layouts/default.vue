@@ -1,9 +1,9 @@
 <template>
-  <div class="min-h-screen bg-default">
-    <header class="border-b border-default">
-      <UContainer class="flex min-h-16 items-center">
-        <NuxtLink to="/" class="font-semibold text-highlighted">
-          SSP Motor Trading
+  <div class="ssp-app min-h-screen bg-ssp-paper">
+    <header class="bg-black">
+      <UContainer class="flex min-h-20 items-center">
+        <NuxtLink to="/" aria-label="SSP Motor Trading home">
+          <img src="/brand/ssp-logo.webp" srcset="/brand/ssp-logo.webp 1x, /brand/ssp-logo@2x.webp 2x" alt="SSP Motor Trading" width="130" height="62" class="h-12 w-auto">
         </NuxtLink>
       </UContainer>
     </header>

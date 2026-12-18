@@ -22,30 +22,50 @@ function applySearch() {
 </script>
 
 <template>
-  <main class="mx-auto max-w-4xl space-y-5 px-4 py-10">
+  <main class="v1-page imports-page">
     <template v-if="isManager">
-      <h1 class="text-2xl font-semibold">Import payments</h1>
-      <p class="text-muted">Select a customer-specific import to record or review payments.</p>
-      <form class="flex flex-wrap items-end gap-2" @submit.prevent="applySearch">
-        <UFormField label="Import reference">
-          <UInput v-model="searchInput" type="search" :maxlength="32" />
-        </UFormField>
-        <UButton type="submit">Search</UButton>
+      <header class="imports-heading">
+        <div>
+          <p class="eyebrow">IMPORT OPERATIONS</p>
+          <h2>Import payments</h2>
+          <p>Select a customer-specific import to record or review payments.</p>
+        </div>
+      </header>
+      <form class="import-toolbar is-search" @submit.prevent="applySearch">
+        <label>Import reference
+          <span class="inventory-search-row">
+            <input v-model="searchInput" type="search" maxlength="32" placeholder="Search by import reference">
+            <button type="submit" class="inventory-secondary">Search</button>
+          </span>
+        </label>
       </form>
-      <p v-if="status === 'pending'" role="status">Loading imports…</p>
-      <p v-else-if="status === 'error'" role="alert">Import payments are unavailable. Check your session.</p>
+      <p v-if="status === 'pending'" class="public-state"><SspWheelLoader inline label="Loading imports…" /></p>
+      <p v-else-if="status === 'error'" class="reservation-feedback is-error" role="alert">Import payments are unavailable. Check your session.</p>
       <template v-else-if="data">
-        <p v-if="!data.imports.length" role="status">No customer-specific imports match.</p>
-        <ul v-else class="divide-y divide-default">
-          <li v-for="item in data.imports" :key="item.id" class="flex flex-wrap items-center justify-between gap-3 py-3">
-            <span>{{ item.reference }} · {{ item.cancelledAt ? 'Cancelled' : item.status }}</span>
-            <UButton variant="outline" :aria-label="`Payments for ${item.reference}`" @click="selectedReference = item.reference">Payments</UButton>
-          </li>
-        </ul>
-        <nav class="flex gap-2" aria-label="Import payment pages">
-          <UButton variant="outline" :disabled="page === 1" @click="page--">Previous</UButton>
+        <div v-if="!data.imports.length" class="reservation-empty" role="status">
+          <h2>No imports found</h2>
+          <p>No customer-specific imports match.</p>
+        </div>
+        <div v-else class="reservation-table-wrap">
+          <table class="reservation-table">
+            <thead><tr><th scope="col">Reference</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
+            <tbody>
+              <tr v-for="item in data.imports" :key="item.id">
+                <td><strong>{{ item.reference }}</strong></td>
+                <td>
+                  <span class="import-status" :class="`is-${item.cancelledAt ? 'cancelled' : item.status}`">{{ item.cancelledAt ? 'Cancelled' : item.status }}</span>
+                </td>
+                <td class="inventory-nowrap">
+                  <button type="button" class="inventory-secondary" :aria-label="`Payments for ${item.reference}`" @click="selectedReference = item.reference">Payments</button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <nav class="inventory-pagination" aria-label="Import payment pages">
+          <button type="button" class="inventory-secondary" :disabled="page === 1" @click="page--">Previous</button>
           <span>Page {{ page }}</span>
-          <UButton variant="outline" :disabled="!data.hasNextPage" @click="page++">Next</UButton>
+          <button type="button" class="inventory-secondary" :disabled="!data.hasNextPage" @click="page++">Next</button>
         </nav>
       </template>
     </template>

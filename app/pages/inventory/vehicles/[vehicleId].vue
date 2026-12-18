@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatLkrMinorUnits } from '../../../../shared/money/lkr'
+import { formatLkrForDisplay, formatLkrMinorUnits } from '../../../../shared/money/lkr'
 import { businessTimeZone, formatColomboDateInput } from '../../../../shared/time/colombo'
 import { vehicleIdentitySchema } from '../../../../shared/validation/vehicle-identity'
 import { vehiclePriceSchema } from '../../../../shared/validation/vehicle-price'
@@ -263,67 +263,65 @@ async function cancelEdit() {
 </script>
 
 <template>
-  <main class="mx-auto max-w-2xl space-y-4 px-4 py-10">
-    <NuxtLink to="/inventory/vehicles" class="text-primary underline">Back to inventory</NuxtLink>
-    <UCard>
-      <template #header>
-        <h1 class="text-xl font-semibold">Vehicle details</h1>
-      </template>
-      <p v-if="status === 'pending' || status === 'idle'" role="status">Loading vehicle…</p>
-      <p v-else-if="error" role="alert">
-        {{ error.statusCode === 404 ? 'Vehicle not found.' : 'Vehicle details are unavailable. Check your session and permissions.' }}
-      </p>
-      <dl v-else-if="vehicle" class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-3">
-        <dt>Reference</dt>
-        <dd class="break-all">{{ vehicle.reference }}</dd>
-        <template v-if="vehicle.saleFinancialStatus">
-          <dt>Sale status</dt>
-          <dd>{{ vehicle.saleFinancialStatus === 'handed_over' ? 'Handed over' : vehicle.saleFinancialStatus === 'sold' ? 'Sold' : 'Sale in progress' }}</dd>
-        </template>
-        <dt>Availability restriction</dt>
-        <dd class="capitalize">{{ vehicle.availabilityRestriction ?? 'None' }}</dd>
-        <dt>Approved selling price</dt>
-        <dd>{{ vehicle.approvedPriceMinor === null ? 'Not set' : `LKR ${formatLkrMinorUnits(vehicle.approvedPriceMinor)}` }}</dd>
-        <dt>Make</dt>
-        <dd class="break-all">{{ vehicle.make }}</dd>
-        <dt>Model</dt>
-        <dd class="break-all">{{ vehicle.model }}</dd>
-        <dt>Grade</dt>
-        <dd class="break-all">{{ vehicle.grade ?? 'Not recorded' }}</dd>
-        <dt>Chassis</dt>
-        <dd class="break-all">{{ vehicle.chassis ?? 'Not recorded' }}</dd>
-        <dt>Registration</dt>
-        <dd class="break-all">{{ vehicle.registration ?? 'Not recorded' }}</dd>
-        <dt>Manufacture year</dt>
-        <dd>{{ vehicle.manufactureYear ?? 'Not recorded' }}</dd>
-        <dt>First registration year</dt>
-        <dd>{{ vehicle.firstRegistrationYear ?? 'Not recorded' }}</dd>
-        <dt>Branch</dt>
-        <dd class="break-all">{{ vehicle.branch }}</dd>
-        <dt>Branch arrival</dt>
-        <dd>{{ formatMilestoneDate(vehicle.branchArrivedAt) }}</dd>
-        <dt>Customs clearance</dt>
-        <dd>{{ formatMilestoneDate(vehicle.customsClearedAt) }}</dd>
-        <template v-if="vehicle.importOnHold || vehicle.importCancelled">
-          <dt>Import status</dt>
-          <dd>{{ vehicle.importCancelled ? 'Cancelled' : 'On hold' }}</dd>
-        </template>
-        <template v-for="field in specificationFields" :key="field.key">
-          <dt>{{ field.label }}</dt>
-          <dd class="break-words">{{ vehicle[field.key] ?? 'Not recorded' }}</dd>
-        </template>
-        <dt>Listing title</dt>
-        <dd class="break-words">{{ vehicle.listingTitle ?? 'Not recorded' }}</dd>
-        <dt>Listing description</dt>
-        <dd class="whitespace-pre-wrap break-words">{{ vehicle.listingDescription ?? 'Not recorded' }}</dd>
-        <dt>Listing features</dt>
-        <dd class="break-words">{{ vehicle.listingFeatures?.join(', ') || 'Not recorded' }}</dd>
-        <dt>Negotiable</dt>
-        <dd>{{ vehicle.negotiable ? 'Yes' : 'No' }}</dd>
-        <dt>Internal video URL</dt>
-        <dd class="break-all">{{ vehicle.internalVideoUrl ?? 'Not recorded' }}</dd>
-      </dl>
-    </UCard>
+  <main class="v1-page workspace-page vehicle-record-page">
+    <NuxtLink to="/inventory/vehicles" class="workspace-back">← Back to inventory</NuxtLink>
+    <p v-if="status === 'pending' || status === 'idle'" class="public-state"><SspWheelLoader inline label="Loading vehicle…" /></p>
+    <div v-else-if="error" class="reservation-empty">
+      <h2>{{ error.statusCode === 404 ? 'Vehicle not found' : 'Vehicle unavailable' }}</h2>
+      <p role="alert">{{ error.statusCode === 404 ? 'Vehicle not found.' : 'Vehicle details are unavailable. Check your session and permissions.' }}</p>
+    </div>
+    <template v-else-if="vehicle">
+      <header class="workspace-hero vehicle-record-hero">
+        <p class="eyebrow">VEHICLE RECORD · {{ vehicle.reference }}</p>
+        <h1>{{ [vehicle.manufactureYear, vehicle.make, vehicle.model, vehicle.grade].filter(Boolean).join(' ') }}</h1>
+        <div class="vehicle-record-tags">
+          <span v-if="vehicle.availabilityRestriction" class="stock-status" :class="`stock-${vehicle.availabilityRestriction}`">{{ vehicle.availabilityRestriction }}</span>
+          <span v-else-if="vehicle.saleFinancialStatus" class="stock-status" :class="vehicle.saleFinancialStatus === 'sale_in_progress' ? 'stock-sale' : `stock-${vehicle.saleFinancialStatus}`">{{ vehicle.saleFinancialStatus === 'handed_over' ? 'Handed over' : vehicle.saleFinancialStatus === 'sold' ? 'Sold' : 'Sale in progress' }}</span>
+          <span v-else class="stock-status stock-available">Available</span>
+          <span class="publication-status" :class="vehicle.publishedAt ? 'publication-published' : 'publication-draft'">{{ vehicle.publishedAt ? 'Published' : 'Draft' }}</span>
+          <span v-if="vehicle.importOnHold || vehicle.importCancelled" class="stock-status stock-archived">Import {{ vehicle.importCancelled ? 'cancelled' : 'on hold' }}</span>
+          <strong class="vehicle-record-price">{{ vehicle.approvedPriceMinor === null ? 'Price not set' : `LKR ${formatLkrForDisplay(vehicle.approvedPriceMinor)}` }}</strong>
+        </div>
+      </header>
+      <div class="vehicle-record-grid">
+        <div class="vehicle-record-main">
+          <section class="reservation-detail record-card" aria-labelledby="vehicle-identity-heading">
+            <div class="reservation-detail-heading"><div><p class="eyebrow">IDENTITY</p><h2 id="vehicle-identity-heading">Vehicle details</h2></div></div>
+            <dl>
+              <div><dt>Reference</dt><dd class="break-all">{{ vehicle.reference }}</dd></div>
+              <div><dt>Make</dt><dd class="break-all">{{ vehicle.make }}</dd></div>
+              <div><dt>Model</dt><dd class="break-all">{{ vehicle.model }}</dd></div>
+              <div><dt>Grade</dt><dd class="break-all">{{ vehicle.grade ?? 'Not recorded' }}</dd></div>
+              <div><dt>Chassis</dt><dd class="break-all">{{ vehicle.chassis ?? 'Not recorded' }}</dd></div>
+              <div><dt>Registration</dt><dd class="break-all">{{ vehicle.registration ?? 'Not recorded' }}</dd></div>
+              <div><dt>Manufacture year</dt><dd>{{ vehicle.manufactureYear ?? 'Not recorded' }}</dd></div>
+              <div><dt>First registration year</dt><dd>{{ vehicle.firstRegistrationYear ?? 'Not recorded' }}</dd></div>
+              <div><dt>Branch</dt><dd class="break-all">{{ vehicle.branch }}</dd></div>
+              <div><dt>Branch arrival</dt><dd>{{ formatMilestoneDate(vehicle.branchArrivedAt) }}</dd></div>
+              <div><dt>Customs clearance</dt><dd>{{ formatMilestoneDate(vehicle.customsClearedAt) }}</dd></div>
+              <div><dt>Availability restriction</dt><dd class="capitalize">{{ vehicle.availabilityRestriction ?? 'None' }}</dd></div>
+              <div><dt>Approved selling price</dt><dd>{{ vehicle.approvedPriceMinor === null ? 'Not set' : `LKR ${formatLkrForDisplay(vehicle.approvedPriceMinor)}` }}</dd></div>
+            </dl>
+          </section>
+          <section class="reservation-detail record-card" aria-labelledby="vehicle-spec-heading">
+            <div class="reservation-detail-heading"><div><p class="eyebrow">SPECIFICATIONS</p><h2 id="vehicle-spec-heading">Specification</h2></div></div>
+            <dl>
+              <div v-for="field in specificationFields" :key="field.key"><dt>{{ field.label }}</dt><dd class="break-words">{{ vehicle[field.key] ?? 'Not recorded' }}</dd></div>
+            </dl>
+          </section>
+          <section class="reservation-detail record-card" aria-labelledby="vehicle-listing-heading">
+            <div class="reservation-detail-heading"><div><p class="eyebrow">PUBLIC LISTING</p><h2 id="vehicle-listing-heading">Listing</h2></div></div>
+            <dl>
+              <div><dt>Listing title</dt><dd class="break-words">{{ vehicle.listingTitle ?? 'Not recorded' }}</dd></div>
+              <div><dt>Listing features</dt><dd class="break-words">{{ vehicle.listingFeatures?.join(', ') || 'Not recorded' }}</dd></div>
+              <div><dt>Negotiable</dt><dd>{{ vehicle.negotiable ? 'Yes' : 'No' }}</dd></div>
+              <div><dt>Internal video URL</dt><dd class="break-all">{{ vehicle.internalVideoUrl ?? 'Not recorded' }}</dd></div>
+            </dl>
+            <div><h4>Listing description</h4><p class="whitespace-pre-wrap break-words">{{ vehicle.listingDescription ?? 'Not recorded' }}</p></div>
+          </section>
+        </div>
+        <div class="vehicle-record-side">
+          <div v-if="canEdit || session?.role === 'ceo'" class="vehicle-record-actions">
     <UButton v-if="canEdit && status === 'success' && vehicle && !draft && arrivalVersion === null && !priceDraft" :loading="busy" @click="startEdit">
       Edit identity
     </UButton>
@@ -343,6 +341,7 @@ async function cancelEdit() {
     >
       Set approved price
     </UButton>
+          </div>
     <UCard v-if="session?.role === 'ceo' && priceDraft">
       <template #header>
         <h2 class="text-lg font-semibold">Set approved selling price</h2>
@@ -464,5 +463,8 @@ async function cancelEdit() {
       :can-decide="session.role === 'ceo'"
       @decided="refresh()"
     />
+        </div>
+      </div>
+    </template>
   </main>
 </template>

@@ -49,32 +49,37 @@ async function copyCodes() {
 </script>
 
 <template>
-  <UCard class="mx-auto w-full max-w-lg">
-    <template #header>
-      <h1 class="text-xl font-semibold">Recovery codes</h1>
-    </template>
-
-    <p v-if="access === 'loading'" role="status">Checking your session…</p>
-    <div v-else-if="access === 'unavailable'" class="space-y-3">
-      <p role="status">Sign in as an Admin or CEO to set up recovery codes.</p>
-      <NuxtLink to="/sign-in?next=recovery-codes" class="text-primary underline">Sign in</NuxtLink>
-    </div>
-
-    <div v-else-if="codes.length" class="space-y-4">
-      <p>Save these codes in your password manager before leaving this page. Each code works once.</p>
-      <ul class="space-y-1 rounded-md bg-elevated p-4 font-mono text-sm">
-        <li v-for="code in codes" :key="code">{{ code }}</li>
-      </ul>
-      <UButton type="button" @click="copyCodes">Copy recovery codes</UButton>
-      <p v-if="copyMessage" role="status">{{ copyMessage }}</p>
-    </div>
-
-    <div v-else class="space-y-4">
-      <p>Generate eight backup codes for sign-in if you lose access to your authenticator. They are shown only once.</p>
-      <p v-if="errorMessage" role="alert" class="text-error">{{ errorMessage }}</p>
-      <UButton type="button" :loading="generating" :disabled="generating" @click="generateCodes">
-        Generate recovery codes
-      </UButton>
-    </div>
-  </UCard>
+  <main class="v1-page workspace-page reservation-single">
+    <header class="workspace-hero">
+      <p class="eyebrow">ACCOUNT SECURITY</p>
+      <h1>Recovery codes</h1>
+      <p class="workspace-description">Backup codes let Admin and CEO accounts sign in if the authenticator is lost.</p>
+    </header>
+    <section class="reservation-form import-form" aria-label="Recovery codes">
+      <p v-if="access === 'loading'" class="public-state" role="status">Checking your session…</p>
+      <div v-else-if="access === 'unavailable'" class="reservation-feedback is-error">
+        <span role="status">Sign in as an Admin or CEO to set up recovery codes.</span>
+        <NuxtLink to="/sign-in?next=recovery-codes" class="reservation-link">Sign in</NuxtLink>
+      </div>
+      <template v-else-if="codes.length">
+        <p class="import-limitation">Save these codes in your password manager before leaving this page. Each code works once.</p>
+        <ul class="recovery-code-list">
+          <li v-for="code in codes" :key="code">{{ code }}</li>
+        </ul>
+        <div class="reservation-detail-actions">
+          <button type="button" class="primary-button" @click="copyCodes">Copy recovery codes</button>
+        </div>
+        <p v-if="copyMessage" class="reservation-feedback" role="status">{{ copyMessage }}</p>
+      </template>
+      <template v-else>
+        <p class="import-form-note">Generate eight backup codes for sign-in if you lose access to your authenticator. They are shown only once.</p>
+        <p v-if="errorMessage" class="reservation-feedback is-error" role="alert">{{ errorMessage }}</p>
+        <div class="reservation-detail-actions">
+          <button type="button" class="primary-button" :disabled="generating" @click="generateCodes">
+            {{ generating ? 'Generating…' : 'Generate recovery codes' }}
+          </button>
+        </div>
+      </template>
+    </section>
+  </main>
 </template>

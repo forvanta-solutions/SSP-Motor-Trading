@@ -2,7 +2,18 @@
 @import "@nuxt/ui";
 
 @theme static {
-  --font-sans: "Geist", system-ui, sans-serif;
+  --font-sans: "Inter", system-ui, sans-serif;
+  --color-brand-50: #fdf2f3;
+  --color-brand-100: #fce4e6;
+  --color-brand-200: #f9ccd1;
+  --color-brand-300: #f4a3ac;
+  --color-brand-400: #ec6b7a;
+  --color-brand-500: #c9252d;
+  --color-brand-600: #a9212b;
+  --color-brand-700: #8c1c24;
+  --color-brand-800: #7d111c;
+  --color-brand-900: #6a121d;
+  --color-brand-950: #3b050b;
   --font-public: "Inter", system-ui, sans-serif;
   --font-display: "Archivo", "Inter", system-ui, sans-serif;
   --color-ssp-red: #d4192c;
@@ -12,6 +23,15 @@
   --color-ssp-line: #eceae6;
   --color-ssp-paper: #f6f5f3;
 }
+
+/* Internal system: Archivo headings like the public site, and the primary red at its brand shade. */
+:root {
+  --ui-primary: var(--ui-color-primary-500);
+  --ui-text: #2a2e33;
+  --ui-text-highlighted: #121417;
+}
+.ssp-app h1, .ssp-app h2 { font-family: var(--font-display); letter-spacing: -0.02em; }
+.ssp-app h1 { font-weight: 800; }
 
 @keyframes ssp-spin {
   to { transform: rotate(360deg); }

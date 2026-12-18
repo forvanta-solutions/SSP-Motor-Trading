@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatLkrMinorUnits } from '../../shared/money/lkr'
+import { formatLkrForDisplay } from '../../shared/money/lkr'
 import { formatColomboDateInput } from '../../shared/time/colombo'
 import { approveImportPaymentTransferSchema } from '../../shared/validation/sale'
 
@@ -60,7 +60,7 @@ async function submit() {
 <template>
   <UCard>
     <template #header><h2 class="font-semibold">Transfer verified import payments</h2></template>
-    <p v-if="status === 'idle' || status === 'pending'" role="status">Loading eligible payments…</p>
+    <SspWheelLoader v-if="status === 'idle' || status === 'pending'" inline label="Loading eligible payments…" />
     <div v-else-if="error" class="space-y-2">
       <p role="alert">Could not load eligible payments.</p>
       <UButton variant="outline" @click="refresh()">Try again</UButton>
@@ -72,13 +72,13 @@ async function submit() {
         <label v-for="payment in data.payments" :key="payment.id" class="flex items-start gap-2">
           <input v-model="selected" type="checkbox" :value="payment.id">
           <span>
-            {{ stageLabels[payment.stage] }} · {{ payment.reference }} · {{ payment.receiptReference }} · LKR {{ formatLkrMinorUnits(payment.amountMinor) }}
-            <template v-if="payment.netAmountMinor !== payment.amountMinor"> · LKR {{ formatLkrMinorUnits(payment.netAmountMinor) }} net</template>
+            {{ stageLabels[payment.stage] }} · {{ payment.reference }} · {{ payment.receiptReference }} · LKR {{ formatLkrForDisplay(payment.amountMinor) }}
+            <template v-if="payment.netAmountMinor !== payment.amountMinor"> · LKR {{ formatLkrForDisplay(payment.netAmountMinor) }} net</template>
             · {{ formatColomboDateInput(payment.paidAt) }}
           </span>
         </label>
-        <p>Advance selected LKR {{ formatLkrMinorUnits(selectedTotals.advance) }} of LKR {{ formatLkrMinorUnits(remainingAdvanceMinor) }} remaining.</p>
-        <p v-if="data.payments.some(payment => payment.stage === 'down_payment')">Down payment selected LKR {{ formatLkrMinorUnits(selectedTotals.down_payment) }} of LKR {{ formatLkrMinorUnits(remainingDownPaymentMinor) }} remaining.</p>
+        <p>Advance selected LKR {{ formatLkrForDisplay(selectedTotals.advance) }} of LKR {{ formatLkrForDisplay(remainingAdvanceMinor) }} remaining.</p>
+        <p v-if="data.payments.some(payment => payment.stage === 'down_payment')">Down payment selected LKR {{ formatLkrForDisplay(selectedTotals.down_payment) }} of LKR {{ formatLkrForDisplay(remainingDownPaymentMinor) }} remaining.</p>
         <UFormField label="Approval reason" required>
           <UTextarea v-model="reason" class="w-full" :maxlength="500" required />
         </UFormField>

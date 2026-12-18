@@ -102,7 +102,7 @@ async function sendConfirmation() {
 <template>
   <UCard class="space-y-4">
     <template #header><h2 class="text-lg font-semibold">Appointment decisions</h2></template>
-    <p v-if="status === 'pending'" role="status">Loading decisions…</p>
+    <SspWheelLoader v-if="status === 'pending'" inline label="Loading decisions…" />
     <p v-else-if="status === 'error'" role="alert">Decision history unavailable. <UButton variant="link" @click="refresh()">Retry</UButton></p>
     <template v-else-if="data">
       <p v-if="page === 1">Current status: <strong>{{ current ? statusLabels[current.decision] : 'Awaiting review' }}</strong></p>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import '~/assets/css/v1-staff.css'
 import { recoveryCodePattern, signInSchema } from '../../shared/validation/sign-in'
 
 const route = useRoute()
@@ -8,6 +9,7 @@ const secondFactor = ref('')
 const submitting = ref(false)
 const errorMessage = ref('')
 
+definePageMeta({ layout: false })
 useSeoMeta({ title: 'Sign in', robots: 'noindex, nofollow' })
 
 async function submitSignIn() {
@@ -59,41 +61,34 @@ async function submitSignIn() {
 </script>
 
 <template>
-  <UCard class="mx-auto w-full max-w-md">
-    <template #header>
-      <h1 class="text-xl font-semibold">Sign in</h1>
-    </template>
-
-    <form class="space-y-4" @submit.prevent="submitSignIn">
-      <p v-if="route.query.passwordChanged === '1'" role="status">Sign in with your new password.</p>
-      <UFormField label="Username" required>
-        <UInput v-model="username" class="w-full" autocomplete="username" :maxlength="64" required />
-      </UFormField>
-      <UFormField label="Password" required>
-        <UInput
-          v-model="password"
-          class="w-full"
-          type="password"
-          autocomplete="current-password"
-          :maxlength="128"
-          required
-        />
-      </UFormField>
-      <UFormField label="Authenticator or recovery code" hint="Required for Admin and CEO">
-        <UInput
-          v-model="secondFactor"
-          class="w-full"
-          autocomplete="one-time-code"
-          :maxlength="35"
-          :spellcheck="false"
-        />
-      </UFormField>
-      <p v-if="errorMessage" role="alert" class="text-error">{{ errorMessage }}</p>
-      <div class="flex flex-wrap items-center gap-3">
-        <UButton type="submit" :loading="submitting" :disabled="submitting">Sign in</UButton>
-        <NuxtLink to="/forgot-password" class="text-sm text-primary underline">Forgot password?</NuxtLink>
-        <NuxtLink to="/setup-authenticator" class="text-sm text-primary underline">Set up authenticator</NuxtLink>
+  <div class="v1-staff staff-login-page">
+    <main class="auth-card">
+      <NuxtLink to="/" class="brand-logo-link login-logo" aria-label="SSP Motor Trading home">
+        <img src="/brand/ssp-logo.webp" srcset="/brand/ssp-logo.webp 1x, /brand/ssp-logo@2x.webp 2x" alt="SSP Motor Trading" width="150" height="71">
+      </NuxtLink>
+      <p class="eyebrow">SSP · Staff portal</p>
+      <h1>Sign in</h1>
+      <p class="description">Use the account provided by your administrator.</p>
+      <p v-if="route.query.passwordChanged === '1'" class="account-reset-success" role="status">Your password is set. Sign in with your new password.</p>
+      <form class="login-form" method="post" @submit.prevent="submitSignIn">
+        <label>Username<input v-model="username" name="username" autocomplete="username" maxlength="64" required></label>
+        <label>Password<input v-model="password" name="password" type="password" autocomplete="current-password" maxlength="128" required></label>
+        <label><span>Authenticator or recovery code <span class="login-optional">(Admin and CEO only)</span></span><input v-model="secondFactor" name="secondFactor" autocomplete="one-time-code" maxlength="35" spellcheck="false"></label>
+        <p v-if="errorMessage" class="form-error" role="alert">{{ errorMessage }}</p>
+        <button type="submit" :disabled="submitting">{{ submitting ? 'Signing in…' : 'Sign in securely' }}</button>
+      </form>
+      <div class="login-links">
+        <NuxtLink class="back-link" to="/forgot-password">Forgot your password?</NuxtLink>
+        <NuxtLink class="back-link" to="/setup-authenticator">Set up authenticator</NuxtLink>
+        <a class="back-link" href="/">← Back to public website</a>
       </div>
-    </form>
-  </UCard>
+    </main>
+  </div>
 </template>
+
+<style>
+.v1-staff.staff-login-page { min-height: 100vh; padding: 1px 0; line-height: normal; }
+.v1-staff .login-links { display: flex; flex-wrap: wrap; column-gap: 1.25rem; }
+.v1-staff .auth-card h1 { font-weight: 700; }
+.v1-staff .login-optional { color: #626b73; font-weight: 500; }
+</style>

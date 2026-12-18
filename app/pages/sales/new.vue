@@ -89,43 +89,51 @@ async function submit() {
 </script>
 
 <template>
-  <UContainer class="max-w-3xl py-8">
-    <UCard>
-      <template #header>
-        <h1 class="text-xl font-semibold">New direct sale draft</h1>
-      </template>
-      <p v-if="status === 'idle' || status === 'pending'" role="status">Checking access…</p>
-      <p v-else-if="!canCreate" role="alert">Sign in as CEO or Manager to create a sale draft.</p>
-      <div v-else-if="saved" class="space-y-2" role="status">
-        <p>Sale draft created as <strong>{{ saved.reference }}</strong>.</p>
-        <p>Expires {{ expiryFormatter.format(saved.expiresAt) }} (Sri Lanka time).</p>
+  <main class="v1-page workspace-page reservation-single">
+    <NuxtLink to="/sales" class="workspace-back">← Back to sales</NuxtLink>
+    <section class="reservation-form import-form" aria-labelledby="sale-new-heading">
+      <div class="reservation-form-heading">
+        <p class="eyebrow">DIRECT SALE</p>
+        <h1 id="sale-new-heading">New direct sale draft</h1>
       </div>
-      <div v-else class="space-y-5">
-        <fieldset class="space-y-4" :disabled="saving">
+      <p v-if="status === 'idle' || status === 'pending'" class="public-state" role="status">Checking access…</p>
+      <p v-else-if="!canCreate" class="reservation-feedback is-error" role="alert">Sign in as CEO or Manager to create a sale draft.</p>
+      <div v-else-if="saved" class="reservation-feedback" role="status">
+        Sale draft created as <strong>{{ saved.reference }}</strong>. Expires {{ expiryFormatter.format(saved.expiresAt) }} (Sri Lanka time).
+        <NuxtLink :to="`/sales/${saved.id}`" class="reservation-link">View sale draft</NuxtLink>
+      </div>
+      <template v-else>
+        <fieldset :disabled="saving">
+          <legend class="import-legend">Customer and vehicle</legend>
           <ActiveCustomerPicker v-model="customer" />
           <TransactionVehiclePicker v-model="vehicle" purpose="sale" />
         </fieldset>
-        <form v-if="customer && vehicle" class="space-y-4" @submit.prevent="submit">
-          <fieldset class="grid gap-4 sm:grid-cols-2" :disabled="saving">
-            <UFormField label="Selling price (LKR)" required>
-              <UInput v-model="sellingPrice" inputmode="decimal" :maxlength="17" required />
-            </UFormField>
-            <UFormField label="Down payment (LKR)" required>
-              <UInput v-model="downPayment" inputmode="decimal" :maxlength="17" required />
-            </UFormField>
-            <UFormField label="Final settlement source" required>
-              <USelect v-model="finalSettlementSource" :items="settlementOptions" placeholder="Select a source" />
-            </UFormField>
+        <form v-if="customer && vehicle" class="import-form" @submit.prevent="submit">
+          <fieldset class="import-edit-grid" :disabled="saving">
+            <label>Selling price (LKR)
+              <input v-model="sellingPrice" inputmode="decimal" maxlength="17" required>
+            </label>
+            <label>Down payment (LKR)
+              <input v-model="downPayment" inputmode="decimal" maxlength="17" required>
+            </label>
+            <label>Final settlement source
+              <select v-model="finalSettlementSource" required>
+                <option :value="undefined" disabled>Select a source</option>
+                <option v-for="option in settlementOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
+              </select>
+            </label>
           </fieldset>
-          <p v-if="needsPriceApproval" class="text-sm">A different selling price requires CEO approval before confirmation.</p>
-          <p v-if="finalBalance !== null" role="status">Planned final balance LKR {{ finalBalance }}</p>
-          <p v-if="errorMessage" class="text-error" role="alert">{{ errorMessage }}</p>
-          <UButton type="submit" :loading="saving" :disabled="saving">Create sale draft</UButton>
+          <p v-if="needsPriceApproval" class="import-limitation">A different selling price requires CEO approval before confirmation.</p>
+          <div v-if="finalBalance !== null" class="quotation-total-preview" role="status">
+            <span>Planned final balance</span>
+            <strong>LKR {{ finalBalance }}</strong>
+          </div>
+          <p v-if="errorMessage" class="reservation-feedback is-error" role="alert">{{ errorMessage }}</p>
+          <div class="reservation-detail-actions">
+            <button type="submit" class="primary-button" :disabled="saving">{{ saving ? 'Saving…' : 'Create sale draft' }}</button>
+          </div>
         </form>
-      </div>
-      <template v-if="saved" #footer>
-        <UButton :to="`/sales/${saved.id}`" variant="outline">View sale draft</UButton>
       </template>
-    </UCard>
-  </UContainer>
+    </section>
+  </main>
 </template>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatLkrMinorUnits, parseLkrMinorUnits } from '../../shared/money/lkr'
+import { parseLkrMinorUnits, formatLkrForDisplay } from '../../shared/money/lkr'
 import { formatColomboDateInput } from '../../shared/time/colombo'
 
 const props = defineProps<{ recoveryId: string, authorizedMinor: number }>()
@@ -79,11 +79,11 @@ async function review() {
 <template>
   <div class="space-y-2 border-l border-default pl-3">
     <p v-if="data" class="text-sm">
-      Verified repayment: LKR {{ formatLkrMinorUnits(data.verifiedMinor) }} · Available to record:
-      LKR {{ formatLkrMinorUnits(available) }}
+      Verified repayment: LKR {{ formatLkrForDisplay(data.verifiedMinor) }} · Available to record:
+      LKR {{ formatLkrForDisplay(available) }}
     </p>
     <div v-for="repayment in data?.repayments ?? []" :key="repayment.id" class="text-sm">
-      LKR {{ formatLkrMinorUnits(repayment.amountMinor) }} · {{ repayment.method.replaceAll('_', ' ') }}
+      LKR {{ formatLkrForDisplay(repayment.amountMinor) }} · {{ repayment.method.replaceAll('_', ' ') }}
       · {{ repayment.status }}
       <UButton
         :to="`/api/commissions/recoveries/${recoveryId}/repayments/${repayment.id}/evidence`"

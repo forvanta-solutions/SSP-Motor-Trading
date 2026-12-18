@@ -6,6 +6,7 @@ const submitting = ref(false)
 const reply = ref('')
 const errorMessage = ref('')
 
+definePageMeta({ layout: false })
 useSeoMeta({ title: 'Forgot your password?', robots: 'noindex, nofollow' })
 
 async function submitRequest() {
@@ -39,29 +40,12 @@ async function submitRequest() {
 </script>
 
 <template>
-  <UCard class="mx-auto w-full max-w-md">
-    <template #header>
-      <h1 class="text-xl font-semibold">Forgot your password?</h1>
-    </template>
-
-    <p v-if="reply" role="status">{{ reply }}</p>
-
-    <form v-else class="space-y-4" @submit.prevent="submitRequest">
-      <UFormField label="Account email" required>
-        <UInput
-          v-model="email"
-          class="w-full"
-          type="email"
-          autocomplete="email"
-          :maxlength="254"
-          required
-        />
-      </UFormField>
-
-      <p v-if="errorMessage" class="text-error" role="alert">{{ errorMessage }}</p>
-      <UButton type="submit" :loading="submitting" :disabled="submitting">
-        Request reset link
-      </UButton>
+  <V1AuthCard title="Reset your password" description="Enter your account email. For privacy, the confirmation is the same whether or not it matches an active account.">
+    <p v-if="reply" class="account-reset-success" role="status">{{ reply }}</p>
+    <form v-else class="login-form" @submit.prevent="submitRequest">
+      <label>Email<input v-model="email" type="email" autocomplete="email" maxlength="254" required></label>
+      <p v-if="errorMessage" class="form-error" role="alert">{{ errorMessage }}</p>
+      <button type="submit" :disabled="submitting">{{ submitting ? 'Sending…' : 'Send reset link' }}</button>
     </form>
-  </UCard>
+  </V1AuthCard>
 </template>

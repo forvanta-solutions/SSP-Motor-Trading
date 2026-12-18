@@ -78,59 +78,67 @@ async function submitPasswordChange() {
 </script>
 
 <template>
-  <main class="mx-auto max-w-lg space-y-6 px-4 py-10">
-    <UCard>
-      <template #header>
-        <h1 class="text-xl font-semibold">My profile</h1>
-      </template>
-      <p v-if="status === 'pending' || status === 'idle'" role="status">Loading profile…</p>
-      <dl v-else-if="profile" class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-3 break-words">
-        <dt>Name</dt>
-        <dd class="min-w-0">{{ profile.name }}</dd>
-        <dt>Username</dt>
-        <dd class="min-w-0">{{ profile.username }}</dd>
-        <dt>Email</dt>
-        <dd class="min-w-0">{{ profile.email }}</dd>
-        <dt>Phone</dt>
-        <dd class="min-w-0">{{ profile.phone }}</dd>
-        <dt>Role</dt>
-        <dd class="capitalize">{{ profile.role }}</dd>
-      </dl>
-      <div v-else class="space-y-4">
-        <p role="alert">Profile unavailable. Sign in to try again.</p>
-        <UButton to="/sign-in">Sign in</UButton>
+  <main class="v1-page workspace-page">
+    <header class="workspace-hero">
+      <p class="eyebrow">MY ACCOUNT</p>
+      <h1>My profile</h1>
+      <p class="workspace-description">Your sign-in details. Contact your Admin to change your name, username or email.</p>
+    </header>
+    <p v-if="status === 'pending' || status === 'idle'" class="public-state"><SspWheelLoader inline label="Loading profile…" /></p>
+    <div v-else-if="!profile" class="reservation-empty">
+      <h2>Profile unavailable</h2>
+      <p role="alert">Sign in to try again.</p>
+      <p class="reservation-empty-actions"><NuxtLink to="/sign-in" class="primary-button">Sign in</NuxtLink></p>
+    </div>
+    <div v-else class="record-grid">
+      <section class="staff-record-detail" aria-labelledby="profile-heading">
+        <p class="public-eyebrow">{{ profile.role.toUpperCase() }} ACCOUNT</p>
+        <h1 id="profile-heading">{{ profile.name }}</h1>
+        <dl class="record-facts">
+          <div><dt>Name</dt><dd>{{ profile.name }}</dd></div>
+          <div><dt>Username</dt><dd>{{ profile.username }}</dd></div>
+          <div><dt>Email</dt><dd>{{ profile.email }}</dd></div>
+          <div><dt>Phone</dt><dd>{{ profile.phone }}</dd></div>
+          <div><dt>Role</dt><dd class="capitalize">{{ profile.role }}</dd></div>
+        </dl>
+      </section>
+      <div class="record-side">
+        <form class="reservation-form import-form" @submit.prevent="submitPhoneChange">
+          <div class="reservation-form-heading">
+            <p class="eyebrow">CONTACT</p>
+            <h2>Edit phone number</h2>
+          </div>
+          <label>Phone
+            <input v-model="phone" type="tel" autocomplete="tel" maxlength="32" :disabled="savingPhone" required>
+          </label>
+          <p v-if="phoneMessage" class="reservation-feedback" role="status">{{ phoneMessage }}</p>
+          <div class="reservation-detail-actions">
+            <button type="submit" class="primary-button" :disabled="savingPhone || !phone.trim() || phone.trim() === profile.phone">
+              {{ savingPhone ? 'Saving…' : 'Save phone number' }}
+            </button>
+          </div>
+        </form>
+        <form class="reservation-form import-form" @submit.prevent="submitPasswordChange">
+          <div class="reservation-form-heading">
+            <p class="eyebrow">SECURITY</p>
+            <h2>Change password</h2>
+          </div>
+          <p class="import-form-note">Changing your password signs you out of all sessions.</p>
+          <label>Current password
+            <input v-model="passwords.currentPassword" type="password" autocomplete="current-password" maxlength="128" required>
+          </label>
+          <label>New password <small class="import-subtle">At least 15 characters</small>
+            <input v-model="passwords.newPassword" type="password" autocomplete="new-password" maxlength="128" required>
+          </label>
+          <label>Confirm new password
+            <input v-model="passwords.confirmation" type="password" autocomplete="new-password" maxlength="128" required>
+          </label>
+          <p v-if="errorMessage" class="reservation-feedback is-error" role="alert">{{ errorMessage }}</p>
+          <div class="reservation-detail-actions">
+            <button type="submit" class="primary-button" :disabled="submitting">{{ submitting ? 'Saving…' : 'Change password' }}</button>
+          </div>
+        </form>
       </div>
-    </UCard>
-    <UCard v-if="profile">
-      <template #header>
-        <h2 class="text-lg font-semibold">Edit phone number</h2>
-      </template>
-      <form class="space-y-4" @submit.prevent="submitPhoneChange">
-        <UFormField label="Phone" required>
-          <UInput v-model="phone" class="w-full" type="tel" autocomplete="tel" :maxlength="32" :disabled="savingPhone" required />
-        </UFormField>
-        <p v-if="phoneMessage" role="status">{{ phoneMessage }}</p>
-        <UButton type="submit" :loading="savingPhone" :disabled="savingPhone || !phone.trim() || phone.trim() === profile.phone">Save phone number</UButton>
-      </form>
-    </UCard>
-    <UCard v-if="profile">
-      <template #header>
-        <h2 class="text-lg font-semibold">Change password</h2>
-      </template>
-      <form class="space-y-4" @submit.prevent="submitPasswordChange">
-        <p class="text-sm">Changing your password signs you out of all sessions.</p>
-        <UFormField label="Current password" required>
-          <UInput v-model="passwords.currentPassword" class="w-full" type="password" autocomplete="current-password" :maxlength="128" required />
-        </UFormField>
-        <UFormField label="New password" hint="At least 15 characters" required>
-          <UInput v-model="passwords.newPassword" class="w-full" type="password" autocomplete="new-password" :maxlength="128" required />
-        </UFormField>
-        <UFormField label="Confirm new password" required>
-          <UInput v-model="passwords.confirmation" class="w-full" type="password" autocomplete="new-password" :maxlength="128" required />
-        </UFormField>
-        <p v-if="errorMessage" role="alert" class="text-error">{{ errorMessage }}</p>
-        <UButton type="submit" :loading="submitting" :disabled="submitting">Change password</UButton>
-      </form>
-    </UCard>
+    </div>
   </main>
 </template>

@@ -35,11 +35,10 @@ export default defineNuxtConfig({
     colorMode: false,
   },
 
-  // Resolve Geist from the installed @fontsource package so builds never depend on font CDNs.
+  // Resolve fonts from the installed @fontsource packages so builds never depend on font CDNs.
   fonts: {
     families: [
-      { name: 'Geist', provider: 'npm' },
-      // Public website type: Inter for text, Archivo for headings and the SSP wordmark.
+      // Inter for text and Archivo for headings, on the public website and the internal system.
       { name: 'Inter', provider: 'npm', weights: [400, 500, 600, 700] },
       { name: 'Archivo', provider: 'npm', weights: [600, 700, 800, 900], styles: ['normal', 'italic'] },
     ],

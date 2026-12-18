@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatLkrMinorUnits } from '../../shared/money/lkr'
+import { formatLkrForDisplay } from '../../shared/money/lkr'
 import { formatColomboDateInput } from '../../shared/time/colombo'
 import { recordPaymentCorrectionSchema } from '../../shared/validation/payment-correction'
 
@@ -103,7 +103,7 @@ async function reloadCorrections() {
       <UButton type="button" variant="ghost" :disabled="saving" @click="canLeave() && emit('close')">Close corrections</UButton>
     </div>
     <p v-if="message" role="status">{{ message }}</p>
-    <p v-if="status === 'idle' || status === 'pending'" role="status">Loading corrections…</p>
+    <SspWheelLoader v-if="status === 'idle' || status === 'pending'" inline label="Loading corrections…" />
     <div v-else-if="error">
       <p role="alert">Corrections could not be loaded.</p>
       <UButton type="button" variant="outline" @click="reloadCorrections">Try again</UButton>
@@ -114,7 +114,7 @@ async function reloadCorrections() {
         <li v-for="correction in data.corrections" :key="correction.id" class="space-y-1 py-2">
           <p class="font-medium">{{ kindLabels[correction.kind] }} · {{ formatColomboDateInput(correction.authorizedAt) }}</p>
           <p v-if="correction.correctedDescription" class="whitespace-pre-wrap break-words">{{ correction.correctedDescription }}</p>
-          <p v-if="correction.amountDeltaMinor < 0">LKR {{ formatLkrMinorUnits(-correction.amountDeltaMinor) }} deducted</p>
+          <p v-if="correction.amountDeltaMinor < 0">LKR {{ formatLkrForDisplay(-correction.amountDeltaMinor) }} deducted</p>
           <p class="whitespace-pre-wrap break-words">{{ correction.reason }}</p>
           <a :href="`/api/payment-corrections/${correction.id}/evidence`" download class="text-sm text-primary underline">Download evidence</a>
         </li>

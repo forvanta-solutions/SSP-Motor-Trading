@@ -1,4 +1,5 @@
 <script setup lang="ts">
+definePageMeta({ layout: false })
 useSeoMeta({ title: 'Activate your account', robots: 'noindex, nofollow' })
 </script>
 

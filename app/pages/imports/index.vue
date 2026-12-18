@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatLkrMinorUnits } from '../../../shared/money/lkr'
+import { formatLkrMinorUnits, formatLkrForDisplay } from '../../../shared/money/lkr'
 import { businessTimeZone } from '../../../shared/time/colombo'
 import { companyStockImportListStatuses, decideImportOrderSchema } from '../../../shared/validation/vehicle-import'
 
@@ -281,17 +281,38 @@ const decisionDateFormatter = new Intl.DateTimeFormat('en-GB', {
   dateStyle: 'medium',
   timeZone: businessTimeZone,
 })
+
+const selectedImportId = ref<string | null>(null)
+const selectedImport = computed(() => data.value?.imports.find(item => item.id === selectedImportId.value) ?? data.value?.imports[0] ?? null)
+function milestones(item: Draft) {
+  const at = (value: number | null) => value === null ? null : decisionDateFormatter.format(value)
+  return [
+    { label: 'Bill of Lading approved', date: at(item.billOfLadingApprovedAt) },
+    { label: item.shipmentMethod === 'roro' ? 'Shipped by RoRo' : 'Shipped by container', date: item.shipmentMethod ? at(item.shippedAt) : null },
+    { label: 'Arrived in Sri Lanka', date: at(item.arrivedInSriLankaAt) },
+    { label: 'Customs cleared', date: at(item.customsClearedAt) },
+    { label: 'Arrived at branch', date: at(item.branchArrivedAt) },
+    { label: 'Released', date: at(item.releasedAt) },
+    { label: 'Cancelled', date: at(item.cancelledAt) },
+    ...(session.value?.role === 'ceo' ? [{ label: 'Customer tracking revoked', date: at(item.trackingRevokedAt) }] : []),
+  ].filter((entry): entry is { label: string, date: string } => entry.date !== null)
+}
 </script>
 
+
 <template>
-  <main class="mx-auto max-w-4xl space-y-5 px-4 py-10">
-    <div class="flex flex-wrap items-center justify-between gap-3">
-      <h1 class="text-2xl font-semibold">Vehicle imports</h1>
-      <UButton v-if="data && !error" :to="importType === 'customer_specific' ? '/imports/customer-specific/new' : '/imports/new'">
-        New import
-      </UButton>
-    </div>
-    <p v-if="decisionNotice" role="status">{{ decisionNotice }}</p>
+  <main class="v1-page imports-page">
+    <header class="imports-heading">
+      <div>
+        <p class="eyebrow">IMPORT OPERATIONS</p>
+        <h2>Import directory</h2>
+        <p>Track company stock and customer orders from confirmation to branch arrival.</p>
+      </div>
+      <NuxtLink v-if="data && !error" :to="importType === 'customer_specific' ? '/imports/customer-specific/new' : '/imports/new'" class="primary-button">
+        + Create import
+      </NuxtLink>
+    </header>
+    <p v-if="decisionNotice" class="reservation-feedback" role="status">{{ decisionNotice }}</p>
     <ImportLifecycleActionForm
       v-if="session?.role === 'ceo' && lifecycleForm"
       :import-id="lifecycleForm.draft.id"
@@ -334,9 +355,9 @@ const decisionDateFormatter = new Intl.DateTimeFormat('en-GB', {
       @reload="reloadAfterRelease"
       @close="importForRelease = null"
     />
-    <p v-if="recordedVehicle" role="status">
+    <p v-if="recordedVehicle" class="reservation-feedback" role="status">
       Purchase recorded. Incoming vehicle
-      <NuxtLink :to="`/inventory/vehicles/${recordedVehicle.id}`" class="text-primary underline">
+      <NuxtLink :to="`/inventory/vehicles/${recordedVehicle.id}`" class="reservation-link">
         {{ recordedVehicle.reference }}
       </NuxtLink>
       created.
@@ -381,225 +402,162 @@ const decisionDateFormatter = new Intl.DateTimeFormat('en-GB', {
       @reload="reloadAfterDateMilestone"
       @close="dateMilestoneForm = null"
     />
-    <UCard v-if="draftUnderReview && session?.role === 'ceo'">
-      <template #header>
-        <h2 class="text-lg font-semibold">Review {{ draftUnderReview.reference }}</h2>
-      </template>
-      <p class="mb-4 whitespace-pre-wrap break-words">{{ draftUnderReview.vehicleRequirements }}</p>
-      <form @submit.prevent="submitDecision">
-        <fieldset class="space-y-4" :disabled="savingDecision || staleReview">
-          <UFormField label="Decision" required>
-            <USelect v-model="decision" :items="decisionOptions" />
-          </UFormField>
-          <UFormField label="Reason" required>
-            <UTextarea v-model="reason" class="w-full" :maxlength="500" required />
-          </UFormField>
-          <UButton type="submit" :loading="savingDecision" :disabled="savingDecision || staleReview">
-            Record decision
-          </UButton>
-        </fieldset>
-        <p v-if="decisionError" role="alert" class="mt-3 text-error">{{ decisionError }}</p>
-        <UButton v-if="staleReview" class="mt-3" type="button" variant="outline" @click="reloadDrafts">
-          Reload drafts
-        </UButton>
-        <UButton v-else class="mt-3" type="button" variant="ghost" :disabled="savingDecision" @click="draftUnderReview = null">
-          Close review
-        </UButton>
-      </form>
-    </UCard>
-    <form v-if="data && !error" class="flex flex-wrap items-end gap-3" @submit.prevent="applySearch">
-      <UFormField label="Import reference">
-        <UInput v-model="searchInput" type="search" :maxlength="32" />
-      </UFormField>
-      <UButton type="submit" :disabled="status === 'pending'">Search</UButton>
-      <UButton v-if="search" type="button" variant="ghost" :disabled="status === 'pending'" @click="clearSearch">
-        Clear
-      </UButton>
+    <form v-if="draftUnderReview && session?.role === 'ceo'" class="reservation-form import-form" @submit.prevent="submitDecision">
+      <div class="reservation-form-heading">
+        <p class="eyebrow">ORDER REVIEW</p>
+        <h2>Review {{ draftUnderReview.reference }}</h2>
+      </div>
+      <p class="import-form-note whitespace-pre-wrap break-words">{{ draftUnderReview.vehicleRequirements }}</p>
+      <fieldset :disabled="savingDecision || staleReview">
+        <label>Decision
+          <select v-model="decision" required>
+            <option v-for="option in decisionOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
+          </select>
+        </label>
+        <label>Reason
+          <textarea v-model="reason" maxlength="500" rows="3" required />
+        </label>
+      </fieldset>
+      <p v-if="decisionError" class="reservation-feedback is-error" role="alert">{{ decisionError }}</p>
+      <div class="reservation-detail-actions">
+        <button v-if="!staleReview" type="submit" class="primary-button" :disabled="savingDecision">
+          {{ savingDecision ? 'Saving…' : 'Record decision' }}
+        </button>
+        <button v-if="staleReview" type="button" class="inventory-secondary" @click="reloadDrafts">Reload drafts</button>
+        <button v-else type="button" class="inventory-text-button" :disabled="savingDecision" @click="draftUnderReview = null">Close review</button>
+      </div>
     </form>
-    <UFormField v-if="data && !error" label="Import type">
-      <USelect v-model="importType" :items="typeOptions" :disabled="status === 'pending' || hasOpenForm" />
-    </UFormField>
-    <UFormField v-if="data && !error" label="Filter by status">
-      <USelect v-model="statusFilter" :items="statusOptions" :disabled="status === 'pending' || hasOpenForm" />
-    </UFormField>
-    <p v-if="status === 'idle' || status === 'pending'" role="status">Loading imports…</p>
-    <div v-else-if="error" class="space-y-3">
-      <p role="alert">Imports could not be loaded. Check your session and permissions.</p>
-      <UButton v-if="error.statusCode === 401" to="/sign-in">Sign in</UButton>
-      <UButton v-else-if="error.statusCode !== 403" variant="outline" @click="refresh()">Try again</UButton>
+    <form v-if="data && !error" class="import-toolbar" @submit.prevent="applySearch">
+      <label>Import reference
+        <span class="inventory-search-row">
+          <input v-model="searchInput" type="search" maxlength="32" placeholder="Search by import reference">
+          <button type="submit" class="inventory-secondary" :disabled="status === 'pending'">Search</button>
+          <button v-if="search" type="button" class="inventory-text-button" :disabled="status === 'pending'" @click="clearSearch">Clear</button>
+        </span>
+      </label>
+      <label>Import type
+        <select v-model="importType" :disabled="status === 'pending' || hasOpenForm">
+          <option v-for="option in typeOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
+        </select>
+      </label>
+      <label>Status
+        <select v-model="statusFilter" :disabled="status === 'pending' || hasOpenForm">
+          <option v-for="option in statusOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
+        </select>
+      </label>
+    </form>
+    <p v-if="status === 'idle' || status === 'pending'" class="public-state"><SspWheelLoader inline label="Loading imports…" /></p>
+    <div v-else-if="error" class="reservation-empty">
+      <h2>Imports could not be loaded</h2>
+      <p role="alert">Check your session and permissions.</p>
+      <p class="reservation-empty-actions">
+        <NuxtLink v-if="error.statusCode === 401" class="primary-button" to="/sign-in">Sign in</NuxtLink>
+        <button v-else-if="error.statusCode !== 403" type="button" class="inventory-secondary" @click="refresh()">Try again</button>
+      </p>
     </div>
     <template v-else-if="data">
-      <p v-if="!data.imports.length" role="status">
-        {{ search ? 'No imports match that reference and status.' : 'No imports with this status on this page.' }}
-      </p>
-      <ul v-else class="divide-y divide-default">
-        <li v-for="draft in data.imports" :key="draft.id" class="space-y-1 py-3">
-          <p class="font-medium">{{ draft.reference }} · <span class="capitalize">{{ draft.status }}</span></p>
-          <UBadge v-if="draft.heldAt !== null" color="warning" variant="subtle">On hold</UBadge>
-          <p v-if="draft.customerReference" class="text-sm">Customer {{ draft.customerReference }}</p>
-          <UButton
-            v-if="session?.role === 'ceo' && draft.type === 'customer_specific' && (draft.status === 'confirmed' || draft.status === 'purchased')"
-            variant="outline"
-            :disabled="hasOpenForm"
-            :aria-label="`Payments for ${draft.reference}`"
-            @click="paymentImportReference = draft.reference"
-          >Payments</UButton>
-          <div v-if="session?.role === 'ceo' && draft.type === 'customer_specific'" class="flex flex-wrap items-center gap-2">
-            <UButton v-if="draft.status === 'draft'" variant="outline" :disabled="hasOpenForm" @click="importForAgreement = draft">
-              {{ draft.hasSignedAgreement ? 'Upload new agreement version' : 'Upload signed agreement' }}
-            </UButton>
-            <a v-if="draft.hasSignedAgreement" :href="`/api/imports/${draft.id}/agreement`" download class="text-sm text-primary underline">
-              Download latest agreement
-            </a>
-            <UButton
-              v-if="draft.hasSignedAgreement" type="button" variant="link"
-              @click="agreementHistoryId = agreementHistoryId === draft.id ? null : draft.id">
-              {{ agreementHistoryId === draft.id ? 'Hide agreement history' : 'View agreement history' }}
-            </UButton>
+      <div v-if="!data.imports.length" class="reservation-empty" role="status">
+        <h2>No imports found</h2>
+        <p>{{ search ? 'No imports match that reference and status.' : 'No imports with this status on this page.' }}</p>
+      </div>
+      <div v-else class="import-directory-area">
+        <div class="reservation-table-wrap">
+          <table class="reservation-table import-table">
+            <thead>
+              <tr><th scope="col">Reference</th><th scope="col">Customer</th><th scope="col">Vehicle requirements</th><th scope="col">Status</th></tr>
+            </thead>
+            <tbody>
+              <tr
+                v-for="draft in data.imports" :key="draft.id" tabindex="0"
+                :class="{ 'is-selected': selectedImport?.id === draft.id }"
+                :aria-selected="selectedImport?.id === draft.id"
+                @click="selectedImportId = draft.id" @keydown.enter="selectedImportId = draft.id"
+              >
+                <td><strong>{{ draft.reference }}</strong><small>{{ draft.type === 'customer_specific' ? 'Customer order' : 'Company stock' }}</small></td>
+                <td>{{ draft.customerReference ?? 'Company stock' }}</td>
+                <td class="import-requirements-cell">{{ draft.vehicleRequirements }}</td>
+                <td>
+                  <span class="import-status" :class="`is-${draft.status}`">{{ draft.status }}</span>
+                  <small v-if="draft.heldAt !== null" class="import-hold">On hold</small>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <aside v-if="selectedImport" :key="selectedImport.id" class="import-detail" aria-labelledby="import-detail-heading">
+          <div class="import-detail-head">
+            <div>
+              <p class="eyebrow">{{ selectedImport.type === 'customer_specific' ? 'CUSTOMER ORDER' : 'COMPANY STOCK' }}</p>
+              <h3 id="import-detail-heading">{{ selectedImport.reference }}</h3>
+            </div>
+            <div class="import-detail-head-actions">
+              <span v-if="selectedImport.heldAt !== null" class="import-status is-pending">On hold</span>
+              <span class="import-status" :class="`is-${selectedImport.status}`">{{ selectedImport.status }}</span>
+            </div>
           </div>
-          <AgreementVersionHistory v-if="agreementHistoryId === draft.id" kind="import" :record-id="draft.id" />
-          <p class="whitespace-pre-wrap break-words">{{ draft.vehicleRequirements }}</p>
-          <p class="text-sm text-muted">Created {{ createdFormatter.format(draft.createdAt) }} (Sri Lanka time)</p>
-          <NuxtLink v-if="draft.vehicleId" :to="`/inventory/vehicles/${draft.vehicleId}`" class="text-sm text-primary underline">
-            {{ draft.status === 'purchased' && draft.heldAt === null && draft.customsClearedAt !== null && draft.branchArrivedAt === null ? 'Open vehicle to record branch arrival' : 'View vehicle' }}
-          </NuxtLink>
-          <p v-if="draft.status === 'purchased' || draft.status === 'completed'" class="text-sm">
-            <template v-if="draft.billOfLadingApprovedAt !== null">
-              Bill of Lading approved {{ decisionDateFormatter.format(draft.billOfLadingApprovedAt) }}
-            </template>
-            <template v-else>Bill of Lading awaiting approval</template>
-          </p>
-          <p v-if="draft.shippedAt !== null && draft.shipmentMethod" class="text-sm">
-            Shipped by {{ draft.shipmentMethod === 'roro' ? 'RoRo' : 'container' }}
-            on {{ decisionDateFormatter.format(draft.shippedAt) }}
-          </p>
-          <p v-if="draft.arrivedInSriLankaAt !== null" class="text-sm">
-            Arrived in Sri Lanka on {{ decisionDateFormatter.format(draft.arrivedInSriLankaAt) }}
-          </p>
-          <p v-if="draft.customsClearedAt !== null" class="text-sm">
-            Customs cleared on {{ decisionDateFormatter.format(draft.customsClearedAt) }}
-          </p>
-          <p v-if="draft.branchArrivedAt !== null" class="text-sm">
-            Arrived at branch on {{ decisionDateFormatter.format(draft.branchArrivedAt) }}
-          </p>
-          <p v-if="draft.releasedAt !== null" class="text-sm">
-            Released on {{ decisionDateFormatter.format(draft.releasedAt) }}
-          </p>
-          <p v-if="draft.cancelledAt !== null" class="text-sm">
-            Cancelled on {{ decisionDateFormatter.format(draft.cancelledAt) }}
-          </p>
-          <p v-if="session?.role === 'ceo' && draft.trackingRevokedAt !== null" class="text-sm">
-            Customer tracking revoked on {{ decisionDateFormatter.format(draft.trackingRevokedAt) }}
-          </p>
-          <p v-if="session?.role === 'ceo' && draft.finalPriceMinor !== null" class="text-sm">
-            Approved final price LKR {{ formatLkrMinorUnits(draft.finalPriceMinor) }}
-          </p>
-          <UButton
-            v-if="session?.role === 'ceo' && draft.status === 'draft'"
-            variant="outline"
-            :disabled="hasOpenForm"
-            @click="reviewDraft(draft)"
-          >
-            Review order
-          </UButton>
-          <UButton
-            v-if="(session?.role === 'ceo' || session?.role === 'staff') && draft.canRecordPurchase"
-            variant="outline"
-            :disabled="hasOpenForm"
-            @click="orderForPurchase = draft"
-          >
-            Record purchase
-          </UButton>
-          <p v-if="draft.type === 'customer_specific' && draft.status === 'confirmed' && draft.heldAt === null && !draft.canRecordPurchase" class="text-sm text-muted">
+          <div class="import-facts">
+            <article v-if="selectedImport.customerReference"><small>Customer</small><strong>{{ selectedImport.customerReference }}</strong></article>
+            <article><small>Created</small><strong>{{ createdFormatter.format(selectedImport.createdAt) }}</strong></article>
+            <article class="import-wide"><small>Vehicle requirements</small><strong class="whitespace-pre-wrap">{{ selectedImport.vehicleRequirements }}</strong></article>
+            <article v-if="session?.role === 'ceo' && selectedImport.finalPriceMinor !== null"><small>Approved final price</small><strong>LKR {{ formatLkrForDisplay(selectedImport.finalPriceMinor) }}</strong></article>
+            <article v-if="selectedImport.vehicleId">
+              <small>Vehicle</small>
+              <strong>
+                <NuxtLink :to="`/inventory/vehicles/${selectedImport.vehicleId}`" class="reservation-link">
+                  {{ selectedImport.status === 'purchased' && selectedImport.heldAt === null && selectedImport.customsClearedAt !== null && selectedImport.branchArrivedAt === null ? 'Open vehicle to record branch arrival' : 'View vehicle' }}
+                </NuxtLink>
+              </strong>
+            </article>
+          </div>
+          <section class="import-timeline">
+            <div class="import-section-heading"><h4>Milestone timeline</h4><span>Sri Lanka dates</span></div>
+            <ol v-if="milestones(selectedImport).length">
+              <li v-for="item in milestones(selectedImport)" :key="item.label">
+                <span class="import-timeline-dot" /><div><strong>{{ item.label }}</strong><time>{{ item.date }}</time></div>
+              </li>
+            </ol>
+            <p v-else class="import-subtle">No milestones have been recorded yet.</p>
+          </section>
+          <section v-if="session?.role === 'ceo' && selectedImport.type === 'customer_specific'" class="import-side-sections">
+            <div class="import-section-heading"><h4>Signed agreement</h4></div>
+            <div class="import-detail-actions">
+              <button v-if="selectedImport.status === 'draft'" type="button" class="inventory-secondary" :disabled="hasOpenForm" @click="importForAgreement = selectedImport">
+                {{ selectedImport.hasSignedAgreement ? 'Upload new agreement version' : 'Upload signed agreement' }}
+              </button>
+              <a v-if="selectedImport.hasSignedAgreement" :href="`/api/imports/${selectedImport.id}/agreement`" download class="inventory-secondary">Download latest agreement</a>
+              <button v-if="selectedImport.hasSignedAgreement" type="button" class="inventory-text-button" @click="agreementHistoryId = agreementHistoryId === selectedImport.id ? null : selectedImport.id">
+                {{ agreementHistoryId === selectedImport.id ? 'Hide agreement history' : 'View agreement history' }}
+              </button>
+            </div>
+            <p v-if="!selectedImport.hasSignedAgreement && selectedImport.status !== 'draft'" class="import-subtle">No signed agreement uploaded.</p>
+            <AgreementVersionHistory v-if="agreementHistoryId === selectedImport.id" kind="import" :record-id="selectedImport.id" />
+          </section>
+          <p v-if="selectedImport.type === 'customer_specific' && selectedImport.status === 'confirmed' && selectedImport.heldAt === null && !selectedImport.canRecordPurchase" class="import-limitation">
             Purchase requires an active customer and a fully verified advance.
           </p>
-          <UButton
-            v-if="session?.role === 'ceo' && draft.status === 'purchased' && draft.heldAt === null && draft.billOfLadingApprovedAt === null"
-            variant="outline"
-            :disabled="hasOpenForm"
-            @click="importForBillOfLading = draft"
-          >
-            Review Bill of Lading
-          </UButton>
-          <UButton
-            v-if="(session?.role === 'ceo' || session?.role === 'staff') && draft.status === 'purchased' && draft.heldAt === null && draft.billOfLadingApprovedAt !== null && draft.shippedAt === null"
-            variant="outline"
-            :disabled="hasOpenForm"
-            @click="importForShipment = draft"
-          >
-            Record shipment
-          </UButton>
-          <UButton
-            v-if="(session?.role === 'ceo' || session?.role === 'staff') && draft.status === 'purchased' && draft.heldAt === null && draft.shippedAt !== null && draft.arrivedInSriLankaAt === null"
-            variant="outline"
-            :disabled="hasOpenForm"
-            @click="dateMilestoneForm = { draft, milestone: 'sri-lanka-arrival', earliestAt: draft.shippedAt }"
-          >
-            Record Sri Lanka arrival
-          </UButton>
-          <UButton
-            v-if="(session?.role === 'ceo' || session?.role === 'staff') && draft.status === 'purchased' && draft.heldAt === null && draft.arrivedInSriLankaAt !== null && draft.customsClearedAt === null"
-            variant="outline"
-            :disabled="hasOpenForm"
-            @click="dateMilestoneForm = { draft, milestone: 'customs-clearance', earliestAt: draft.arrivedInSriLankaAt }"
-          >
-            Record customs clearance
-          </UButton>
-          <UButton
-            v-if="session?.role === 'ceo' && draft.type === 'customer_specific' && draft.status === 'purchased' && draft.heldAt === null && draft.branchArrivedAt !== null && draft.customsClearedAt !== null && draft.finalPriceMinor === null"
-            variant="outline"
-            :disabled="hasOpenForm"
-            @click="importForFinalPrice = draft"
-          >
-            Approve final price
-          </UButton>
-          <UButton
-            v-if="session?.role === 'ceo' && draft.type === 'company_stock' && draft.status === 'purchased' && draft.heldAt === null && draft.customsClearedAt !== null && draft.branchArrivedAt !== null"
-            variant="outline"
-            :disabled="hasOpenForm"
-            @click="importForRelease = draft"
-          >
-            Release to company stock
-          </UButton>
-          <UButton
-            v-if="session?.role === 'ceo' && draft.type === 'customer_specific' && draft.status === 'cancelled' && draft.vehicleId && draft.releasedAt === null"
-            variant="outline"
-            :disabled="hasOpenForm"
-            @click="importForRelease = draft"
-          >
-            Release vehicle allocation
-          </UButton>
-          <UButton
-            v-if="session?.role === 'ceo' && (draft.status === 'confirmed' || draft.status === 'purchased')"
-            variant="outline"
-            :disabled="hasOpenForm"
-            @click="lifecycleForm = { draft, action: draft.heldAt === null ? 'hold' : 'resume' }"
-          >
-            {{ draft.heldAt === null ? 'Place on hold' : 'Resume import' }}
-          </UButton>
-          <UButton
-            v-if="session?.role === 'ceo' && draft.status !== 'completed' && draft.status !== 'cancelled'"
-            color="error"
-            variant="outline"
-            :disabled="hasOpenForm"
-            @click="lifecycleForm = { draft, action: 'cancel' }"
-          >
-            Cancel import
-          </UButton>
-          <UButton
-            v-if="session?.role === 'ceo' && draft.type === 'customer_specific' && (draft.status === 'confirmed' || draft.status === 'purchased') && draft.trackingRevokedAt === null"
-            variant="outline"
-            :disabled="hasOpenForm"
-            @click="lifecycleForm = { draft, action: 'revoke-tracking' }"
-          >
-            Revoke customer tracking
-          </UButton>
-        </li>
-      </ul>
-      <nav v-if="page > 1 || data.hasNextPage" class="flex items-center gap-3" aria-label="Import pages">
-        <UButton variant="outline" :disabled="page === 1" @click="page--">Previous</UButton>
+          <div class="import-detail-actions">
+            <button v-if="session?.role === 'ceo' && selectedImport.status === 'draft'" type="button" class="primary-button" :disabled="hasOpenForm" @click="reviewDraft(selectedImport)">Review order</button>
+            <button v-if="(session?.role === 'ceo' || session?.role === 'staff') && selectedImport.canRecordPurchase" type="button" class="primary-button" :disabled="hasOpenForm" @click="orderForPurchase = selectedImport">Record purchase</button>
+            <button v-if="session?.role === 'ceo' && selectedImport.type === 'customer_specific' && (selectedImport.status === 'confirmed' || selectedImport.status === 'purchased')" type="button" class="inventory-secondary" :disabled="hasOpenForm" :aria-label="`Payments for ${selectedImport.reference}`" @click="paymentImportReference = selectedImport.reference">Payments</button>
+            <button v-if="session?.role === 'ceo' && selectedImport.status === 'purchased' && selectedImport.heldAt === null && selectedImport.billOfLadingApprovedAt === null" type="button" class="inventory-secondary" :disabled="hasOpenForm" @click="importForBillOfLading = selectedImport">Review Bill of Lading</button>
+            <button v-if="(session?.role === 'ceo' || session?.role === 'staff') && selectedImport.status === 'purchased' && selectedImport.heldAt === null && selectedImport.billOfLadingApprovedAt !== null && selectedImport.shippedAt === null" type="button" class="inventory-secondary" :disabled="hasOpenForm" @click="importForShipment = selectedImport">Record shipment</button>
+            <button v-if="(session?.role === 'ceo' || session?.role === 'staff') && selectedImport.status === 'purchased' && selectedImport.heldAt === null && selectedImport.shippedAt !== null && selectedImport.arrivedInSriLankaAt === null" type="button" class="inventory-secondary" :disabled="hasOpenForm" @click="dateMilestoneForm = { draft: selectedImport, milestone: 'sri-lanka-arrival', earliestAt: selectedImport.shippedAt }">Record Sri Lanka arrival</button>
+            <button v-if="(session?.role === 'ceo' || session?.role === 'staff') && selectedImport.status === 'purchased' && selectedImport.heldAt === null && selectedImport.arrivedInSriLankaAt !== null && selectedImport.customsClearedAt === null" type="button" class="inventory-secondary" :disabled="hasOpenForm" @click="dateMilestoneForm = { draft: selectedImport, milestone: 'customs-clearance', earliestAt: selectedImport.arrivedInSriLankaAt }">Record customs clearance</button>
+            <button v-if="session?.role === 'ceo' && selectedImport.type === 'customer_specific' && selectedImport.status === 'purchased' && selectedImport.heldAt === null && selectedImport.branchArrivedAt !== null && selectedImport.customsClearedAt !== null && selectedImport.finalPriceMinor === null" type="button" class="inventory-secondary" :disabled="hasOpenForm" @click="importForFinalPrice = selectedImport">Approve final price</button>
+            <button v-if="session?.role === 'ceo' && selectedImport.type === 'company_stock' && selectedImport.status === 'purchased' && selectedImport.heldAt === null && selectedImport.customsClearedAt !== null && selectedImport.branchArrivedAt !== null" type="button" class="inventory-secondary" :disabled="hasOpenForm" @click="importForRelease = selectedImport">Release to company stock</button>
+            <button v-if="session?.role === 'ceo' && selectedImport.type === 'customer_specific' && selectedImport.status === 'cancelled' && selectedImport.vehicleId && selectedImport.releasedAt === null" type="button" class="inventory-secondary" :disabled="hasOpenForm" @click="importForRelease = selectedImport">Release vehicle allocation</button>
+            <button v-if="session?.role === 'ceo' && (selectedImport.status === 'confirmed' || selectedImport.status === 'purchased')" type="button" class="inventory-secondary" :disabled="hasOpenForm" @click="lifecycleForm = { draft: selectedImport, action: selectedImport.heldAt === null ? 'hold' : 'resume' }">
+              {{ selectedImport.heldAt === null ? 'Place on hold' : 'Resume import' }}
+            </button>
+            <button v-if="session?.role === 'ceo' && selectedImport.type === 'customer_specific' && (selectedImport.status === 'confirmed' || selectedImport.status === 'purchased') && selectedImport.trackingRevokedAt === null" type="button" class="inventory-secondary" :disabled="hasOpenForm" @click="lifecycleForm = { draft: selectedImport, action: 'revoke-tracking' }">Revoke customer tracking</button>
+            <button v-if="session?.role === 'ceo' && selectedImport.status !== 'completed' && selectedImport.status !== 'cancelled'" type="button" class="inventory-danger" :disabled="hasOpenForm" @click="lifecycleForm = { draft: selectedImport, action: 'cancel' }">Cancel import</button>
+          </div>
+        </aside>
+      </div>
+      <nav v-if="page > 1 || data.hasNextPage" class="inventory-pagination" aria-label="Import pages">
+        <button type="button" class="inventory-secondary" :disabled="page === 1" @click="page--">Previous</button>
         <span>Page {{ page }}</span>
-        <UButton variant="outline" :disabled="!data.hasNextPage || page >= 100_000" @click="page++">Next</UButton>
+        <button type="button" class="inventory-secondary" :disabled="!data.hasNextPage || page >= 100_000" @click="page++">Next</button>
       </nav>
     </template>
     <UModal :open="paymentImportReference !== null" scrollable :dismissible="false" :close="false" :title="paymentImportReference ? `Payments for ${paymentImportReference}` : 'Import payments'" :ui="{ content: 'sm:max-w-3xl' }">

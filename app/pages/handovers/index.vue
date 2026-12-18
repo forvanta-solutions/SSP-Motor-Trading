@@ -15,32 +15,54 @@ function applySearch() {
 </script>
 
 <template>
-  <main class="mx-auto max-w-4xl space-y-5 px-4 py-10">
-    <h1 class="text-2xl font-semibold">Handovers</h1>
-    <form class="flex flex-wrap gap-2" @submit.prevent="applySearch">
-      <UInput v-model="searchInput" aria-label="Search handovers" placeholder="Sale, vehicle or customer" />
-      <UButton type="submit">Search</UButton>
+  <main class="v1-page workspace-page reservation-page">
+    <header class="workspace-hero">
+      <p class="eyebrow">VEHICLE DELIVERY OPERATIONS</p>
+      <h1>Handover directory</h1>
+      <p class="workspace-description">Prepare delivery records, review required documents and finalize authorized handovers.</p>
+    </header>
+    <form class="reservation-toolbar is-search" @submit.prevent="applySearch">
+      <label>Search
+        <span class="inventory-search-row">
+          <input v-model="searchInput" type="search" aria-label="Search handovers" placeholder="Sale, vehicle or customer">
+          <button type="submit" class="inventory-secondary">Search</button>
+        </span>
+      </label>
+      <span v-if="data">{{ data.handovers.length }} {{ data.handovers.length === 1 ? 'record' : 'records' }} on this page</span>
     </form>
-    <p v-if="status === 'pending'" role="status">Loading handovers…</p>
-    <p v-else-if="error" role="alert">Handovers could not be loaded. <UButton variant="link" @click="refresh()">Retry</UButton></p>
-    <p v-else-if="!data?.handovers.length" role="status">No matching handovers.</p>
-    <ul v-else class="space-y-3">
-      <li v-for="handover in data.handovers" :key="handover.saleId">
-        <UCard>
-          <div class="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <p class="font-medium">{{ handover.saleReference }} · {{ handover.vehicleReference }}</p>
-              <p class="text-sm">{{ handover.vehicleMake }} {{ handover.vehicleModel }} · {{ handover.customerName }}</p>
-              <p class="text-sm">{{ handover.completed ? 'Completed' : handover.handoverVersion ? 'Preparation started' : 'Ready for preparation' }}</p>
-            </div>
-            <UButton :to="`/handovers/${handover.saleId}`" variant="outline">Open handover</UButton>
-          </div>
-        </UCard>
-      </li>
-    </ul>
-    <div v-if="data" class="flex gap-2">
-      <UButton variant="outline" :disabled="page === 1" @click="page--">Previous</UButton>
-      <UButton variant="outline" :disabled="!data.hasNextPage" @click="page++">Next</UButton>
+    <p v-if="status === 'pending'" class="public-state"><SspWheelLoader inline label="Loading handovers…" /></p>
+    <div v-else-if="error" class="reservation-empty">
+      <h2>Handovers could not be loaded</h2>
+      <p class="reservation-empty-actions"><button type="button" class="inventory-secondary" @click="refresh()">Try again</button></p>
     </div>
+    <div v-else-if="!data?.handovers.length" class="reservation-empty" role="status">
+      <h2>No handovers found</h2>
+      <p>Confirmed sale handovers will appear here.</p>
+    </div>
+    <div v-else class="reservation-table-wrap">
+      <table class="reservation-table">
+        <thead>
+          <tr><th scope="col">Sale</th><th scope="col">Vehicle</th><th scope="col">Customer</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Actions</span></th></tr>
+        </thead>
+        <tbody>
+          <tr v-for="handover in data.handovers" :key="handover.saleId">
+            <td><strong>{{ handover.saleReference }}</strong></td>
+            <td>{{ handover.vehicleMake }} {{ handover.vehicleModel }}<small>{{ handover.vehicleReference }}</small></td>
+            <td>{{ handover.customerName }}</td>
+            <td>
+              <span class="reservation-status" :class="handover.completed ? 'is-finalized' : handover.handoverVersion ? 'is-preparing' : 'is-released'">
+                {{ handover.completed ? 'Completed' : handover.handoverVersion ? 'Preparation started' : 'Ready for preparation' }}
+              </span>
+            </td>
+            <td class="inventory-nowrap"><NuxtLink :to="`/handovers/${handover.saleId}`" class="inventory-secondary">Open handover</NuxtLink></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <nav v-if="data && (page > 1 || data.hasNextPage)" class="inventory-pagination" aria-label="Handover pages">
+      <button type="button" class="inventory-secondary" :disabled="page === 1" @click="page--">Previous</button>
+      <span>Page {{ page }}</span>
+      <button type="button" class="inventory-secondary" :disabled="!data.hasNextPage" @click="page++">Next</button>
+    </nav>
   </main>
 </template>

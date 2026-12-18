@@ -190,7 +190,7 @@ async function finalize() {
 <template>
   <UCard>
     <template #header><h2 class="font-semibold">Handover preparation</h2></template>
-    <p v-if="status === 'idle' || status === 'pending'" role="status">Loading handover draft…</p>
+    <SspWheelLoader v-if="status === 'idle' || status === 'pending'" inline label="Loading handover draft…" />
     <p v-else-if="status === 'error'" role="alert">Handover draft could not be loaded.</p>
     <form v-else class="space-y-4" @submit.prevent="save">
       <p v-if="submitted" role="status">Submitted for review.</p>

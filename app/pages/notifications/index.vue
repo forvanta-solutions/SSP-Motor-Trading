@@ -1,35 +1,23 @@
 <script setup lang="ts">
 import { formatColomboDateInput } from '../../../shared/time/colombo'
+import type { NotificationItem } from '~/utils/notification-display'
 
 definePageMeta({ layout: 'account' })
 useSeoMeta({ title: 'Notifications | SSP Motor Trading', robots: 'noindex, nofollow' })
 
-type Notice = {
-  id: string
-  eventType: 'reservation_expiry_reminder' | 'handover_review_requested' | 'handover_finalization_approval_needed' | 'sale_payment_verification_requested' | 'import_payment_verification_requested' | 'vehicle_price_approval_needed' | 'manager_sale_draft_approval_needed'
-  recordReference: string
-  recordId: string
-  targetId: string | null
-  importReference: string | null
-  importStage: string | null
-  createdAt: number
-  readAt: number | null
-}
-
 const page = ref(1)
-const { data, status, refresh } = await useFetch<{ notifications: Notice[], hasNextPage: boolean }>('/api/notifications', {
+const { data, status, refresh } = await useFetch<{ notifications: NotificationItem[], hasNextPage: boolean }>('/api/notifications', {
   query: { page }, server: false,
 })
 const updating = ref<string | null>(null)
 const errorMessage = ref('')
-
-function recordLink(notice: Notice) {
-  if (notice.eventType === 'reservation_expiry_reminder') return `/reservations/${notice.recordId}`
-  if (notice.eventType === 'handover_review_requested' || notice.eventType === 'handover_finalization_approval_needed') return `/handovers/${notice.recordId}`
-  if (notice.eventType === 'sale_payment_verification_requested') return `/sales/${notice.targetId}`
-  if (notice.eventType === 'vehicle_price_approval_needed') return `/inventory/vehicles/${notice.recordId}`
-  if (notice.eventType === 'manager_sale_draft_approval_needed') return `/sales/${notice.recordId}`
-  return `/imports/advances?reference=${encodeURIComponent(notice.importReference ?? '')}&stage=${notice.importStage ?? 'advance'}`
+const unread = useNuxtData<{ unread: number }>('notification-unread-count').data
+function iconFor(notice: NotificationItem) {
+  if (notice.eventType.startsWith('handover')) return 'handover'
+  if (notice.eventType.includes('payment')) return 'payment'
+  if (notice.eventType === 'reservation_expiry_reminder') return 'calendar'
+  if (notice.eventType === 'vehicle_price_approval_needed') return 'tag'
+  return 'document'
 }
 
 async function act(id: string, action: 'read' | 'archive') {
@@ -57,40 +45,60 @@ onUnmounted(() => { if (timer) clearInterval(timer) })
 </script>
 
 <template>
-  <UContainer class="space-y-5 py-8">
-    <h1 class="text-2xl font-semibold">Notifications</h1>
-    <p class="text-sm text-muted">Updates refresh every minute while this page is active.</p>
-    <p v-if="status === 'pending'" role="status">Loading notifications…</p>
-    <div v-else-if="status === 'error'" role="alert">
-      Notifications unavailable. <UButton variant="link" @click="refresh()">Retry</UButton>
-    </div>
-    <p v-else-if="!data?.notifications.length" role="status">No notifications on this page.</p>
-    <ul v-else class="space-y-3">
-      <li v-for="notice in data.notifications" :key="notice.id">
-        <UCard>
-          <div class="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <p v-if="notice.eventType === 'reservation_expiry_reminder'" class="font-medium">Reservation {{ notice.recordReference }} expires soon</p>
-              <p v-else-if="notice.eventType === 'handover_review_requested'" class="font-medium">Handover for sale {{ notice.recordReference }} awaits review</p>
-              <p v-else-if="notice.eventType === 'handover_finalization_approval_needed'" class="font-medium">Manager finalization of sale {{ notice.recordReference }} needs CEO approval</p>
-              <p v-else-if="notice.eventType === 'vehicle_price_approval_needed'" class="font-medium">Vehicle {{ notice.recordReference }} has a price proposal awaiting CEO approval</p>
-              <p v-else-if="notice.eventType === 'manager_sale_draft_approval_needed'" class="font-medium">Sale {{ notice.recordReference }} needs CEO draft approval</p>
-              <p v-else class="font-medium">Payment {{ notice.recordReference }} was recorded for verification</p>
-              <p class="text-sm text-muted">Created {{ formatColomboDateInput(notice.createdAt) }} · {{ notice.readAt ? 'Read' : 'Unread' }}</p>
+  <main class="v1-page notification-workspace">
+    <section class="notification-hero" aria-labelledby="notification-title">
+      <span class="notification-hero-icon"><V1Icon name="shield" /></span>
+      <div class="notification-hero-copy">
+        <p class="notification-eyebrow">SSP OPERATIONS</p>
+        <h1 id="notification-title">Notifications</h1>
+        <p>Updates for work assigned to you and actions that need your attention. This page refreshes every minute.</p>
+      </div>
+      <span v-if="unread" class="notification-hero-count" aria-live="polite">
+        <strong>{{ unread.unread }}</strong> unread {{ unread.unread === 1 ? 'notification' : 'notifications' }}
+      </span>
+    </section>
+    <p v-if="errorMessage" class="notification-feedback is-error" role="alert">{{ errorMessage }}</p>
+    <section class="notification-results" aria-labelledby="notification-results-title">
+      <div class="notification-results-heading">
+        <h2 id="notification-results-title">Your notifications</h2>
+        <span>{{ status === 'pending' ? 'Updating…' : `Page ${page}` }}</span>
+      </div>
+      <p v-if="status === 'pending' && !data" class="public-state"><SspWheelLoader inline label="Loading notifications…" /></p>
+      <div v-else-if="status === 'error'" class="notification-feedback is-error" role="alert">
+        <span>Notifications unavailable.</span>
+        <button type="button" class="notification-retry" @click="refresh()">Retry</button>
+      </div>
+      <div v-else-if="!data?.notifications.length" class="notification-empty" role="status">
+        <span class="notification-empty-icon"><V1Icon name="shield" /></span>
+        <h3>No notifications on this page.</h3>
+        <p>New items that need your attention will appear here.</p>
+      </div>
+      <div v-else class="notification-list" aria-label="Notifications" aria-live="polite">
+        <article v-for="notice in data.notifications" :key="notice.id" class="notification-row" :class="notice.readAt ? 'is-read' : 'is-unread'">
+          <span class="notification-row-icon"><V1Icon :name="iconFor(notice)" /></span>
+          <div class="notification-row-content">
+            <div class="notification-row-title">
+              <h3>{{ notificationTitle(notice) }}</h3>
+              <span class="notification-read-label" :class="notice.readAt ? 'is-read' : 'is-unread'">{{ notice.readAt ? 'Read' : 'Unread' }}</span>
             </div>
-            <div class="flex flex-wrap gap-2">
-              <UButton :to="recordLink(notice)" variant="outline">Open record</UButton>
-              <UButton v-if="!notice.readAt" variant="ghost" :disabled="!!updating" @click="act(notice.id, 'read')">Mark read</UButton>
-              <UButton variant="ghost" :disabled="!!updating" @click="act(notice.id, 'archive')">Archive</UButton>
-            </div>
+            <NuxtLink class="notification-related-link" :to="notificationLink(notice)">Open related screen <span aria-hidden="true">→</span></NuxtLink>
           </div>
-        </UCard>
-      </li>
-    </ul>
-    <p v-if="errorMessage" role="alert" class="text-error">{{ errorMessage }}</p>
-    <div class="flex gap-2">
-      <UButton variant="outline" :disabled="page === 1" @click="page--">Previous</UButton>
-      <UButton variant="outline" :disabled="!data?.hasNextPage" @click="page++">Next</UButton>
-    </div>
-  </UContainer>
+          <div class="notification-row-actions">
+            <time>{{ formatColomboDateInput(notice.createdAt) }}</time>
+            <button v-if="!notice.readAt" type="button" class="notification-read-button" :disabled="!!updating" :aria-label="`Mark as read: ${notificationTitle(notice)}`" @click="act(notice.id, 'read')">
+              {{ updating === notice.id ? 'Saving…' : 'Mark as read' }}
+            </button>
+            <button type="button" class="notification-read-button" :disabled="!!updating" :aria-label="`Archive: ${notificationTitle(notice)}`" @click="act(notice.id, 'archive')">Archive</button>
+          </div>
+        </article>
+      </div>
+      <nav v-if="page > 1 || data?.hasNextPage" class="notification-pagination" aria-label="Notification pages">
+        <span>Page {{ page }}</span>
+        <div>
+          <button type="button" :disabled="page === 1" @click="page--">Previous</button>
+          <button type="button" :disabled="!data?.hasNextPage" @click="page++">Next</button>
+        </div>
+      </nav>
+    </section>
+  </main>
 </template>

@@ -69,7 +69,7 @@ async function saveStatus() {
       <h2 class="text-lg font-semibold">Enquiry status</h2>
     </template>
     <div class="space-y-4">
-      <p v-if="status === 'idle' || status === 'pending'" role="status">Loading status history…</p>
+      <SspWheelLoader v-if="status === 'idle' || status === 'pending'" inline label="Loading status history…" />
       <div v-else-if="status === 'error'" class="space-y-2">
         <p role="alert">Could not load status history.</p>
         <UButton variant="outline" @click="refresh()">Try again</UButton>
