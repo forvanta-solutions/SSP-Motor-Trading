@@ -143,6 +143,7 @@
   "refunds/[refundId]/voucher.pdf.get.ts": "roles:ceo,manager",
   "refunds/index.get.ts": "roles:ceo,manager",
   "refunds/index.post.ts": "roles:ceo",
+  "representatives/index.get.ts": "roles:ceo,manager",
   "reservations/[reservationId].get.ts": "roles:ceo,manager,staff",
   "reservations/[reservationId]/cancel.post.ts": "roles:ceo,manager",
   "reservations/[reservationId]/convert.post.ts": "roles:ceo,manager",
