@@ -94,6 +94,7 @@
   "imports/[importId]/shipment.post.ts": "roles:ceo,staff",
   "imports/[importId]/sri-lanka-arrival.post.ts": "roles:ceo,staff",
   "imports/advances.get.ts": "roles:ceo,manager",
+  "imports/bill-of-lading-queue.get.ts": "roles:ceo",
   "imports/customer-specific.post.ts": "roles:ceo,staff",
   "imports/index.get.ts": "roles:ceo,staff",
   "imports/index.post.ts": "roles:ceo,staff",

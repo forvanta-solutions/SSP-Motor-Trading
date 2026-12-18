@@ -44,6 +44,7 @@ const menus: Record<string, MenuItem[]> = {
     { label: 'Commission policy', to: '/commissions/policies' },
     { label: 'Quotations', to: '/quotations' },
     { label: 'Imports', to: '/imports' },
+    { label: 'BL approvals', to: '/imports/bill-of-lading' },
     { label: 'Inventory', to: '/inventory/vehicles' },
     { label: 'Reservations', to: '/reservations' },
     { label: 'Representatives', to: '/representatives' },
@@ -89,7 +90,7 @@ const pageTitles: [string, string][] = [
   ['/account/accounts', 'Users'], ['/account/email-delivery', 'Email delivery'], ['/account/recovery-codes', 'Recovery codes'],
   ['/account/invite', 'Invite an account'], ['/account/profile', 'My profile'], ['/notifications', 'Notifications'],
   ['/commissions/policies', 'Commission policy'], ['/commissions/leaderboard', 'Leaderboard'], ['/commissions/mine', 'My commissions'], ['/commissions/payouts', 'Commission payouts'],
-  ['/sales/summary', 'Sales summary'], ['/sales/mine', 'My sales'], ['/sales', 'Sales directory'], ['/payments', 'Payments'], ['/representatives', 'Representatives'], ['/activity', 'Activity log'], ['/quotations', 'Quotations'], ['/imports', 'Imports'], ['/handovers', 'Handovers'],
+  ['/sales/summary', 'Sales summary'], ['/sales/mine', 'My sales'], ['/sales', 'Sales directory'], ['/payments', 'Payments'], ['/representatives', 'Representatives'], ['/activity', 'Activity log'], ['/quotations', 'Quotations'], ['/imports/bill-of-lading', 'Bill of Lading approvals'], ['/imports', 'Imports'], ['/handovers', 'Handovers'],
   ['/inventory/vehicles/new', 'Register vehicle'], ['/inventory/vehicles', 'Vehicle inventory'], ['/reservations', 'Reservations'], ['/enquiries', 'Enquiries inbox'], ['/customers', 'Customers'],
 ]
 
