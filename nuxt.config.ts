@@ -19,7 +19,7 @@ if (stagingConfig) {
 export default defineNuxtConfig({
   compatibilityDate: '2026-12-08',
   modules: ['@nuxt/ui', '@nuxt/eslint'],
-  css: ['~/assets/css/main.css'],
+  css: ['~/assets/css/main.css', '~/assets/css/public-theme.css'],
 
   app: {
     head: {

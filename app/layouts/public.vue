@@ -6,10 +6,15 @@ useSeoMeta({
   ogImage: `${useRequestURL().origin}/brand/og-image.jpg`,
   twitterCard: 'summary_large_image',
 })
+
+// Read on the server too, so a dark-mode visitor never sees a white flash.
+const { dark } = usePublicTheme()
+useHead({ htmlAttrs: { class: computed(() => dark.value ? 'ssp-dark' : '') } })
 </script>
 
 <template>
   <div class="min-h-screen bg-white font-public text-ssp-ink">
+    <PublicIntro />
     <NuxtLoadingIndicator color="#d4192c" :height="3" />
     <a
       href="#main-content"

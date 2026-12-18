@@ -1,0 +1,62 @@
+/* Public site: opening screen, engine-start dark mode and the scroll-aware nav. */
+
+/* Opening screen. The lift is CSS-only so the page is uncovered even if JavaScript never runs. */
+.ssp-intro {
+  position: fixed; inset: 0; z-index: 100;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.75rem;
+  background: #0b0c0e;
+  animation: ssp-intro-lift 0.75s 1.5s cubic-bezier(0.7, 0, 0.2, 1) forwards;
+  pointer-events: none;
+}
+.ssp-intro-gauge { width: min(260px, 70vw); height: auto; margin-top: 1.5rem; }
+.ssp-intro-arc { stroke-dasharray: 0 100; animation: ssp-intro-arc 1.3s cubic-bezier(0.3, 0, 0.2, 1) forwards; }
+.ssp-intro-needle { transform-origin: 120px 120px; transform: rotate(-90deg); animation: ssp-intro-needle 1.3s cubic-bezier(0.3, 0, 0.2, 1) forwards; }
+@keyframes ssp-intro-arc { to { stroke-dasharray: 100 100; } }
+@keyframes ssp-intro-needle { to { transform: rotate(90deg); } }
+@keyframes ssp-intro-lift { to { clip-path: ellipse(150% 0% at 50% 0%); visibility: hidden; } }
+.ssp-intro { clip-path: ellipse(150% 150% at 50% 0%); }
+@media (prefers-reduced-motion: reduce) { .ssp-intro { display: none; } }
+
+/* Dark mode for the public layout only: swap the brand tokens, then fix the few fixed colours. */
+.ssp-dark {
+  --color-ssp-ink: #f2f1ee;
+  --color-ssp-muted: #b4b8be;
+  --color-ssp-line: #2e3238;
+  --color-ssp-paper: #1b1e22;
+  --color-ssp-red-dark: #ff6b78;
+  background-color: #111315;
+  color-scheme: dark;
+}
+.ssp-dark .bg-white, .ssp-dark .bg-white\/90, .ssp-dark .bg-white\/92, .ssp-dark .bg-white\/95 { background-color: #16181b; }
+.ssp-dark .bg-ssp-ink { background-color: #2a2e33; }
+.ssp-dark .border-ssp-ink { border-color: #f2f1ee; }
+.ssp-dark .bg-\[\#efedea\], .ssp-dark .bg-\[\#f4f2ef\], .ssp-dark .bg-\[\#efede8\], .ssp-dark .bg-\[\#eef0f3\] { background-color: #1b1e22; }
+.ssp-dark .bg-\[\#fdecee\] { background-color: #3a1418; }
+.ssp-dark .text-\[\#7a0d19\], .ssp-dark .text-\[\#8e0c22\] { color: #ff8a95; }
+.ssp-dark .ssp-hero-watermark { color: #1f2226; }
+.ssp-dark .text-\[\#2e3338\], .ssp-dark .text-\[\#3d434a\] { color: #e4e3df; }
+.ssp-dark .text-\[\#73777c\], .ssp-dark .text-\[\#676c71\] { color: #b4b8be; }
+.ssp-dark .border-\[\#d5d2cb\], .ssp-dark .border-\[\#f0eeea\], .ssp-dark .border-\[\#efede8\], .ssp-dark .border-\[\#e9eaec\], .ssp-dark .border-\[\#c9c5bc\] { border-color: #2e3238; }
+.ssp-dark input, .ssp-dark select, .ssp-dark textarea { background-color: #16181b; color: #f2f1ee; }
+
+/* The dark sweep: a left-to-right wipe between the old and new theme, where the browser supports it. */
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+::view-transition-new(root) { animation: ssp-theme-wipe 0.7s cubic-bezier(0.7, 0, 0.2, 1); }
+@keyframes ssp-theme-wipe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+
+/* Engine Start/Stop button: glows red while dark mode is on. */
+.ssp-engine { transition: box-shadow 0.4s ease; }
+.ssp-engine[aria-pressed="true"] { box-shadow: 0 0 0 2px #d4192c, 0 0 14px 2px rgba(212, 25, 44, 0.55); }
+.ssp-engine-dot { transition: background-color 0.3s ease; }
+.ssp-engine[aria-pressed="true"] .ssp-engine-dot { background-color: #ff3344; }
+
+/* Nav: shrinks on scroll, red rev line fills with scroll progress, phone menu rolls down like a shutter. */
+.ssp-nav-pad { transition: padding 0.3s ease; }
+.ssp-nav-logo { transition: height 0.3s ease; }
+.ssp-rev-line { transform-origin: 0 50%; transform: scaleX(var(--ssp-progress, 0)); }
+.ssp-shutter { animation: ssp-shutter 0.45s cubic-bezier(0.2, 0.8, 0.2, 1); transform-origin: 50% 0; }
+@keyframes ssp-shutter { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 0 0); } }
+@media (prefers-reduced-motion: reduce) {
+  .ssp-nav-pad, .ssp-nav-logo, .ssp-engine, .ssp-engine-dot { transition: none; }
+  .ssp-shutter, ::view-transition-new(root) { animation: none; }
+}
