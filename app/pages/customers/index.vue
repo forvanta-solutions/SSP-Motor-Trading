@@ -43,41 +43,48 @@ function clearSearch() {
 </script>
 
 <template>
-  <main class="mx-auto max-w-3xl space-y-5 px-4 py-10">
-    <div class="flex flex-wrap items-center justify-between gap-4">
-      <h1 class="text-2xl font-semibold">Customers</h1>
-      <UModal v-if="canRegister" v-model:open="registrationOpen" scrollable :dismissible="false" :close="false" title="Register customer" :ui="{ content: 'sm:max-w-xl' }">
-        <UButton>Register customer</UButton>
-        <template #body>
-          <CustomerRegistrationForm v-if="registrationOpen" in-dialog @registered="onRegistered" @close="registrationOpen = false" />
-        </template>
-      </UModal>
+  <main class="v1-page workspace-page">
+    <header class="workspace-hero">
+      <p class="eyebrow">CUSTOMER CARE</p>
+      <h1>Customer directory</h1>
+      <p class="workspace-description">Customer details and enquiry history are restricted to authorized staff and leadership.</p>
+    </header>
+    <div v-if="canRegister" class="customer-directory-actions">
+      <button type="button" class="primary-button" @click="registrationOpen = true">Add customer</button>
     </div>
-    <form class="flex flex-wrap items-end gap-3" @submit.prevent="applySearch">
-      <UFormField label="Customer reference, name, or full phone number">
-        <UInput v-model="term" type="search" autocomplete="off" :maxlength="150" />
-      </UFormField>
-      <UButton type="submit" :disabled="status === 'pending'">Search</UButton>
-      <UButton v-if="searchTerm" type="button" variant="ghost" :disabled="status === 'pending'" @click="clearSearch">Clear</UButton>
+    <UModal v-if="canRegister" v-model:open="registrationOpen" scrollable :dismissible="false" :close="false" title="Register customer" :ui="{ content: 'sm:max-w-xl' }">
+      <template #body>
+        <CustomerRegistrationForm v-if="registrationOpen" in-dialog @registered="onRegistered" @close="registrationOpen = false" />
+      </template>
+    </UModal>
+    <form class="enquiry-toolbar is-two" @submit.prevent="applySearch">
+      <label>Search
+        <span class="inventory-search-row">
+          <input v-model="term" type="search" autocomplete="off" maxlength="150" placeholder="Customer reference, name or full phone number">
+          <button type="submit" class="inventory-secondary" :disabled="status === 'pending'">Search</button>
+          <button v-if="searchTerm" type="button" class="inventory-text-button" :disabled="status === 'pending'" @click="clearSearch">Clear</button>
+        </span>
+      </label>
+      <label>Status
+        <select v-model="statusFilter" :disabled="status === 'pending'">
+          <option v-for="option in statusOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
+        </select>
+      </label>
     </form>
-    <UFormField label="Status">
-      <USelect v-model="statusFilter" :items="statusOptions" :disabled="status === 'pending'" />
-    </UFormField>
-    <SspWheelLoader v-if="status === 'pending' || status === 'idle'" inline label="Loading customers…" />
-    <p v-else-if="status === 'error'" role="alert">Customers could not be loaded. Check your session and permissions.</p>
+    <p v-if="status === 'pending' || status === 'idle'" class="public-state"><SspWheelLoader inline label="Loading customers…" /></p>
+    <p v-else-if="status === 'error'" class="enquiry-error" role="alert">Customers could not be loaded. Check your session and permissions.</p>
     <template v-else-if="results">
-      <p v-if="!results.customers.length" role="status">{{ searchTerm ? 'No customers match your search.' : 'No customers with this status on this page.' }}</p>
-      <ul v-else class="divide-y divide-default">
-        <li v-for="customer in results.customers" :key="customer.id" class="break-words py-3">
-          <NuxtLink :to="`/customers/${customer.id}`" class="font-medium text-primary underline">{{ customer.name }}</NuxtLink>
-          <span class="ml-2 text-sm">{{ customer.reference }}</span>
-          <UBadge v-if="customer.archived" class="ml-2" color="neutral" variant="subtle">Archived</UBadge>
-        </li>
-      </ul>
-      <nav v-if="page > 1 || results.hasNextPage" class="flex items-center gap-2" aria-label="Customer result pages">
-        <UButton variant="outline" :disabled="page === 1" @click="page--">Previous</UButton>
+      <p v-if="!results.customers.length" class="public-state" role="status">{{ searchTerm ? 'No customers found.' : 'No customers with this status on this page.' }}</p>
+      <div v-else class="staff-record-list is-grid">
+        <NuxtLink v-for="customer in results.customers" :key="customer.id" :to="`/customers/${customer.id}`" class="staff-record">
+          <span class="enquiry-record-head"><strong>{{ customer.name }}</strong><b v-if="customer.archived">Archived</b></span>
+          <small>{{ customer.reference }}</small>
+        </NuxtLink>
+      </div>
+      <nav v-if="page > 1 || results.hasNextPage" class="inventory-pagination" aria-label="Customer result pages">
+        <button type="button" class="inventory-secondary" :disabled="page === 1" @click="page--">Previous</button>
         <span>Page {{ page }}</span>
-        <UButton variant="outline" :disabled="!results.hasNextPage || page >= 100_000" @click="page++">Next</UButton>
+        <button type="button" class="inventory-secondary" :disabled="!results.hasNextPage || page >= 100_000" @click="page++">Next</button>
       </nav>
     </template>
   </main>

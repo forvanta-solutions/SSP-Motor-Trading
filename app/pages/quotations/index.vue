@@ -43,55 +43,71 @@ const validityFormatter = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium'
 </script>
 
 <template>
-  <main class="mx-auto max-w-4xl space-y-5 px-4 py-10">
-    <div class="flex flex-wrap items-center justify-between gap-3">
-      <h1 class="text-2xl font-semibold">Quotations</h1>
-      <UButton v-if="data && !error" to="/quotations/new">New quotation</UButton>
+  <main class="v1-page quotation-page">
+    <div class="quotation-page-heading">
+      <div>
+        <p class="eyebrow">CUSTOMER DOCUMENTS</p>
+        <h2>Quotations</h2>
+        <p>Prepare, issue and review customer price quotations.</p>
+      </div>
+      <NuxtLink v-if="data && !error" to="/quotations/new" class="primary-button">+ Create quotation</NuxtLink>
     </div>
-    <form v-if="data && !error" class="flex flex-wrap items-end gap-3" @submit.prevent="applySearch">
-      <UFormField label="Quotation or customer reference">
-        <UInput v-model="searchInput" type="search" :maxlength="32" />
-      </UFormField>
-      <UButton type="submit" :disabled="status === 'pending'">Search</UButton>
-      <UButton v-if="search" type="button" variant="ghost" :disabled="status === 'pending'" @click="clearSearch">Clear</UButton>
+    <div v-if="data && !error" class="quotation-status-tabs" role="group" aria-label="Filter quotation status">
+      <button v-for="option in statusOptions" :key="option.value" type="button" :class="{ 'is-active': statusFilter === option.value }" :aria-pressed="statusFilter === option.value" :disabled="status === 'pending'" @click="statusFilter = option.value">
+        {{ option.value === 'all' ? 'All' : option.label }}
+      </button>
+    </div>
+    <form v-if="data && !error" class="quotation-toolbar" @submit.prevent="applySearch">
+      <label>Search
+        <span class="inventory-search-row">
+          <input v-model="searchInput" type="search" maxlength="32" placeholder="Quotation or customer reference">
+          <button type="submit" class="inventory-secondary" :disabled="status === 'pending'">Search</button>
+          <button v-if="search" type="button" class="inventory-text-button" :disabled="status === 'pending'" @click="clearSearch">Clear</button>
+        </span>
+      </label>
+      <label class="quotation-type-filter">Quotation type
+        <select v-model="type" :disabled="status === 'pending'">
+          <option v-for="option in typeOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
+        </select>
+      </label>
     </form>
-    <UFormField v-if="data && !error" label="Quotation type">
-      <USelect v-model="type" :items="typeOptions" :disabled="status === 'pending'" />
-    </UFormField>
-    <UFormField v-if="data && !error" label="Quotation status">
-      <USelect v-model="statusFilter" :items="statusOptions" :disabled="status === 'pending'" />
-    </UFormField>
-    <SspWheelLoader v-if="status === 'idle' || status === 'pending'" inline label="Loading quotations…" />
-    <div v-else-if="error" class="space-y-3">
-      <p role="alert">Quotations could not be loaded. Check your session and permissions.</p>
-      <UButton v-if="error.statusCode === 401" to="/sign-in">Sign in</UButton>
-      <UButton v-else-if="error.statusCode !== 403" variant="outline" @click="refresh()">Try again</UButton>
+    <p v-if="status === 'idle' || status === 'pending'" class="public-state"><SspWheelLoader inline label="Loading quotations…" /></p>
+    <div v-else-if="error" class="reservation-empty">
+      <h2>Quotations could not be loaded</h2>
+      <p role="alert">Check your session and permissions.</p>
+      <p class="reservation-empty-actions">
+        <NuxtLink v-if="error.statusCode === 401" class="primary-button" to="/sign-in">Sign in</NuxtLink>
+        <button v-else-if="error.statusCode !== 403" type="button" class="inventory-secondary" @click="refresh()">Try again</button>
+      </p>
     </div>
     <template v-else-if="data">
-      <p v-if="!data.quotations.length" role="status">
-        {{ search || type !== 'all' || statusFilter !== 'all' ? 'No quotations match your filters.' : 'No quotations on this page.' }}
-      </p>
-      <ul v-else class="divide-y divide-default">
-        <li v-for="quotation in data.quotations" :key="quotation.id" class="flex flex-wrap justify-between gap-2 py-3">
-          <div class="min-w-0 space-y-1">
-            <p class="font-medium">
-              <NuxtLink :to="`/quotations/${quotation.id}`" class="text-primary underline">{{ quotation.reference }}</NuxtLink>
-              · <span class="capitalize">{{ quotation.type }}</span>
-            </p>
-            <p class="text-sm">
-              {{ quotation.customerReference }} · Revision {{ quotation.revision }}
-              · <span class="capitalize">{{ quotation.status }}</span>
-            </p>
-            <p v-if="quotation.vehicleReference" class="text-sm">{{ quotation.vehicleReference }}</p>
-            <p v-else class="whitespace-pre-wrap break-words text-sm">{{ quotation.vehicleRequirements }}</p>
-          </div>
-          <p class="text-sm">Valid through {{ validityFormatter.format(quotation.expiresAt - 1) }} (Sri Lanka date)</p>
-        </li>
-      </ul>
-      <nav v-if="page > 1 || data.hasNextPage" aria-label="Quotation pages" class="flex items-center gap-3">
-        <UButton variant="outline" :disabled="page === 1" @click="page--">Previous</UButton>
+      <div v-if="!data.quotations.length" class="reservation-empty" role="status">
+        <h2>No quotations found</h2>
+        <p>{{ search || type !== 'all' || statusFilter !== 'all' ? 'No quotations match your filters.' : 'No quotations on this page.' }}</p>
+      </div>
+      <div v-else class="quotation-table-wrap reservation-table-wrap">
+        <table class="reservation-table quotation-table">
+          <thead>
+            <tr><th scope="col">Quotation no.</th><th scope="col">Type</th><th scope="col">Customer</th><th scope="col">Vehicle</th><th scope="col">Revision</th><th scope="col">Validity</th><th scope="col">Status</th></tr>
+          </thead>
+          <tbody>
+            <tr v-for="quotation in data.quotations" :key="quotation.id" tabindex="0" @click="navigateTo(`/quotations/${quotation.id}`)" @keydown.enter="navigateTo(`/quotations/${quotation.id}`)">
+              <td><NuxtLink :to="`/quotations/${quotation.id}`" class="quotation-reference" @click.stop>{{ quotation.reference }}</NuxtLink></td>
+              <td class="capitalize">{{ quotation.type }}</td>
+              <td>{{ quotation.customerReference }}</td>
+              <td v-if="quotation.vehicleReference">{{ quotation.vehicleReference }}<small>Stock vehicle</small></td>
+              <td v-else class="whitespace-pre-wrap break-words">{{ quotation.vehicleRequirements }}<small>Manual vehicle details</small></td>
+              <td>{{ quotation.revision }}</td>
+              <td>{{ validityFormatter.format(quotation.expiresAt - 1) }}<small>Sri Lanka date</small></td>
+              <td><span class="quotation-status" :class="`is-${quotation.status}`">{{ quotation.status }}</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <nav v-if="page > 1 || data.hasNextPage" class="inventory-pagination" aria-label="Quotation pages">
+        <button type="button" class="inventory-secondary" :disabled="page === 1" @click="page--">Previous</button>
         <span>Page {{ page }}</span>
-        <UButton variant="outline" :disabled="!data.hasNextPage || page >= 100_000" @click="page++">Next</UButton>
+        <button type="button" class="inventory-secondary" :disabled="!data.hasNextPage || page >= 100_000" @click="page++">Next</button>
       </nav>
     </template>
   </main>

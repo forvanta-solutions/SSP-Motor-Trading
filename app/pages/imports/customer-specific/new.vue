@@ -110,53 +110,65 @@ async function submit() {
 </script>
 
 <template>
-  <UContainer class="max-w-2xl py-8">
-    <UCard>
-      <template #header>
-        <h1 class="text-xl font-semibold">New customer-specific import</h1>
-      </template>
-      <p v-if="status === 'idle' || status === 'pending'" role="status">Checking access…</p>
-      <p v-else-if="!canCreate" role="alert">Sign in with a CEO or Staff account to create imports.</p>
-      <p v-else-if="sourceError" role="alert">{{ sourceError }}</p>
-      <SspWheelLoader v-else-if="!sourceReady" inline label="Loading import request…" />
-      <p v-else-if="reference" role="status">Import draft created as <strong>{{ reference }}</strong>.</p>
-      <div v-else class="space-y-5">
+  <main class="v1-page workspace-page reservation-single">
+    <NuxtLink :to="{ path: '/imports', query: { type: 'customer_specific' } }" class="workspace-back">← Back to import directory</NuxtLink>
+    <section class="reservation-form import-form" aria-labelledby="import-customer-heading">
+      <div class="reservation-form-heading">
+        <p class="eyebrow">CUSTOMER ORDER</p>
+        <h1 id="import-customer-heading">New customer-specific import</h1>
+      </div>
+      <p v-if="status === 'idle' || status === 'pending'" class="public-state" role="status">Checking access…</p>
+      <p v-else-if="!canCreate" class="reservation-feedback is-error" role="alert">Sign in with a CEO or Staff account to create imports.</p>
+      <p v-else-if="sourceError" class="reservation-feedback is-error" role="alert">{{ sourceError }}</p>
+      <p v-else-if="!sourceReady" class="public-state"><SspWheelLoader inline label="Loading import request…" /></p>
+      <div v-else-if="reference" class="reservation-feedback" role="status">
+        Import draft created as <strong>{{ reference }}</strong>.
+        <NuxtLink :to="{ path: '/imports', query: { type: 'customer_specific' } }" class="reservation-link">View customer-specific drafts</NuxtLink>
+      </div>
+      <template v-else>
         <fieldset :disabled="saving">
-          <legend class="mb-2 font-semibold">Registered customer</legend>
+          <legend class="import-legend">Registered customer</legend>
           <ActiveCustomerPicker v-model="customer" />
         </fieldset>
-        <form v-if="customer" @submit.prevent="submit">
-          <fieldset class="grid gap-4 sm:grid-cols-2" :disabled="saving">
-            <UFormField class="sm:col-span-2" label="Vehicle requirements" required>
-              <UTextarea v-model="fields.vehicleRequirements" class="w-full" :maxlength="2000" required />
-            </UFormField>
-            <UFormField label="Price basis" required>
-              <USelect v-model="fields.priceBasis" :items="priceBasisOptions" />
-            </UFormField>
-            <UFormField label="Selling price (LKR)" required>
-              <UInput v-model="fields.sellingPrice" inputmode="decimal" :maxlength="17" required />
-            </UFormField>
-            <UFormField label="Advance (LKR)" required>
-              <UInput v-model="fields.advance" inputmode="decimal" :maxlength="17" required />
-            </UFormField>
-            <UFormField label="Down payment (LKR)" required>
-              <UInput v-model="fields.downPayment" inputmode="decimal" :maxlength="17" required />
-            </UFormField>
-            <UFormField label="Agreed down payment timing" required>
-              <UInput v-model="fields.downPaymentTiming" :maxlength="500" required />
-            </UFormField>
-            <UFormField label="Final settlement source" required>
-              <USelect v-model="fields.finalSettlementSource" :items="settlementOptions" placeholder="Select a source" />
-            </UFormField>
+        <form v-if="customer" class="import-form" @submit.prevent="submit">
+          <fieldset class="import-edit-grid" :disabled="saving">
+            <label class="import-wide">Vehicle requirements
+              <textarea v-model="fields.vehicleRequirements" maxlength="2000" rows="4" required />
+            </label>
+            <label>Price basis
+              <select v-model="fields.priceBasis" required>
+                <option v-for="option in priceBasisOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
+              </select>
+            </label>
+            <label>Selling price (LKR)
+              <input v-model="fields.sellingPrice" inputmode="decimal" maxlength="17" required>
+            </label>
+            <label>Advance (LKR)
+              <input v-model="fields.advance" inputmode="decimal" maxlength="17" required>
+            </label>
+            <label>Down payment (LKR)
+              <input v-model="fields.downPayment" inputmode="decimal" maxlength="17" required>
+            </label>
+            <label>Agreed down payment timing
+              <input v-model="fields.downPaymentTiming" maxlength="500" required>
+            </label>
+            <label>Final settlement source
+              <select v-model="fields.finalSettlementSource" required>
+                <option :value="undefined" disabled>Select a source</option>
+                <option v-for="option in settlementOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
+              </select>
+            </label>
           </fieldset>
-          <p v-if="plannedBalance !== null" class="mt-4" role="status">Planned final balance: LKR {{ plannedBalance }}</p>
-          <p v-if="errorMessage" class="mt-4 text-error" role="alert">{{ errorMessage }}</p>
-          <UButton class="mt-4" type="submit" :loading="saving" :disabled="saving">Create draft</UButton>
+          <div v-if="plannedBalance !== null" class="quotation-total-preview" role="status">
+            <span>Planned final balance</span>
+            <strong>LKR {{ plannedBalance }}</strong>
+          </div>
+          <p v-if="errorMessage" class="reservation-feedback is-error" role="alert">{{ errorMessage }}</p>
+          <div class="reservation-detail-actions">
+            <button type="submit" class="primary-button" :disabled="saving">{{ saving ? 'Saving…' : 'Create draft' }}</button>
+          </div>
         </form>
-      </div>
-      <template v-if="reference" #footer>
-        <UButton :to="{ path: '/imports', query: { type: 'customer_specific' } }" variant="outline">View customer-specific drafts</UButton>
       </template>
-    </UCard>
-  </UContainer>
+    </section>
+  </main>
 </template>

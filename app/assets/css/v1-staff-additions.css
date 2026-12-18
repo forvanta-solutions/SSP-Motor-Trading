@@ -111,3 +111,99 @@
   .v1-staff .vehicle-register-form { max-width: 44rem; }
   .v1-staff .reservation-form-heading h1 { margin: 0; font-size: 1.2rem; letter-spacing: -.02em; }
 }
+
+/* Record lists and record pages (enquiries, customers, quotations, imports). */
+@layer components {
+  .v1-staff .enquiry-toolbar.is-two { grid-template-columns: minmax(15rem, 2fr) minmax(10rem, 1fr); }
+  .v1-staff .enquiry-toolbar.is-three { grid-template-columns: minmax(15rem, 2fr) repeat(2, minmax(10rem, 1fr)); }
+  .v1-staff .staff-record-list.is-grid { grid-template-columns: repeat(auto-fill, minmax(20rem, 1fr)); max-height: none; overflow: visible; }
+  .v1-staff a.staff-record { text-decoration: none; }
+  .v1-staff .staff-record-detail h1 { margin: 0; font-size: 1.35rem; letter-spacing: -.02em; }
+  .v1-staff .staff-record-detail h2 { margin: 0; }
+  .v1-staff .staff-record-detail .public-eyebrow { color: #a9212b; font-size: .7rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+  .v1-staff .record-facts { display: grid; margin: .3rem 0 0; }
+  .v1-staff .record-facts > div { display: flex; justify-content: space-between; gap: .8rem; padding: .55rem 0; border-top: 1px solid #e3e5e7; }
+  .v1-staff .record-facts dt { color: #73797e; font-size: .74rem; }
+  .v1-staff .record-facts dd { max-width: 65%; margin: 0; font-size: .8rem; font-weight: 700; text-align: right; overflow-wrap: anywhere; }
+  .v1-staff .record-facts dd small { display: block; margin-top: .18rem; color: #72787d; font-size: .68rem; font-weight: 500; }
+  .v1-staff .record-facts dd a { color: #a9212b; text-decoration: none; }
+  .v1-staff .record-facts dd a:hover { text-decoration: underline; }
+  .v1-staff .record-inline-button { justify-self: start; }
+  .v1-staff .record-grid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(20rem, 1fr); align-items: start; gap: .85rem; }
+  .v1-staff .record-main, .v1-staff .record-side { display: grid; gap: .85rem; min-width: 0; }
+  @media (max-width: 1000px) { .v1-staff .record-grid { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 750px) { .v1-staff .enquiry-toolbar.is-two, .v1-staff .enquiry-toolbar.is-three { grid-template-columns: 1fr; } }
+}
+
+/* Quotations (v2 statuses and type filter) */
+@layer components {
+  .v1-staff .quotation-toolbar .quotation-type-filter { width: auto; min-width: 11rem; }
+  .v1-staff .quotation-toolbar select { width: 100%; padding: .58rem .65rem; border: 1px solid #c8cdd1; border-radius: .18rem; background: #fff; font: inherit; font-size: .8rem; }
+  .v1-staff .quotation-status.is-approved { border-color: #b9dcc4; background: #e9f6ed; color: #1f7a3d; }
+  .v1-staff .quotation-status.is-rejected, .v1-staff .quotation-status.is-cancelled { border-color: #e4c0c2; background: #f8e9ea; color: #a3222b; }
+  .v1-staff .quotation-table tbody tr { cursor: pointer; }
+  .v1-staff .quotation-table tbody tr:hover { background: #fafafa; }
+}
+
+/* Record history and side notes */
+@layer components {
+  .v1-staff .record-section-head { display: flex; align-items: center; justify-content: space-between; gap: .6rem; }
+  .v1-staff .record-history { display: grid; margin: 0; padding: 0; list-style: none; }
+  .v1-staff .record-history li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem; padding: .6rem 0; border-top: 1px solid #e3e5e7; }
+  .v1-staff .record-history strong { display: block; font-size: .8rem; }
+  .v1-staff .record-history small { color: #72787d; font-size: .7rem; }
+  .v1-staff .record-history-current { color: #72787d; font-size: .72rem; font-weight: 700; }
+  .v1-staff .record-side-note { flex-basis: 100%; margin: 0; color: #8a5a00; font-size: .76rem; font-weight: 700; }
+  .v1-staff .staff-record-detail .quotation-preview-terms h2 { font-size: .9rem; }
+  .v1-staff .staff-record-detail .quotation-preview-terms p { margin: .35rem 0 0; font-size: .8rem; }
+  .v1-staff a.is-disabled { pointer-events: none; opacity: .55; }
+}
+
+/* Quotation editor */
+@layer components {
+  .v1-staff .quotation-editor-fields { display: grid; gap: .8rem; }
+  .v1-staff fieldset.quotation-form-section { min-width: 0; margin: 0; }
+  .v1-staff .quotation-form-section .record-facts { margin: 0; }
+  .v1-staff .quotation-editor .reservation-feedback a { margin-left: .5rem; }
+}
+
+/* Imports directory */
+@layer components {
+  .v1-staff .imports-heading .eyebrow { margin: 0; color: #747a80; font-size: .62rem; font-weight: 750; letter-spacing: .11em; }
+  .v1-staff .import-toolbar { grid-template-columns: minmax(16rem, 2fr) repeat(2, minmax(10rem, 1fr)); }
+  .v1-staff .import-table tbody tr { cursor: pointer; }
+  .v1-staff .import-table tbody tr.is-selected { background: #fff6f6; box-shadow: inset 3px 0 0 #c9252d; }
+  .v1-staff .import-table td > small { display: block; margin-top: .2rem; color: #777e84; font-size: .63rem; }
+  .v1-staff .import-table .import-hold { color: #8a5a00; font-weight: 700; }
+  .v1-staff .import-requirements-cell { max-width: 18rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .v1-staff .import-timeline time { color: #71777d; font-size: .66rem; }
+  .v1-staff .import-timeline strong { font-size: .74rem; }
+  .v1-staff .import-subtle { margin: 0; color: #71777d; font-size: .7rem; }
+  .v1-staff .import-status.is-draft { border-color: #e3c975; background: #fff6d5; color: #6c570c; }
+  .v1-staff .import-status.is-confirmed, .v1-staff .import-status.is-completed { border-color: #9bc7a7; background: #eaf5ed; color: #245d37; }
+  .v1-staff .import-status.is-purchased { border-color: #aac1d8; background: #edf4fb; color: #315b85; }
+  .v1-staff .import-status.is-cancelled { border-color: #e1a1a4; background: #fbecee; color: #a3232b; }
+  .v1-staff .import-detail-actions a { display: inline-flex; align-items: center; padding: .48rem .65rem; font-size: .68rem; }
+  @media (max-width: 1100px) { .v1-staff .import-directory-area { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 700px) { .v1-staff .import-toolbar { grid-template-columns: minmax(0, 1fr); } }
+}
+
+@layer components {
+  .v1-staff .import-toolbar.is-search { grid-template-columns: minmax(0, 36rem); }
+  .v1-staff .import-legend { margin-bottom: .45rem; color: #343a40; font-size: .78rem; font-weight: 800; }
+  .v1-staff .import-form fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+  .v1-staff .import-form .reservation-feedback a { margin-left: .5rem; }
+}
+
+@layer components {
+  .v1-staff .staff-record-detail .record-section-head h2, .v1-staff .staff-record-detail > h2 { font-size: 1rem; }
+  .v1-staff .vehicle-record-actions > :is(a, button) { min-height: 2.4rem; padding: .5rem .8rem; font-size: .8rem; }
+  .v1-staff .import-directory-area .import-table { min-width: 0; }
+  .v1-staff .import-table td:first-child strong { white-space: nowrap; }
+  .v1-staff .import-requirements-cell { max-width: 14rem; white-space: normal; }
+}
+@layer components {
+  .v1-staff .import-directory-area { grid-template-columns: minmax(0, 1fr) minmax(19rem, .62fr); }
+  .v1-staff .import-table td:nth-child(2) { white-space: nowrap; }
+}
+@layer components { .v1-staff .import-directory-area .import-requirements-cell { max-width: 12rem; } .v1-staff .import-table td:last-child { padding-right: 1rem; } }

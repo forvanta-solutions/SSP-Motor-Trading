@@ -133,82 +133,114 @@ async function submit() {
 </script>
 
 <template>
-  <UContainer class="max-w-3xl py-8">
-    <UCard>
-      <template #header>
-        <h1 class="text-xl font-semibold">{{ revisionId ? 'Revise quotation' : 'New quotation' }}</h1>
-      </template>
-      <p v-if="status === 'idle' || status === 'pending'" role="status">Checking access…</p>
-      <p v-else-if="!canCreate" role="alert">Sign in as CEO, Manager, or Staff to create quotations.</p>
-      <p v-else-if="reference" role="status">
+  <main class="v1-page quotation-page">
+    <NuxtLink :to="revisionId ? `/quotations/${revisionId}` : '/quotations'" class="workspace-back">
+      ← {{ revisionId ? 'Back to quotation' : 'Back to quotations' }}
+    </NuxtLink>
+    <section class="quotation-editor" aria-labelledby="quotation-editor-heading">
+      <div class="quotation-editor-heading">
+        <div>
+          <p class="eyebrow">{{ revisionId ? 'REVISE QUOTATION' : 'NEW CUSTOMER QUOTATION' }}</p>
+          <h3 id="quotation-editor-heading">{{ revisionId ? 'Revise quotation' : 'Create quotation' }}</h3>
+          <span class="quotation-status is-draft">Draft</span>
+        </div>
+      </div>
+      <p v-if="status === 'idle' || status === 'pending'" class="public-state" role="status">Checking access…</p>
+      <p v-else-if="!canCreate" class="reservation-feedback is-error" role="alert">Sign in as CEO, Manager, or Staff to create quotations.</p>
+      <div v-else-if="reference" class="reservation-feedback" role="status">
         <template v-if="savedRevision">Draft revision {{ savedRevision }} created for <strong>{{ reference }}</strong>.</template>
         <template v-else>Quotation draft created as <strong>{{ reference }}</strong>.</template>
-      </p>
-      <SspWheelLoader v-else-if="revisionId && (originalStatus === 'idle' || originalStatus === 'pending')" inline label="Loading quotation…" />
-      <p v-else-if="revisionId && !baseQuote" role="alert">Could not load the quotation to revise.</p>
-      <div v-else class="space-y-5">
-        <div v-if="baseQuote" class="space-y-1">
-          <p class="font-medium">{{ baseQuote.reference }} · Based on revision {{ baseQuote.revision }}</p>
-          <p>{{ baseQuote.customerName }} · {{ baseQuote.customerReference }}</p>
-          <p v-if="baseQuote.vehicleReference">{{ baseQuote.vehicleReference }}</p>
-        </div>
-        <fieldset v-else class="space-y-4" :disabled="saving">
-          <UFormField label="Quotation type">
-            <USelect v-model="type" :items="typeOptions" />
-          </UFormField>
-          <ActiveCustomerPicker v-model="customer" />
-          <TransactionVehiclePicker v-if="type === 'local'" v-model="vehicle" purpose="quotation" />
-        </fieldset>
-        <form v-if="baseQuote || (customer && (type === 'import' || vehicle))" @submit.prevent="submit">
-          <fieldset class="grid gap-4 sm:grid-cols-2" :disabled="saving || reloadRequired">
-            <template v-if="type === 'import'">
-              <UFormField label="Vehicle requirements" class="sm:col-span-2" required>
-                <UTextarea v-model="fields.vehicleRequirements" class="w-full" :maxlength="2000" required />
-              </UFormField>
-              <UFormField label="Price basis" required>
-                <USelect v-model="fields.priceBasis" :items="priceOptions" />
-              </UFormField>
-              <UFormField label="Advance (LKR)" required>
-                <UInput v-model="fields.advance" inputmode="decimal" :maxlength="17" required />
-              </UFormField>
-            </template>
-            <UFormField label="Quoted price (LKR)" required>
-              <UInput v-model="fields.quotedPrice" inputmode="decimal" :maxlength="17" required />
-            </UFormField>
-            <UFormField label="Valid through" hint="Sri Lanka date" required>
-              <UInput v-model="fields.validThrough" type="date" :min="today" required />
-            </UFormField>
-            <UFormField label="Down payment (LKR)" required>
-              <UInput v-model="fields.downPayment" inputmode="decimal" :maxlength="17" required />
-            </UFormField>
-            <UFormField label="Agreed down payment timing" required>
-              <UInput v-model="fields.downPaymentTiming" :maxlength="500" required />
-            </UFormField>
-            <UFormField label="Final settlement source" required>
-              <USelect v-model="fields.finalSettlementSource" :items="settlementOptions" placeholder="Select a source" />
-            </UFormField>
-            <UFormField label="Warranty" class="sm:col-span-2">
-              <UTextarea v-model="fields.warranty" class="w-full" :maxlength="2000" />
-            </UFormField>
-            <UFormField label="Delivery estimate" class="sm:col-span-2">
-              <UTextarea v-model="fields.deliveryEstimate" class="w-full" :maxlength="2000" />
-            </UFormField>
-            <UFormField label="Terms" class="sm:col-span-2">
-              <UTextarea v-model="fields.terms" class="w-full" :maxlength="2000" />
-            </UFormField>
-          </fieldset>
-          <p v-if="plannedBalance !== null" class="mt-4" role="status">Planned final balance LKR {{ plannedBalance }}</p>
-          <p v-if="errorMessage" class="mt-4 text-error" role="alert">{{ errorMessage }}</p>
-          <UButton v-if="!reloadRequired" class="mt-4" type="submit" :loading="saving" :disabled="saving">
-            {{ revisionId ? 'Save draft revision' : 'Create draft' }}
-          </UButton>
-        </form>
-      </div>
-      <template v-if="revisionId || reference" #footer>
-        <UButton :to="revisionId ? `/quotations/${revisionId}` : '/quotations'" variant="outline">
+        <NuxtLink :to="revisionId ? `/quotations/${revisionId}` : '/quotations'" class="reservation-link">
           {{ revisionId ? 'Back to quotation' : 'View quotations' }}
-        </UButton>
+        </NuxtLink>
+      </div>
+      <p v-else-if="revisionId && (originalStatus === 'idle' || originalStatus === 'pending')" class="public-state"><SspWheelLoader inline label="Loading quotation…" /></p>
+      <p v-else-if="revisionId && !baseQuote" class="reservation-feedback is-error" role="alert">Could not load the quotation to revise.</p>
+      <template v-else>
+        <div v-if="baseQuote" class="quotation-form-section">
+          <h4>Customer and vehicle</h4>
+          <dl class="record-facts">
+            <div><dt>Quotation</dt><dd>{{ baseQuote.reference }}<small>Based on revision {{ baseQuote.revision }}</small></dd></div>
+            <div><dt>Customer</dt><dd>{{ baseQuote.customerName }}<small>{{ baseQuote.customerReference }}</small></dd></div>
+            <div v-if="baseQuote.vehicleReference"><dt>Vehicle</dt><dd>{{ baseQuote.vehicleReference }}</dd></div>
+          </dl>
+        </div>
+        <fieldset v-else class="quotation-form-section" :disabled="saving">
+          <h4>Customer and vehicle</h4>
+          <div class="quotation-fields-grid">
+            <label class="quotation-wide">Quotation type
+              <select v-model="type">
+                <option v-for="option in typeOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
+              </select>
+            </label>
+            <div class="quotation-wide"><ActiveCustomerPicker v-model="customer" /></div>
+            <div v-if="type === 'local'" class="quotation-wide"><TransactionVehiclePicker v-model="vehicle" purpose="quotation" /></div>
+          </div>
+        </fieldset>
+        <form v-if="baseQuote || (customer && (type === 'import' || vehicle))" class="quotation-editor-fields" @submit.prevent="submit">
+          <fieldset class="quotation-form-section" :disabled="saving || reloadRequired">
+            <h4>Price and payment</h4>
+            <div class="quotation-fields-grid">
+              <template v-if="type === 'import'">
+                <label class="quotation-wide">Vehicle requirements
+                  <textarea v-model="fields.vehicleRequirements" maxlength="2000" rows="3" required />
+                </label>
+                <label>Price basis
+                  <select v-model="fields.priceBasis" required>
+                    <option v-for="option in priceOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
+                  </select>
+                </label>
+                <label>Advance (LKR)
+                  <input v-model="fields.advance" inputmode="decimal" maxlength="17" required>
+                </label>
+              </template>
+              <label>Quoted price (LKR)
+                <input v-model="fields.quotedPrice" inputmode="decimal" maxlength="17" required>
+              </label>
+              <label>Valid through <small>Sri Lanka date</small>
+                <input v-model="fields.validThrough" type="date" :min="today" required>
+              </label>
+              <label>Down payment (LKR)
+                <input v-model="fields.downPayment" inputmode="decimal" maxlength="17" required>
+              </label>
+              <label>Agreed down payment timing
+                <input v-model="fields.downPaymentTiming" maxlength="500" required>
+              </label>
+              <label>Final settlement source
+                <select v-model="fields.finalSettlementSource" required>
+                  <option :value="undefined" disabled>Select a source</option>
+                  <option v-for="option in settlementOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
+                </select>
+              </label>
+              <div v-if="plannedBalance !== null" class="quotation-total-preview" role="status">
+                <span>Planned final balance</span>
+                <strong>LKR {{ plannedBalance }}</strong>
+              </div>
+            </div>
+          </fieldset>
+          <fieldset class="quotation-form-section" :disabled="saving || reloadRequired">
+            <h4>Warranty, delivery and terms</h4>
+            <div class="quotation-fields-grid">
+              <label class="quotation-wide">Warranty
+                <textarea v-model="fields.warranty" maxlength="2000" rows="2" />
+              </label>
+              <label class="quotation-wide">Delivery estimate
+                <textarea v-model="fields.deliveryEstimate" maxlength="2000" rows="2" />
+              </label>
+              <label class="quotation-wide">Terms
+                <textarea v-model="fields.terms" maxlength="2000" rows="3" />
+              </label>
+            </div>
+          </fieldset>
+          <p v-if="errorMessage" class="reservation-feedback is-error" role="alert">{{ errorMessage }}</p>
+          <div v-if="!reloadRequired" class="quotation-editor-actions">
+            <NuxtLink :to="revisionId ? `/quotations/${revisionId}` : '/quotations'" class="inventory-secondary">Cancel</NuxtLink>
+            <button type="submit" class="primary-button" :disabled="saving">
+              {{ saving ? 'Saving…' : revisionId ? 'Save draft revision' : 'Create draft' }}
+            </button>
+          </div>
+        </form>
       </template>
-    </UCard>
-  </UContainer>
+    </section>
+  </main>
 </template>

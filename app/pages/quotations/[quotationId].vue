@@ -130,123 +130,119 @@ async function submitDecision() {
 </script>
 
 <template>
-  <main class="mx-auto max-w-3xl space-y-5 px-4 py-10">
-    <UButton to="/quotations" color="neutral" variant="ghost">Back to quotations</UButton>
-    <p v-if="notice" role="status">{{ notice }}</p>
-    <p v-if="snapshotError" role="alert" class="text-error">{{ snapshotError }}</p>
-    <SspWheelLoader v-if="status === 'idle' || status === 'pending'" inline label="Loading quotation…" />
-    <div v-else-if="error" class="space-y-3">
-      <p role="alert" class="text-error">Quotation unavailable. Check the reference and your permissions.</p>
-      <UButton v-if="selectedRevision !== undefined" variant="outline" @click="viewRevision()">View latest revision</UButton>
+  <main class="v1-page workspace-page">
+    <NuxtLink to="/quotations" class="workspace-back">← Back to quotations</NuxtLink>
+    <p v-if="notice" class="reservation-feedback" role="status">{{ notice }}</p>
+    <p v-if="snapshotError" class="reservation-feedback is-error" role="alert">{{ snapshotError }}</p>
+    <p v-if="status === 'idle' || status === 'pending'" class="public-state"><SspWheelLoader inline label="Loading quotation…" /></p>
+    <div v-else-if="error" class="reservation-empty">
+      <h2>Quotation unavailable</h2>
+      <p role="alert">Check the reference and your permissions.</p>
+      <p v-if="selectedRevision !== undefined" class="reservation-empty-actions">
+        <button type="button" class="inventory-secondary" @click="viewRevision()">View latest revision</button>
+      </p>
     </div>
-    <template v-else-if="quote">
-      <UCard>
-        <template #header>
-          <h1 class="text-xl font-semibold">{{ quote.reference }}</h1>
-          <p class="text-sm">
-            <span class="capitalize">{{ quote.type }}</span> · Revision {{ quote.revision }}
-            · <span class="capitalize">{{ quote.status }}</span>
-            <template v-if="!quote.isCurrentRevision"> · Earlier revision</template>
+    <div v-else-if="quote" class="record-grid">
+      <div class="record-main">
+        <section class="staff-record-detail" aria-labelledby="quotation-heading">
+          <p class="public-eyebrow">{{ quote.type === 'import' ? 'IMPORT QUOTATION' : 'LOCAL QUOTATION' }} · REVISION {{ quote.revision }}</p>
+          <h1 id="quotation-heading">{{ quote.reference }}</h1>
+          <p>
+            <span class="quotation-status" :class="`is-${quote.status}`">{{ quote.status }}</span>
+            <template v-if="!quote.isCurrentRevision"> Earlier revision</template>
           </p>
-        </template>
-        <dl class="grid gap-4 sm:grid-cols-2">
-          <div><dt class="font-medium">Customer</dt><dd>{{ quote.customerName }} · {{ quote.customerReference }}</dd></div>
-          <div>
-            <dt class="font-medium">{{ quote.vehicleReference ? 'Vehicle' : 'Vehicle requirements' }}</dt>
-            <dd class="whitespace-pre-wrap break-words">{{ quote.vehicleReference || quote.vehicleRequirements }}</dd>
-          </div>
-          <div><dt class="font-medium">Quoted price</dt><dd>LKR {{ formatLkrForDisplay(quote.quotedPriceMinor) }} ({{ quote.priceBasis }})</dd></div>
-          <div><dt class="font-medium">Valid through</dt><dd>{{ dateFormatter.format(quote.expiresAt - 1) }} (Sri Lanka date)</dd></div>
-          <div v-if="quote.type === 'import'"><dt class="font-medium">Advance</dt><dd>LKR {{ formatLkrForDisplay(quote.advanceMinor) }}</dd></div>
-          <div><dt class="font-medium">Down payment</dt><dd>LKR {{ formatLkrForDisplay(quote.downPaymentMinor) }} · {{ quote.downPaymentTiming }}</dd></div>
-          <div><dt class="font-medium">Planned final balance</dt><dd>LKR {{ formatLkrForDisplay(quote.finalBalanceMinor) }} · {{ settlementLabels[quote.finalSettlementSource] }}</dd></div>
-          <div v-if="quote.warranty"><dt class="font-medium">Warranty</dt><dd class="whitespace-pre-wrap break-words">{{ quote.warranty }}</dd></div>
-          <div v-if="quote.deliveryEstimate"><dt class="font-medium">Delivery estimate</dt><dd class="whitespace-pre-wrap break-words">{{ quote.deliveryEstimate }}</dd></div>
-          <div v-if="quote.terms" class="sm:col-span-2"><dt class="font-medium">Terms</dt><dd class="whitespace-pre-wrap break-words">{{ quote.terms }}</dd></div>
-          <div v-if="quote.decidedAt !== null" class="sm:col-span-2">
-            <dt class="font-medium">{{ quote.decision ? decisionLabels[quote.decision] : 'Decision recorded' }} on {{ dateFormatter.format(quote.decidedAt) }}</dt>
-            <dd class="whitespace-pre-wrap break-words">{{ quote.decisionReason }}</dd>
-          </div>
-          <div v-if="quote.snapshotCapturedAt !== null">
-            <dt class="font-medium">Document snapshot</dt>
-            <dd>Prepared {{ dateFormatter.format(quote.snapshotCapturedAt) }}</dd>
-            <a
-              v-if="quote.canDownloadPreview"
-              :href="`/api/quotations/${quote.id}/preview.pdf?revision=${quote.revision}`"
-              class="text-sm text-primary underline"
-              download
-            >
-              Download internal PDF preview
-            </a>
-          </div>
-          <div v-if="quote.cancelledAt !== null">
-            <dt class="font-medium">Cancellation</dt>
-            <dd>Cancelled {{ dateFormatter.format(quote.cancelledAt) }}</dd>
-            <dd v-if="quote.cancellationReason" class="whitespace-pre-wrap break-words">{{ quote.cancellationReason }}</dd>
-          </div>
-        </dl>
-      </UCard>
-      <p v-if="quote.canReview && quote.requiresCeoPriceApproval" class="text-sm">CEO approval is required for this local offer price.</p>
-      <div v-if="quote.isCurrentRevision && !review" class="flex flex-wrap gap-2">
-        <UButton :to="{ path: '/quotations/new', query: { revise: quote.id } }" variant="outline" :disabled="saving">
-          {{ quote.status === 'cancelled' || quote.status === 'expired' ? 'Renew quotation' : 'Create revision' }}
-        </UButton>
-        <UButton v-if="quote.canReview" :disabled="saving" @click="openReview('review')">Review quotation</UButton>
-        <UButton v-if="quote.canCancel" color="error" variant="outline" :disabled="saving" @click="openReview('cancel')">
-          Cancel quotation
-        </UButton>
-        <UButton v-if="quote.canPrepareDocument" :loading="saving" :disabled="saving" @click="prepareDocument">
-          Prepare quotation document
-        </UButton>
-      </div>
-      <UCard v-if="review">
-        <template #header><h2 class="font-semibold">{{ review.mode === 'cancel' ? 'Cancel' : 'Review' }} revision {{ review.revision }}</h2></template>
-        <form class="space-y-4" @submit.prevent="submitDecision">
-          <fieldset class="space-y-4" :disabled="saving || reloadRequired">
-            <UFormField v-if="review.mode === 'review'" label="Decision" required>
-              <USelect v-model="review.decision" :items="decisionOptions" placeholder="Select a decision" />
-            </UFormField>
-            <UFormField label="Reason" required>
-              <UTextarea v-model="review.reason" class="w-full" :maxlength="500" required />
-            </UFormField>
-          </fieldset>
-          <p v-if="actionError" role="alert" class="text-error">{{ actionError }}</p>
-          <UButton v-if="reloadRequired" type="button" variant="outline" @click="reloadQuotation">Reload quotation</UButton>
-          <UButton v-else type="submit" :color="review.mode === 'cancel' ? 'error' : 'primary'" :loading="saving" :disabled="saving">
-            {{ review.mode === 'cancel' ? 'Confirm cancellation' : 'Record decision' }}
-          </UButton>
-        </form>
-        <template #footer>
-          <UButton type="button" variant="ghost" :disabled="saving" @click="canLeave() && (review = null)">Close review</UButton>
-        </template>
-      </UCard>
-      <UCard>
-        <template #header>
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <h2 class="font-semibold">Revision history</h2>
-            <UButton v-if="selectedRevision !== undefined" variant="ghost" :disabled="!!review || saving" @click="viewRevision()">
-              View latest revision
-            </UButton>
-          </div>
-        </template>
-        <ul class="divide-y divide-default">
-          <li v-for="entry in quote.history" :key="entry.revision" class="flex flex-wrap items-center justify-between gap-2 py-3">
+          <dl class="record-facts">
+            <div><dt>Customer</dt><dd>{{ quote.customerName }}<small>{{ quote.customerReference }}</small></dd></div>
             <div>
-              <p>Revision {{ entry.revision }} · {{ entry.cancelledAt !== null ? 'Cancelled' : entry.decision ? decisionLabels[entry.decision] : 'Draft' }}</p>
-              <p class="text-sm text-muted">{{ dateFormatter.format(entry.createdAt) }}</p>
+              <dt>{{ quote.vehicleReference ? 'Vehicle' : 'Vehicle requirements' }}</dt>
+              <dd class="whitespace-pre-wrap">{{ quote.vehicleReference || quote.vehicleRequirements }}</dd>
             </div>
-            <UButton v-if="entry.revision !== quote.revision" variant="outline" :disabled="!!review || saving" @click="viewRevision(entry.revision)">
-              View revision {{ entry.revision }}
-            </UButton>
-            <span v-else class="text-sm text-muted">Viewing</span>
-          </li>
-        </ul>
-        <nav v-if="historyPage > 1 || quote.hasMoreHistory" aria-label="Quotation history pages" class="flex items-center gap-3">
-          <UButton variant="outline" :disabled="historyPage === 1 || !!review || saving" @click="historyPage--">Previous</UButton>
-          <span>Page {{ historyPage }}</span>
-          <UButton variant="outline" :disabled="!quote.hasMoreHistory || historyPage >= 100_000 || !!review || saving" @click="historyPage++">Next</UButton>
-        </nav>
-      </UCard>
-    </template>
+            <div><dt>Quoted price</dt><dd>LKR {{ formatLkrForDisplay(quote.quotedPriceMinor) }}<small>{{ quote.priceBasis }}</small></dd></div>
+            <div><dt>Valid through</dt><dd>{{ dateFormatter.format(quote.expiresAt - 1) }}<small>Sri Lanka date</small></dd></div>
+            <div v-if="quote.type === 'import'"><dt>Advance</dt><dd>LKR {{ formatLkrForDisplay(quote.advanceMinor) }}</dd></div>
+            <div><dt>Down payment</dt><dd>LKR {{ formatLkrForDisplay(quote.downPaymentMinor) }}<small>{{ quote.downPaymentTiming }}</small></dd></div>
+            <div><dt>Planned final balance</dt><dd>LKR {{ formatLkrForDisplay(quote.finalBalanceMinor) }}<small>{{ settlementLabels[quote.finalSettlementSource] }}</small></dd></div>
+            <div v-if="quote.warranty"><dt>Warranty</dt><dd class="whitespace-pre-wrap">{{ quote.warranty }}</dd></div>
+            <div v-if="quote.deliveryEstimate"><dt>Delivery estimate</dt><dd class="whitespace-pre-wrap">{{ quote.deliveryEstimate }}</dd></div>
+            <div v-if="quote.decidedAt !== null">
+              <dt>{{ quote.decision ? decisionLabels[quote.decision] : 'Decision recorded' }}</dt>
+              <dd class="whitespace-pre-wrap">{{ dateFormatter.format(quote.decidedAt) }}<small>{{ quote.decisionReason }}</small></dd>
+            </div>
+            <div v-if="quote.snapshotCapturedAt !== null">
+              <dt>Document snapshot</dt>
+              <dd>
+                Prepared {{ dateFormatter.format(quote.snapshotCapturedAt) }}
+                <small v-if="quote.canDownloadPreview"><a :href="`/api/quotations/${quote.id}/preview.pdf?revision=${quote.revision}`" download>Download internal PDF preview</a></small>
+              </dd>
+            </div>
+            <div v-if="quote.cancelledAt !== null">
+              <dt>Cancellation</dt>
+              <dd class="whitespace-pre-wrap">Cancelled {{ dateFormatter.format(quote.cancelledAt) }}<small v-if="quote.cancellationReason">{{ quote.cancellationReason }}</small></dd>
+            </div>
+          </dl>
+          <div v-if="quote.terms" class="quotation-preview-terms">
+            <h2>Terms</h2>
+            <p class="whitespace-pre-wrap break-words">{{ quote.terms }}</p>
+          </div>
+        </section>
+        <section class="staff-record-detail" aria-labelledby="quotation-history-heading">
+          <div class="record-section-head">
+            <h2 id="quotation-history-heading">Revision history</h2>
+            <button v-if="selectedRevision !== undefined" type="button" class="inventory-text-button" :disabled="!!review || saving" @click="viewRevision()">View latest revision</button>
+          </div>
+          <ul class="record-history">
+            <li v-for="entry in quote.history" :key="entry.revision">
+              <div>
+                <strong>Revision {{ entry.revision }} · {{ entry.cancelledAt !== null ? 'Cancelled' : entry.decision ? decisionLabels[entry.decision] : 'Draft' }}</strong>
+                <small>{{ dateFormatter.format(entry.createdAt) }}</small>
+              </div>
+              <button v-if="entry.revision !== quote.revision" type="button" class="inventory-secondary" :disabled="!!review || saving" @click="viewRevision(entry.revision)">View revision {{ entry.revision }}</button>
+              <span v-else class="record-history-current">Viewing</span>
+            </li>
+          </ul>
+          <nav v-if="historyPage > 1 || quote.hasMoreHistory" class="inventory-pagination" aria-label="Quotation history pages">
+            <button type="button" class="inventory-secondary" :disabled="historyPage === 1 || !!review || saving" @click="historyPage--">Previous</button>
+            <span>Page {{ historyPage }}</span>
+            <button type="button" class="inventory-secondary" :disabled="!quote.hasMoreHistory || historyPage >= 100_000 || !!review || saving" @click="historyPage++">Next</button>
+          </nav>
+        </section>
+      </div>
+      <div class="record-side">
+        <div v-if="quote.isCurrentRevision && !review" class="vehicle-record-actions">
+          <p v-if="quote.canReview && quote.requiresCeoPriceApproval" class="record-side-note">CEO approval is required for this local offer price.</p>
+          <NuxtLink :to="{ path: '/quotations/new', query: { revise: quote.id } }" class="inventory-secondary" :class="{ 'is-disabled': saving }">
+            {{ quote.status === 'cancelled' || quote.status === 'expired' ? 'Renew quotation' : 'Create revision' }}
+          </NuxtLink>
+          <button v-if="quote.canReview" type="button" class="primary-button" :disabled="saving" @click="openReview('review')">Review quotation</button>
+          <button v-if="quote.canPrepareDocument" type="button" class="inventory-primary" :disabled="saving" @click="prepareDocument">
+            {{ saving ? 'Preparing…' : 'Prepare quotation document' }}
+          </button>
+          <button v-if="quote.canCancel" type="button" class="inventory-danger" :disabled="saving" @click="openReview('cancel')">Cancel quotation</button>
+        </div>
+        <form v-if="review" class="reservation-form" @submit.prevent="submitDecision">
+          <p class="eyebrow">{{ review.mode === 'cancel' ? 'CANCEL QUOTATION' : 'QUOTATION REVIEW' }}</p>
+          <h2>{{ review.mode === 'cancel' ? 'Cancel' : 'Review' }} revision {{ review.revision }}</h2>
+          <fieldset :disabled="saving || reloadRequired">
+            <label v-if="review.mode === 'review'">Decision
+              <select v-model="review.decision" required>
+                <option :value="undefined" disabled>Select a decision</option>
+                <option v-for="option in decisionOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
+              </select>
+            </label>
+            <label>Reason
+              <textarea v-model="review.reason" maxlength="500" rows="4" required />
+            </label>
+          </fieldset>
+          <p v-if="actionError" class="reservation-feedback is-error" role="alert">{{ actionError }}</p>
+          <div class="reservation-detail-actions">
+            <button v-if="reloadRequired" type="button" class="inventory-secondary" @click="reloadQuotation">Reload quotation</button>
+            <button v-else type="submit" :class="review.mode === 'cancel' ? 'inventory-danger' : 'primary-button'" :disabled="saving">
+              {{ saving ? 'Saving…' : review.mode === 'cancel' ? 'Confirm cancellation' : 'Record decision' }}
+            </button>
+            <button type="button" class="inventory-text-button" :disabled="saving" @click="canLeave() && (review = null)">Close review</button>
+          </div>
+        </form>
+      </div>
+    </div>
   </main>
 </template>

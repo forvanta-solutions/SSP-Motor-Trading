@@ -52,29 +52,32 @@ async function submit() {
 </script>
 
 <template>
-  <UContainer class="max-w-2xl py-8">
-    <UCard>
-      <template #header>
-        <h1 class="text-xl font-semibold">New company-stock import</h1>
-      </template>
-      <p v-if="status === 'idle' || status === 'pending'" role="status">Checking access…</p>
-      <p v-else-if="!canCreate" role="alert">
-        Sign in with a CEO or Staff account to create imports.
-      </p>
-      <p v-else-if="reference" role="status">
+  <main class="v1-page workspace-page reservation-single">
+    <NuxtLink to="/imports" class="workspace-back">← Back to import directory</NuxtLink>
+    <section class="reservation-form import-form" aria-labelledby="import-new-heading">
+      <div class="reservation-form-heading">
+        <p class="eyebrow">IMPORT OPERATIONS</p>
+        <h1 id="import-new-heading">New company-stock import</h1>
+      </div>
+      <p v-if="status === 'idle' || status === 'pending'" class="public-state" role="status">Checking access…</p>
+      <p v-else-if="!canCreate" class="reservation-feedback is-error" role="alert">Sign in with a CEO or Staff account to create imports.</p>
+      <p v-else-if="reference" class="reservation-feedback" role="status">
         Import draft created as <strong>{{ reference }}</strong>.
       </p>
-      <form v-else class="space-y-4" @submit.prevent="submit">
-        <UFormField label="Vehicle requirements" :error="fieldError || undefined" required>
-          <UTextarea v-model="vehicleRequirements" class="w-full" :maxlength="2000" :disabled="saving" required />
-        </UFormField>
-        <p v-if="saveError" role="alert" class="text-error">{{ saveError }}</p>
-        <UButton type="submit" :loading="saving" :disabled="saving">Create draft</UButton>
+      <form v-else class="import-form" @submit.prevent="submit">
+        <label>Vehicle requirements
+          <textarea v-model="vehicleRequirements" maxlength="2000" rows="5" :disabled="saving" :aria-invalid="Boolean(fieldError)" required />
+        </label>
+        <p v-if="fieldError" class="quotation-validation" role="alert">{{ fieldError }}</p>
+        <p v-if="saveError" class="reservation-feedback is-error" role="alert">{{ saveError }}</p>
+        <div class="reservation-detail-actions">
+          <button type="submit" class="primary-button" :disabled="saving">{{ saving ? 'Saving…' : 'Create draft' }}</button>
+        </div>
       </form>
-      <template v-if="canCreate" #footer>
-        <UButton v-if="reference" to="/imports" variant="outline">View import drafts</UButton>
-        <UButton v-else to="/imports/customer-specific/new" variant="outline">Create a customer-specific import</UButton>
-      </template>
-    </UCard>
-  </UContainer>
+      <div v-if="canCreate" class="reservation-detail-actions">
+        <NuxtLink v-if="reference" to="/imports" class="inventory-secondary">View import drafts</NuxtLink>
+        <NuxtLink v-else to="/imports/customer-specific/new" class="inventory-text-button">Create a customer-specific import instead</NuxtLink>
+      </div>
+    </section>
+  </main>
 </template>
