@@ -192,118 +192,77 @@ const formatter = new Intl.DateTimeFormat('en-GB', {
 </script>
 
 <template>
-  <main class="mx-auto max-w-2xl space-y-4 px-4 py-10">
-    <NuxtLink to="/reservations" class="text-primary underline">Back to reservations</NuxtLink>
-    <UCard>
-      <template #header>
-        <h1 class="text-xl font-semibold">Reservation details</h1>
-      </template>
-      <SspWheelLoader v-if="status === 'idle' || status === 'pending'" inline label="Loading reservation…" />
-      <p v-else-if="error" role="alert">
-        {{ error.statusCode === 404 ? 'Reservation not found.' : 'Reservation details are unavailable. Check your session and permissions.' }}
-      </p>
-      <dl v-else-if="reservation" class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-3 break-words">
-        <dt>Reference</dt>
-        <dd>{{ reservation.reference }}</dd>
-        <dt>Status</dt>
-        <dd class="capitalize">{{ reservation.status }}</dd>
-        <dt>Customer</dt>
-        <dd>
-          <NuxtLink :to="`/customers/${reservation.customerId}`" class="text-primary underline">
-            {{ reservation.customerName }} · {{ reservation.customerReference }}
-          </NuxtLink>
-        </dd>
-        <dt>Vehicle</dt>
-        <dd>
-          <NuxtLink :to="`/inventory/vehicles/${reservation.vehicleId}`" class="text-primary underline">
-            {{ reservation.vehicleReference }}
-          </NuxtLink>
-        </dd>
-        <dt>Created by</dt>
-        <dd>{{ reservation.creatorName }}</dd>
-        <dt>Created</dt>
-        <dd>{{ formatter.format(reservation.createdAt) }}</dd>
-        <dt>Expiry</dt>
-        <dd>{{ formatter.format(reservation.expiresAt) }} (Sri Lanka time)</dd>
-        <dt>Notes</dt>
-        <dd class="whitespace-pre-wrap">{{ reservation.notes ?? 'No notes' }}</dd>
-        <template v-if="reservation.saleId && reservation.saleReference">
-          <dt>Converted sale</dt>
-          <dd><NuxtLink :to="`/sales/${reservation.saleId}`" class="text-primary underline">{{ reservation.saleReference }}</NuxtLink></dd>
-        </template>
-      </dl>
-    </UCard>
-    <UButton v-if="canCancel && !confirming && !extension && !conversion" variant="outline" :disabled="saving" @click="startExtension">
-      Extend reservation
-    </UButton>
-    <UButton v-if="canCancel && !confirming && !extension && !conversion" color="error" variant="outline" :disabled="saving" @click="confirming = true">
-      Cancel reservation
-    </UButton>
-    <UButton v-if="canConvert && !confirming && !extension && !conversion" :disabled="saving" @click="startConversion">
-      Convert to sale draft
-    </UButton>
-    <UCard v-if="conversion">
-      <template #header><h2 class="text-lg font-semibold">Convert to sale draft</h2></template>
-      <form class="space-y-4" @submit.prevent="saveConversion">
-        <p>Latest approved selling price LKR {{ formatLkrForDisplay(conversion.priceMinor) }}</p>
-        <fieldset class="space-y-4" :disabled="saving">
-          <UFormField label="Down payment (LKR)" required>
-            <UInput v-model="conversion.downPayment" inputmode="decimal" :maxlength="17" required />
-          </UFormField>
-          <UFormField label="Final settlement source" required>
-            <USelect v-model="conversion.finalSettlementSource" :items="settlementOptions" placeholder="Select a source" />
-          </UFormField>
+  <main class="v1-page workspace-page reservation-page">
+    <NuxtLink to="/reservations" class="workspace-back">← Back to reservations</NuxtLink>
+    <p v-if="status === 'idle' || status === 'pending'" class="public-state"><SspWheelLoader inline label="Loading reservation…" /></p>
+    <div v-else-if="error" class="reservation-empty">
+      <h2>{{ error.statusCode === 404 ? 'Reservation not found' : 'Reservation unavailable' }}</h2>
+      <p role="alert">{{ error.statusCode === 404 ? 'Reservation not found.' : 'Reservation details are unavailable. Check your session and permissions.' }}</p>
+    </div>
+    <div v-else-if="reservation" class="reservation-single">
+      <aside class="reservation-detail" aria-label="Reservation details">
+        <div class="reservation-detail-heading">
+          <div><p class="eyebrow">RESERVATION DETAIL</p><h1>{{ reservation.reference }}</h1></div>
+          <span class="reservation-status" :class="`is-${reservation.status}`">{{ reservation.status }}</span>
+        </div>
+        <dl>
+          <div><dt>Customer</dt><dd><NuxtLink :to="`/customers/${reservation.customerId}`">{{ reservation.customerName }}</NuxtLink><small>{{ reservation.customerReference }}</small></dd></div>
+          <div><dt>Vehicle</dt><dd><NuxtLink :to="`/inventory/vehicles/${reservation.vehicleId}`">{{ reservation.vehicleReference }}</NuxtLink></dd></div>
+          <div><dt>Created by</dt><dd>{{ reservation.creatorName }}</dd></div>
+          <div><dt>Created</dt><dd>{{ formatter.format(reservation.createdAt) }}</dd></div>
+          <div><dt>Expiry</dt><dd>{{ formatter.format(reservation.expiresAt) }}<small>Sri Lanka time</small></dd></div>
+          <div v-if="reservation.saleId && reservation.saleReference"><dt>Converted sale</dt><dd><NuxtLink :to="`/sales/${reservation.saleId}`">{{ reservation.saleReference }}</NuxtLink></dd></div>
+        </dl>
+        <div><h4>Staff notes</h4><p class="whitespace-pre-wrap">{{ reservation.notes ?? 'No notes' }}</p></div>
+        <div v-if="(canCancel || canConvert) && !confirming && !extension && !conversion" class="reservation-detail-actions">
+          <button v-if="canConvert" type="button" class="primary-button" :disabled="saving" @click="startConversion">Convert to sale draft</button>
+          <button v-if="canCancel" type="button" class="inventory-secondary" :disabled="saving" @click="startExtension">Extend reservation</button>
+          <button v-if="canCancel" type="button" class="inventory-danger" :disabled="saving" @click="confirming = true">Cancel reservation</button>
+        </div>
+        <p v-if="feedback" class="reservation-feedback" role="status">{{ feedback }}</p>
+        <p v-if="cancellationError" class="reservation-feedback is-error" role="alert">{{ cancellationError }}</p>
+        <p v-if="conversionError" class="reservation-feedback is-error" role="alert">{{ conversionError }}</p>
+      </aside>
+
+      <form v-if="conversion" class="reservation-form" @submit.prevent="saveConversion">
+        <div class="reservation-form-heading"><div><p class="eyebrow">SALE WORKFLOW</p><h2>Convert to sale draft</h2></div><button type="button" class="inventory-secondary" :disabled="saving" @click="closeConversion">Close form</button></div>
+        <p class="reservation-hint">Latest approved selling price LKR {{ formatLkrForDisplay(conversion.priceMinor) }}</p>
+        <fieldset class="reservation-form-grid" :disabled="saving">
+          <label>Down payment (LKR) *<input v-model="conversion.downPayment" inputmode="decimal" maxlength="17" required></label>
+          <label>Final settlement source *
+            <select v-model="conversion.finalSettlementSource" required>
+              <option :value="undefined" disabled>Select a source</option>
+              <option v-for="option in settlementOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
+            </select>
+          </label>
         </fieldset>
-        <div class="flex flex-wrap gap-2">
-          <UButton type="submit" :loading="saving" :disabled="saving || !canConvert">Confirm conversion</UButton>
-          <UButton type="button" variant="outline" :disabled="saving" @click="closeConversion">Close form</UButton>
+        <button type="submit" class="primary-button" :disabled="saving || !canConvert">{{ saving ? 'Saving…' : 'Confirm conversion' }}</button>
+      </form>
+
+      <form v-if="canCancel && confirming" class="reservation-form" @submit.prevent="cancelReservation">
+        <div class="reservation-form-heading"><div><p class="eyebrow">CONFIRM CANCELLATION</p><h2>Cancel {{ reservation.reference }}?</h2></div></div>
+        <p class="reservation-hint">Cancelling this reservation releases the vehicle for another booking. The reservation stays in history.</p>
+        <div class="reservation-form-grid">
+          <label class="reservation-wide">Cancellation reason *<textarea v-model="reason" rows="3" maxlength="500" :disabled="saving" required /></label>
+        </div>
+        <div class="reservation-detail-actions">
+          <button type="button" class="inventory-secondary" :disabled="saving" @click="closeCancellation">Keep reservation</button>
+          <button type="submit" class="inventory-danger" :disabled="saving || !reason.trim()">{{ saving ? 'Cancelling…' : 'Confirm cancellation' }}</button>
         </div>
       </form>
-    </UCard>
-    <UCard v-if="canCancel && confirming">
-      <template #header>
-        <h2 class="text-lg font-semibold">Cancel reservation</h2>
-      </template>
-      <form class="space-y-4" @submit.prevent="cancelReservation">
-        <p>Cancelling this reservation releases the vehicle for another booking.</p>
-        <UFormField label="Cancellation reason" required>
-          <UTextarea v-model="reason" class="w-full" :maxlength="500" :disabled="saving" required />
-        </UFormField>
-        <div class="flex flex-wrap gap-2">
-          <UButton type="submit" color="error" :loading="saving" :disabled="saving || !reason.trim()">Confirm cancellation</UButton>
-          <UButton type="button" variant="outline" :disabled="saving" @click="closeCancellation">Keep reservation</UButton>
-        </div>
-      </form>
-    </UCard>
-    <UCard v-if="extension">
-      <template #header>
-        <h2 class="text-lg font-semibold">Extend reservation</h2>
-      </template>
-      <form class="space-y-4" @submit.prevent="saveExtension">
-        <fieldset class="space-y-4" :disabled="saving">
-          <UFormField label="New expiry date" required>
-            <UInput v-model="extension.expiryDate" type="date" required />
-          </UFormField>
-          <UFormField label="New expiry time" hint="Sri Lanka time" required>
-            <UInput v-model="extension.expiryTime" type="time" required />
-          </UFormField>
-          <UFormField label="Reason for extending" required>
-            <UTextarea v-model="extension.reason" class="w-full" :maxlength="500" required />
-          </UFormField>
+
+      <form v-if="extension" class="reservation-form" @submit.prevent="saveExtension">
+        <div class="reservation-form-heading"><div><p class="eyebrow">EXTEND HOLD</p><h2>Extend reservation</h2></div><button type="button" class="inventory-secondary" :disabled="saving" @click="closeExtension">Cancel</button></div>
+        <fieldset class="reservation-form-grid" :disabled="saving">
+          <label>New expiry date *<input v-model="extension.expiryDate" type="date" required></label>
+          <label>New expiry time (Sri Lanka time) *<input v-model="extension.expiryTime" type="time" required></label>
+          <label class="reservation-wide">Reason for extending *<textarea v-model="extension.reason" rows="3" maxlength="500" required /></label>
         </fieldset>
-        <p v-if="staleExtension" role="status">The expiry changed. Review it and open a new extension before saving.</p>
-        <p v-else-if="status === 'success' && !canCancel" role="status">This reservation is no longer eligible for extension.</p>
-        <p v-if="extensionError" role="alert" class="text-error">{{ extensionError }}</p>
-        <div class="flex flex-wrap gap-2">
-          <UButton type="submit" :loading="saving" :disabled="saving || staleExtension || !canCancel || !extension.reason.trim()">
-            Confirm extension
-          </UButton>
-          <UButton type="button" variant="outline" :disabled="saving" @click="closeExtension">Cancel</UButton>
-        </div>
+        <p v-if="staleExtension" class="reservation-feedback" role="status">The expiry changed. Review it and open a new extension before saving.</p>
+        <p v-else-if="status === 'success' && !canCancel" class="reservation-feedback" role="status">This reservation is no longer eligible for extension.</p>
+        <p v-if="extensionError" class="reservation-feedback is-error" role="alert">{{ extensionError }}</p>
+        <button type="submit" class="primary-button" :disabled="saving || staleExtension || !canCancel || !extension.reason.trim()">{{ saving ? 'Saving…' : 'Confirm extension' }}</button>
       </form>
-    </UCard>
-    <p v-if="feedback" role="status">{{ feedback }}</p>
-    <p v-if="cancellationError" role="alert" class="text-error">{{ cancellationError }}</p>
-    <p v-if="conversionError" role="alert" class="text-error">{{ conversionError }}</p>
+    </div>
   </main>
 </template>

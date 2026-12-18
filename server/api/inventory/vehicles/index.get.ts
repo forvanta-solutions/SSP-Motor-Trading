@@ -4,6 +4,7 @@ import { branches } from '../../../../database/schema/branches'
 import { vehicleAllocations } from '../../../../database/schema/vehicle-allocations'
 import { vehicleApprovedPrices } from '../../../../database/schema/vehicle-approved-prices'
 import { vehicleImports } from '../../../../database/schema/vehicle-imports'
+import { vehiclePhotos } from '../../../../database/schema/vehicle-photos'
 import { vehicles } from '../../../../database/schema/vehicles'
 import { vehicleSaleFinancialStatus } from '../../../services/sales/sale-financial-status'
 import { requireLocalRole } from '../../../utils/local-role-guard'
@@ -50,6 +51,17 @@ export default defineEventHandler(async (event) => {
     make: vehicles.make,
     model: vehicles.model,
     grade: vehicles.grade,
+    manufactureYear: vehicles.manufactureYear,
+    mileageKm: vehicles.mileageKm,
+    condition: vehicles.condition,
+    published: sql<number>`CASE WHEN ${vehicles.publishedAt} IS NULL THEN 0 ELSE 1 END`,
+    restriction: vehicles.availabilityRestriction,
+    allocated: sql<number>`EXISTS (SELECT 1 FROM ${vehicleAllocations} WHERE ${vehicleAllocations.vehicleId} = ${vehicles.id})`,
+    listPriceMinor: purpose.data ? sql<null>`NULL` : latestPrice,
+    thumbnailPhotoId: purpose.data ? sql<null>`NULL` : sql<string | null>`(
+      SELECT ${vehiclePhotos.id} FROM ${vehiclePhotos} WHERE ${vehiclePhotos.vehicleId} = ${vehicles.id}
+      ORDER BY ${vehiclePhotos.position} LIMIT 1
+    )`,
     branch: branches.name,
     approvedPriceMinor: forSale ? latestPrice : sql<null>`NULL`,
     saleFinancialStatus: purpose.data ? sql<null>`NULL` : vehicleSaleFinancialStatus(sql`${vehicles.id}`),
@@ -76,5 +88,26 @@ export default defineEventHandler(async (event) => {
     .limit(pageSize + 1)
     .offset((page.data - 1) * pageSize)
 
-  return { vehicles: rows.slice(0, pageSize), hasNextPage: rows.length > pageSize }
+  // Stock counts for the inventory overview; only the plain list view needs them.
+  const summary = purpose.data ? null : await db.select({
+    restriction: vehicles.availabilityRestriction,
+    published: sql<number>`CASE WHEN ${vehicles.publishedAt} IS NULL THEN 0 ELSE 1 END`,
+    allocated: sql<number>`EXISTS (SELECT 1 FROM ${vehicleAllocations} WHERE ${vehicleAllocations.vehicleId} = ${vehicles.id})`,
+    saleStatus: vehicleSaleFinancialStatus(sql`${vehicles.id}`),
+  }).from(vehicles).all().then(all => {
+    const counts = { total: all.length, available: 0, reserved: 0, saleInProgress: 0, sold: 0, handedOver: 0, archived: 0, published: 0, draft: 0 }
+    for (const vehicle of all) {
+      if (vehicle.published) counts.published++
+      else counts.draft++
+      if (vehicle.restriction === 'archived') counts.archived++
+      else if (vehicle.saleStatus === 'handed_over') counts.handedOver++
+      else if (vehicle.saleStatus === 'sold') counts.sold++
+      else if (vehicle.saleStatus === 'sale_in_progress') counts.saleInProgress++
+      else if (vehicle.allocated) counts.reserved++
+      else if (!vehicle.restriction) counts.available++
+    }
+    return counts
+  })
+
+  return { vehicles: rows.slice(0, pageSize), hasNextPage: rows.length > pageSize, summary }
 })

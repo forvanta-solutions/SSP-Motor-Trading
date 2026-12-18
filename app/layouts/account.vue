@@ -81,7 +81,7 @@ const pageTitles: [string, string][] = [
   ['/account/invite', 'Invite an account'], ['/account/profile', 'My profile'], ['/notifications', 'Notifications'],
   ['/commissions/policies', 'Commission policy'], ['/commissions/leaderboard', 'Leaderboard'], ['/commissions/mine', 'My commissions'],
   ['/sales', 'Sales directory'], ['/quotations', 'Quotations'], ['/imports', 'Imports'], ['/handovers', 'Handovers'],
-  ['/inventory/vehicles', 'Vehicle inventory'], ['/reservations', 'Reservations'], ['/enquiries', 'Enquiries inbox'], ['/customers', 'Customers'],
+  ['/inventory/vehicles/new', 'Register vehicle'], ['/inventory/vehicles', 'Vehicle inventory'], ['/reservations', 'Reservations'], ['/enquiries', 'Enquiries inbox'], ['/customers', 'Customers'],
 ]
 
 // Same label-to-icon rules as the v1 staff shell.

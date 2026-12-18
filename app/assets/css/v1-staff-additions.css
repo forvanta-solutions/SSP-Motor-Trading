@@ -7,14 +7,14 @@
  */
 @layer components {
   .v1-page { line-height: normal; }
-  .v1-page :where(h1) { margin: .67em 0; font-size: 2em; font-weight: 700; }
-  .v1-page :where(h2) { margin: .83em 0; font-size: 1.5em; font-weight: 700; }
-  .v1-page :where(h3) { margin: 1em 0; font-size: 1.17em; font-weight: 700; }
-  .v1-page :where(h4) { margin: 1.33em 0; font-size: 1em; font-weight: 700; }
-  .v1-page :where(p) { margin: 1em 0; }
-  .v1-page :where(ul, ol) { margin: 1em 0; padding-left: 40px; }
-  .v1-page :where(ul) { list-style: disc; }
-  .v1-page :where(ol) { list-style: decimal; }
+  /* v1 set every bare h1 this way. */
+  .v1-page :where(h1) { margin: 1.2rem 0 .7rem; font-size: clamp(2rem, 6vw, 3.25rem); font-weight: 700; letter-spacing: -.045em; }
+  /* Heading sizes and weights only: margins stay explicit so v2 components inside v1 pages keep their spacing. */
+  .v1-page :where(h2) { font-size: 1.5em; font-weight: 700; }
+  .v1-page :where(h3) { font-size: 1.17em; font-weight: 700; }
+  .v1-page :where(h4) { font-weight: 700; }
+  .v1-page :where(.cars-hero, .workspace-hero) > p { margin: 0 0 .9rem; }
+  .v1-page :where(.cars-hero, .workspace-hero) > p.eyebrow { margin: 0 0 .2rem; }
   .v1-page :where(b, strong) { font-weight: 700; }
 
   .v1-staff .role-welcome-side { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .7rem; }
@@ -49,4 +49,65 @@
     .v1-staff .role-welcome-side { justify-content: flex-start; }
     .v1-staff .role-comparison-bars > div { grid-template-columns: 6.3rem minmax(0, 1fr) 1.8rem; font-size: .63rem; }
   }
+}
+
+/* Inventory: v2 additions drawn in the v1 inventory style. */
+@layer components {
+  .v1-staff .inventory-search-row { display: flex; gap: .45rem; align-items: center; }
+  .v1-staff .inventory-search-row input { flex: 1; min-width: 0; }
+  .v1-staff .inventory-condition { text-transform: capitalize; }
+  .v1-staff .stock-reserved, .v1-staff .stock-sale { border-color: #ecd9a6; background: #fff8e6; color: #72560a; }
+  .v1-staff .stock-sold, .v1-staff .stock-handed_over { border-color: #c7d6e6; background: #eef3f8; color: #314b67; }
+  .v1-staff .stock-unavailable, .v1-staff .stock-pending { border-color: #d5d8db; background: #f6f7f8; color: #626b73; }
+  .v1-staff .inventory-pagination { display: flex; align-items: center; gap: .75rem; padding: .9rem 1rem; border-top: 1px solid #e3e6e9; font-size: .8rem; }
+}
+@layer components {
+  @media (min-width: 1101px) { .v1-staff .inventory-stats { grid-template-columns: repeat(8, minmax(0, 1fr)); } }
+}
+@layer components {
+  @media (min-width: 1101px) { .v1-staff .inventory-filters { grid-template-columns: minmax(16rem, 2.4fr) repeat(2, minmax(9rem, 1fr)) auto; } }
+}
+@layer components {
+  .v1-staff .inventory-table td.inventory-nowrap { white-space: nowrap; }
+}
+
+/* Reservations and shared detail pages in the v1 style. */
+@layer components {
+  .v1-staff .workspace-back { display: inline-block; margin: .2rem 0 .8rem; color: #a9212b; font-size: .78rem; font-weight: 750; text-decoration: none; }
+  .v1-staff .workspace-back:hover { text-decoration: underline; }
+  .v1-staff .reservation-link { color: inherit; text-decoration: none; }
+  .v1-staff .reservation-link:hover { text-decoration: underline; }
+  .v1-staff .reservation-table td small.reservation-expiring { color: #8c5711; font-weight: 700; }
+  .v1-staff .reservation-status.is-expired, .v1-staff .reservation-status.is-cancelled { background: #e8eaec; color: #5d6267; }
+  .v1-staff .reservation-status.is-converted { background: #eef3f8; color: #314b67; }
+  .v1-staff .reservation-empty-actions { margin-top: .8rem !important; }
+  .v1-staff .reservation-single { display: grid; gap: .85rem; max-width: 46rem; }
+  .v1-staff .reservation-single .reservation-detail { position: static; }
+  .v1-staff .reservation-detail-heading h1 { margin: 0; font-size: 1.2rem; letter-spacing: -.02em; }
+  .v1-staff .reservation-detail dd a { color: #a9212b; text-decoration: none; }
+  .v1-staff .reservation-detail dd a:hover { text-decoration: underline; }
+  .v1-staff .reservation-detail-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+  .v1-staff .reservation-detail-actions > * { min-height: 2.4rem; font-size: .8rem; }
+  .v1-staff .reservation-form fieldset { margin: 0; padding: 0; border: 0; }
+  .v1-staff .reservation-form > .primary-button { margin-top: .9rem; }
+  .v1-staff .reservation-form .reservation-detail-actions { margin-top: .9rem; }
+}
+
+/* Vehicle record page: inventory details laid out with the v1 detail cards. */
+@layer components {
+  .v1-staff .vehicle-record-hero { padding-top: .6rem; }
+  .v1-staff .vehicle-record-hero h1 { margin: .5rem 0 .8rem; font-size: clamp(1.7rem, 3.4vw, 2.6rem); }
+  .v1-staff .vehicle-record-tags { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; }
+  .v1-staff .vehicle-record-price { margin-left: .4rem; color: #15191d; font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+  .v1-staff .vehicle-record-grid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(20rem, 1fr); align-items: start; gap: .85rem; }
+  .v1-staff .vehicle-record-main, .v1-staff .vehicle-record-side { display: grid; gap: .85rem; min-width: 0; }
+  .v1-staff .record-card { position: static; }
+  .v1-staff .record-card dd { max-width: 65%; overflow-wrap: anywhere; }
+  .v1-staff .vehicle-record-actions { display: flex; flex-wrap: wrap; gap: .5rem; padding: .9rem; border: 1px solid #d4d9de; border-top: 3px solid #c9252d; border-radius: .65rem; background: #fff; }
+  .v1-staff .vehicle-record-actions:empty { display: none; }
+  @media (max-width: 1000px) { .v1-staff .vehicle-record-grid { grid-template-columns: minmax(0, 1fr); } }
+}
+@layer components {
+  .v1-staff .vehicle-register-form { max-width: 44rem; }
+  .v1-staff .reservation-form-heading h1 { margin: 0; font-size: 1.2rem; letter-spacing: -.02em; }
 }
