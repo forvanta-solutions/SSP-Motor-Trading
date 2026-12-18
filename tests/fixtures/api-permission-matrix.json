@@ -10,6 +10,7 @@
   "account/invitation-email-delivery/[attemptId]/authorize-retry.post.ts": "roles:admin",
   "account/password-reset-email-delivery.get.ts": "roles:admin",
   "account/password-reset-email-delivery/[attemptId]/authorize-retry.post.ts": "roles:admin",
+  "activity/index.get.ts": "roles:ceo",
   "auth/accounts/[userId]/deactivate.post.ts": "roles:admin",
   "auth/accounts/index.get.ts": "roles:admin",
   "auth/activate-invitation.post.ts": "public",

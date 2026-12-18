@@ -51,6 +51,7 @@ const menus: Record<string, MenuItem[]> = {
     { label: 'Customers', to: '/customers' },
     { label: 'Leaderboard', to: '/commissions/leaderboard' },
     { label: 'Commission payouts', to: '/commissions/payouts' },
+    { label: 'Activity log', to: '/activity' },
   ],
   manager: [
     { label: 'Dashboard', to: '/dashboard/manager' },
@@ -86,7 +87,7 @@ const pageTitles: [string, string][] = [
   ['/account/accounts', 'Users'], ['/account/email-delivery', 'Email delivery'], ['/account/recovery-codes', 'Recovery codes'],
   ['/account/invite', 'Invite an account'], ['/account/profile', 'My profile'], ['/notifications', 'Notifications'],
   ['/commissions/policies', 'Commission policy'], ['/commissions/leaderboard', 'Leaderboard'], ['/commissions/mine', 'My commissions'], ['/commissions/payouts', 'Commission payouts'],
-  ['/sales', 'Sales directory'], ['/payments', 'Payments'], ['/representatives', 'Representatives'], ['/quotations', 'Quotations'], ['/imports', 'Imports'], ['/handovers', 'Handovers'],
+  ['/sales', 'Sales directory'], ['/payments', 'Payments'], ['/representatives', 'Representatives'], ['/activity', 'Activity log'], ['/quotations', 'Quotations'], ['/imports', 'Imports'], ['/handovers', 'Handovers'],
   ['/inventory/vehicles/new', 'Register vehicle'], ['/inventory/vehicles', 'Vehicle inventory'], ['/reservations', 'Reservations'], ['/enquiries', 'Enquiries inbox'], ['/customers', 'Customers'],
 ]
 
