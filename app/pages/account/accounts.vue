@@ -1,5 +1,6 @@
 <script setup lang="ts">
 definePageMeta({ layout: 'account', roles: ['admin'] })
+const roleLabels: Record<string, string> = { admin: 'Admin', ceo: 'CEO', manager: 'MD/Manager', staff: 'Staff', representative: 'Representative' }
 
 const page = ref(1)
 const { data, status, error, refresh } = await useFetch('/api/auth/accounts', {
@@ -94,69 +95,90 @@ async function submitDeactivation() {
 </script>
 
 <template>
-  <main class="mx-auto max-w-4xl space-y-6 px-4 py-10">
-    <h1 class="text-2xl font-semibold">Manage accounts</h1>
-    <p v-if="status === 'pending' || status === 'idle'">Loading accounts…</p>
-    <div v-else-if="error">
-      <p role="alert">Unable to load accounts. An active Admin session is required.</p>
-      <NuxtLink to="/sign-in?next=accounts" class="underline">Sign in</NuxtLink>
+  <main class="v1-page workspace-page reservation-page">
+    <header class="workspace-hero workspace-hero-row">
+      <div>
+        <p class="eyebrow">ADMINISTRATION</p>
+        <h1>Accounts</h1>
+        <p class="workspace-description">Invite, review and deactivate staff accounts.</p>
+      </div>
+      <div v-if="data" class="workspace-hero-actions">
+        <NuxtLink to="/account/invite" class="primary-button">+ Invite a test account</NuxtLink>
+      </div>
+    </header>
+    <p v-if="status === 'pending' || status === 'idle'" class="public-state"><SspWheelLoader inline label="Loading accounts…" /></p>
+    <div v-else-if="error" class="reservation-empty">
+      <h2>Unable to load accounts</h2>
+      <p role="alert">An active Admin session is required.</p>
+      <p class="reservation-empty-actions"><NuxtLink to="/sign-in?next=accounts" class="primary-button">Sign in</NuxtLink></p>
     </div>
     <template v-else-if="data">
-      <UButton to="/account/invite" variant="outline">Invite a test account</UButton>
-      <p v-if="!data.accounts.length">No accounts on this page.</p>
-      <ul v-else class="divide-y divide-default">
-        <li v-for="account in data.accounts" :key="account.id" class="flex flex-wrap items-center justify-between gap-3 py-3">
-          <div>
-            <p class="font-medium">{{ account.name }} ({{ account.username }})</p>
-            <p class="text-sm capitalize">{{ account.role }} · {{ account.status }}</p>
-          </div>
-          <UButton
-            v-if="account.status === 'active' && ['manager', 'staff', 'representative'].includes(account.role)"
-            color="neutral"
-            variant="outline"
-            :disabled="actionInProgress"
-            @click="selectAccount(account)"
-          >
-            Deactivate
-          </UButton>
-          <div v-if="account.status === 'pending' && account.isTestAccount && account.role !== 'admin'" class="flex flex-wrap gap-2">
-            <UButton color="neutral" variant="outline" :disabled="actionInProgress" @click="selectInvitation(account, 'replace')">Replace link</UButton>
-            <UButton color="neutral" variant="outline" :disabled="actionInProgress" @click="selectInvitation(account, 'revoke')">Revoke link</UButton>
-          </div>
-        </li>
-      </ul>
-      <form v-if="selected" class="space-y-3 rounded-lg border border-default p-4" @submit.prevent="submitDeactivation">
-        <p>Deactivate {{ selected.name }} and revoke their sessions?</p>
-        <UFormField label="Reason" required>
-          <UTextarea v-model="reason" class="w-full" required :maxlength="500" :disabled="saving" />
-        </UFormField>
-        <div class="flex flex-wrap gap-2">
-          <UButton type="submit" color="error" :loading="saving" :disabled="!reason.trim()">Confirm deactivation</UButton>
-          <UButton type="button" color="neutral" variant="ghost" :disabled="saving" @click="selected = null">Cancel</UButton>
+      <div v-if="!data.accounts.length" class="reservation-empty" role="status">
+        <h2>No accounts on this page</h2>
+      </div>
+      <div v-else class="account-table-wrap reservation-table-wrap">
+        <table class="reservation-table account-table">
+          <thead>
+            <tr><th scope="col">User</th><th scope="col">Name</th><th scope="col">Role</th><th scope="col">Status</th><th scope="col">Actions</th></tr>
+          </thead>
+          <tbody>
+            <tr v-for="account in data.accounts" :key="account.id">
+              <td><strong>@{{ account.username }}</strong><small v-if="account.isTestAccount">Test account</small></td>
+              <td>{{ account.name }}</td>
+              <td>{{ roleLabels[account.role] ?? account.role }}</td>
+              <td><span class="reservation-status" :class="`is-${account.status}`">{{ account.status }}</span></td>
+              <td>
+                <div class="account-actions">
+                  <button
+                    v-if="account.status === 'active' && ['manager', 'staff', 'representative'].includes(account.role)"
+                    type="button" class="inventory-danger" :disabled="actionInProgress" @click="selectAccount(account)"
+                  >Deactivate</button>
+                  <template v-if="account.status === 'pending' && account.isTestAccount && account.role !== 'admin'">
+                    <button type="button" class="inventory-secondary" :disabled="actionInProgress" @click="selectInvitation(account, 'replace')">Replace link</button>
+                    <button type="button" class="inventory-secondary" :disabled="actionInProgress" @click="selectInvitation(account, 'revoke')">Revoke link</button>
+                  </template>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <form v-if="selected" class="reservation-form import-form" @submit.prevent="submitDeactivation">
+        <div class="reservation-form-heading">
+          <p class="eyebrow">DEACTIVATE ACCOUNT</p>
+          <h2>Deactivate {{ selected.name }}</h2>
+        </div>
+        <p class="import-form-note">This also revokes their sessions.</p>
+        <label>Reason
+          <textarea v-model="reason" rows="3" maxlength="500" :disabled="saving" required />
+        </label>
+        <div class="reservation-detail-actions">
+          <button type="submit" class="inventory-danger" :disabled="saving || !reason.trim()">{{ saving ? 'Saving…' : 'Confirm deactivation' }}</button>
+          <button type="button" class="inventory-text-button" :disabled="saving" @click="selected = null">Cancel</button>
         </div>
       </form>
-      <form v-if="invitationAction" class="space-y-3 rounded-lg border border-default p-4" @submit.prevent="submitInvitationAction">
-        <p v-if="invitationAction.action === 'replace'">Issue a new link for {{ invitationAction.account.name }}? The previous link will stop working.</p>
-        <p v-else>Revoke the invitation link for {{ invitationAction.account.name }}?</p>
-        <div class="flex flex-wrap gap-2">
-          <UButton type="submit" :loading="saving" :disabled="saving">Confirm {{ invitationAction.action === 'replace' ? 'replacement' : 'revocation' }}</UButton>
-          <UButton type="button" color="neutral" variant="ghost" :disabled="saving" @click="invitationAction = null">Cancel</UButton>
+      <form v-if="invitationAction" class="reservation-form import-form" @submit.prevent="submitInvitationAction">
+        <p v-if="invitationAction.action === 'replace'" class="import-form-note">Issue a new link for {{ invitationAction.account.name }}? The previous link will stop working.</p>
+        <p v-else class="import-form-note">Revoke the invitation link for {{ invitationAction.account.name }}?</p>
+        <div class="reservation-detail-actions">
+          <button type="submit" class="primary-button" :disabled="saving">{{ saving ? 'Saving…' : `Confirm ${invitationAction.action === 'replace' ? 'replacement' : 'revocation'}` }}</button>
+          <button type="button" class="inventory-text-button" :disabled="saving" @click="invitationAction = null">Cancel</button>
         </div>
       </form>
-      <div v-if="replacementLink" class="space-y-3 rounded-lg border border-default p-4">
-        <UFormField label="Private replacement activation link">
-          <UInput :model-value="replacementLink" class="w-full" readonly />
-        </UFormField>
-        <div class="flex flex-wrap gap-2">
-          <UButton @click="copyReplacementLink">Copy link</UButton>
-          <UButton color="neutral" variant="ghost" @click="replacementLink = ''">Close link</UButton>
+      <div v-if="replacementLink" class="reservation-form import-form">
+        <label>Private replacement activation link
+          <input :value="replacementLink" readonly>
+        </label>
+        <div class="reservation-detail-actions">
+          <button type="button" class="primary-button" @click="copyReplacementLink">Copy link</button>
+          <button type="button" class="inventory-text-button" @click="replacementLink = ''">Close link</button>
         </div>
       </div>
-      <p v-if="feedback" role="status">{{ feedback }}</p>
-      <nav aria-label="Account pages" class="flex items-center gap-3">
-        <UButton color="neutral" variant="outline" :disabled="page === 1 || actionInProgress" @click="changePage(page - 1)">Previous</UButton>
+      <p v-if="feedback" class="reservation-feedback" role="status">{{ feedback }}</p>
+      <nav v-if="page > 1 || data.hasNextPage" class="inventory-pagination" aria-label="Account pages">
+        <button type="button" class="inventory-secondary" :disabled="page === 1 || actionInProgress" @click="changePage(page - 1)">Previous</button>
         <span>Page {{ page }}</span>
-        <UButton color="neutral" variant="outline" :disabled="!data.hasNextPage || actionInProgress" @click="changePage(page + 1)">Next</UButton>
+        <button type="button" class="inventory-secondary" :disabled="!data.hasNextPage || actionInProgress" @click="changePage(page + 1)">Next</button>
       </nav>
     </template>
   </main>

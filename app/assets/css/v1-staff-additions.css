@@ -251,3 +251,37 @@
   .v1-staff .reservation-form-heading:has(> .eyebrow) > :is(h1, h2) { margin: 0; font-size: 1.25rem; }
   .v1-staff .commission-policy-version table { min-width: 0; }
 }
+
+/* Auth card extras */
+@layer components {
+  .v1-staff .auth-card-note { margin: 0; color: #5c636a; font-size: .9rem; line-height: 1.5; }
+  .v1-staff .auth-card-secret { display: block; padding: .7rem .8rem; border: 1px solid #d4d9de; border-radius: .4rem; background: #f4f5f6; font-size: .85rem; overflow-wrap: anywhere; }
+  .v1-staff .login-form .auth-card-secondary { border: 1px solid #c8cdd1; background: #fff; color: #17191c; }
+  .v1-staff .auth-card-button { display: flex; align-items: center; justify-content: center; min-height: 2.8rem; border-radius: .5rem; background: #c9252d; color: #fff; font-weight: 800; text-decoration: none; }
+}
+@layer components {
+  .v1-staff .recovery-code-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .4rem; margin: 0; padding: .8rem; border: 1px solid #d4d9de; border-radius: .4rem; background: #f4f5f6; font-family: ui-monospace, monospace; font-size: .85rem; list-style: none; }
+  .v1-staff .notification-workspace { display: grid; gap: .85rem; }
+}
+@layer components {
+  .v1-staff .account-table td > small { display: block; margin-top: .2rem; color: #777e84; font-size: .66rem; }
+  .v1-staff .account-table .account-actions { display: flex; flex-wrap: wrap; gap: .4rem; }
+  .v1-staff .reservation-status.is-pending { border: 1px solid #ead27e; background: #fff6d5; color: #6c570c; }
+  .v1-staff .reservation-status.is-inactive, .v1-staff .reservation-status.is-deactivated { border: 1px solid #d1d5d8; background: #eceef0; color: #555b60; }
+}
+
+/* Email delivery */
+@layer components {
+  .v1-staff .email-delivery-panel { display: grid; gap: .75rem; padding: 1rem; border: 1px solid #d4d9de; border-radius: .65rem; background: #fff; box-shadow: 0 2px 8px rgb(16 24 32 / 6%); }
+  .v1-staff .email-delivery-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: .8rem; }
+  .v1-staff .email-delivery-head .eyebrow { margin: 0; color: #747a80; font-size: .62rem; font-weight: 750; letter-spacing: .11em; }
+  .v1-staff .email-delivery-head h2 { margin: .15rem 0 0; font-size: 1rem; }
+  .v1-staff .email-delivery-head label { display: grid; gap: .3rem; color: #535a60; font-size: .68rem; font-weight: 750; }
+  .v1-staff .email-delivery-head select { min-width: 12rem; padding: .5rem .6rem; border: 1px solid #c8cdd1; border-radius: .4rem; background: #fff; font: inherit; font-size: .8rem; }
+  .v1-staff .email-delivery-panel table td > small { display: block; margin-top: .2rem; color: #777e84; font-size: .66rem; }
+  .v1-staff .email-delivery-confirm { display: flex !important; align-items: flex-start; gap: .5rem; font-weight: 600 !important; }
+  .v1-staff .email-delivery-confirm input { width: auto; margin-top: .15rem; }
+  .v1-staff .reservation-status.is-accepted, .v1-staff .reservation-status.is-delivered { border: 1px solid #b9d7c2; background: #eaf5ed; color: #245d37; }
+  .v1-staff .reservation-status.is-failed, .v1-staff .reservation-status.is-uncertain { border: 1px solid #e8b9bc; background: #fbecee; color: #a3232b; }
+}
+@layer components { .v1-staff .reservation-table .reservation-status { white-space: nowrap; } }

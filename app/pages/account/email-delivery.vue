@@ -142,159 +142,201 @@ async function authorizeRetry() {
 </script>
 
 <template>
-  <UContainer class="space-y-5 py-8">
-    <h1 class="text-2xl font-semibold">Email delivery</h1>
-    <p class="text-sm text-muted">Technical status only. Reconcile uncertain sends with Brevo before anyone retries.</p>
-    <h2 class="text-xl font-semibold">Appointment confirmations</h2>
-    <UFormField label="Delivery status" class="max-w-48">
-      <USelect v-model="filter" :items="options" />
-    </UFormField>
-    <SspWheelLoader v-if="status === 'pending'" inline label="Loading delivery attempts…" />
-    <div v-else-if="status === 'error'" role="alert">
-      Delivery status unavailable. <UButton variant="link" @click="refresh()">Retry</UButton>
-    </div>
-    <p v-else-if="!data?.attempts.length" role="status">No attempts match this filter.</p>
-    <ul v-else class="space-y-3">
-      <li v-for="attempt in data.attempts" :key="attempt.id">
-        <UCard>
-          <p class="font-medium capitalize">{{ attempt.status }}</p>
-          <p class="break-all text-sm">Attempt {{ attempt.attemptNumber }} · {{ attempt.id }}</p>
-          <p class="text-sm text-muted">Requested {{ formatter.format(attempt.requestedAt) }} (Sri Lanka)</p>
-          <p v-if="attempt.resolvedAt" class="text-sm text-muted">Resolved {{ formatter.format(attempt.resolvedAt) }} (Sri Lanka)</p>
-          <p v-if="attempt.providerMessageId" class="break-all text-sm">Brevo acceptance ID: {{ attempt.providerMessageId }}</p>
-          <p v-if="attempt.retryAuthorized" class="text-sm">Manual resend authorized</p>
-          <UButton
-            v-else-if="attempt.canAuthorize"
-            variant="outline" class="mt-2" :disabled="saving"
-            @click="selectedAttempt = attempt.id">
-            Reconcile and authorize resend
-          </UButton>
-        </UCard>
-      </li>
-    </ul>
-    <form v-if="selectedAttempt" class="space-y-3" @submit.prevent="authorizeRetry">
-      <h2 class="font-semibold">Brevo reconciliation</h2>
-      <p class="break-all text-sm">Attempt {{ selectedAttempt }}</p>
-      <UFormField label="Brevo case or evidence reference" required>
-        <UInput v-model="providerEvidenceReference" :maxlength="200" required />
-      </UFormField>
-      <UFormField label="Reason" required>
-        <UTextarea v-model="reason" :maxlength="500" required />
-      </UFormField>
-      <label class="flex items-start gap-2 text-sm">
-        <input v-model="confirmedNotAccepted" type="checkbox" required>
-        I confirmed with Brevo that this attempt was not accepted.
-      </label>
-      <div class="flex gap-2">
-        <UButton type="submit" :loading="saving" :disabled="saving || !confirmedNotAccepted">Authorize manual resend</UButton>
-        <UButton type="button" variant="outline" :disabled="saving" @click="selectedAttempt = null">Cancel</UButton>
+  <main class="v1-page workspace-page reservation-page">
+    <header class="workspace-hero">
+      <p class="eyebrow">ADMINISTRATION</p>
+      <h1>Email delivery</h1>
+      <p class="workspace-description">Technical status only. Reconcile uncertain sends with Brevo before anyone retries.</p>
+    </header>
+    <section class="admin-panel email-delivery-panel" aria-labelledby="appointments-heading">
+      <div class="email-delivery-head">
+        <div>
+          <p class="eyebrow">CUSTOMER EMAIL</p>
+          <h2 id="appointments-heading">Appointment confirmations</h2>
+        </div>
+        <label>Delivery status
+          <select v-model="filter">
+            <option v-for="option in options" :key="option.value" :value="option.value">{{ option.label }}</option>
+          </select>
+        </label>
       </div>
-    </form>
-    <p v-if="feedback" role="status">{{ feedback }}</p>
-    <p v-if="errorMessage" role="alert">{{ errorMessage }}</p>
-    <div class="flex gap-2">
-      <UButton variant="outline" :disabled="page === 1" @click="page--">Previous</UButton>
-      <UButton variant="outline" :disabled="!data?.hasNextPage" @click="page++">Next</UButton>
-    </div>
-    <h2 class="pt-5 text-xl font-semibold">Account invitations</h2>
-    <UFormField label="Invitation delivery status" class="max-w-48">
-      <USelect v-model="invitationFilter" :items="options" />
-    </UFormField>
-    <SspWheelLoader v-if="invitationStatus === 'pending'" inline label="Loading invitation attempts…" />
-    <div v-else-if="invitationStatus === 'error'" role="alert">
-      Invitation delivery status unavailable. <UButton variant="link" @click="refreshInvitations()">Retry</UButton>
-    </div>
-    <p v-else-if="!invitationData?.attempts.length" role="status">No invitation attempts match this filter.</p>
-    <ul v-else class="space-y-3">
-      <li v-for="attempt in invitationData.attempts" :key="attempt.id">
-        <UCard>
-          <p class="font-medium capitalize">{{ attempt.status }}</p>
-          <p class="break-all text-sm">Invitation attempt {{ attempt.id }}</p>
-          <p class="text-sm text-muted">Requested {{ formatter.format(attempt.requestedAt) }} (Sri Lanka)</p>
-          <p v-if="attempt.resolvedAt" class="text-sm text-muted">Resolved {{ formatter.format(attempt.resolvedAt) }} (Sri Lanka)</p>
-          <p v-if="attempt.providerMessageId" class="break-all text-sm">Brevo acceptance ID: {{ attempt.providerMessageId }}</p>
-          <p v-if="attempt.retryAuthorized" class="text-sm">Manual replacement authorized</p>
-          <UButton
-            v-else-if="attempt.canAuthorize"
-            variant="outline" class="mt-2" :disabled="invitationSaving"
-            @click="selectedInvitationAttempt = attempt.id">
-            Reconcile and authorize replacement
-          </UButton>
-        </UCard>
-      </li>
-    </ul>
-    <form v-if="selectedInvitationAttempt" class="space-y-3" @submit.prevent="authorizeInvitationRetry">
-      <h2 class="font-semibold">Invitation Brevo reconciliation</h2>
-      <p class="break-all text-sm">Attempt {{ selectedInvitationAttempt }}</p>
-      <UFormField label="Brevo case or evidence reference" required>
-        <UInput v-model="invitationEvidenceReference" :maxlength="200" required />
-      </UFormField>
-      <UFormField label="Reason" required>
-        <UTextarea v-model="invitationReason" :maxlength="500" required />
-      </UFormField>
-      <label class="flex items-start gap-2 text-sm">
-        <input v-model="invitationConfirmedNotAccepted" type="checkbox" required>
-        I confirmed with Brevo that this attempt was not accepted.
-      </label>
-      <div class="flex gap-2">
-        <UButton type="submit" :loading="invitationSaving" :disabled="invitationSaving || !invitationConfirmedNotAccepted">Authorize replacement</UButton>
-        <UButton type="button" variant="outline" :disabled="invitationSaving" @click="selectedInvitationAttempt = null">Cancel</UButton>
+      <p v-if="status === 'pending'" class="public-state"><SspWheelLoader inline label="Loading delivery attempts…" /></p>
+      <div v-else-if="status === 'error'" class="reservation-feedback is-error" role="alert">
+        Delivery status unavailable. <button type="button" class="inventory-text-button" @click="refresh()">Retry</button>
       </div>
-    </form>
-    <p v-if="invitationFeedback" role="status">{{ invitationFeedback }}</p>
-    <div class="flex gap-2">
-      <UButton variant="outline" :disabled="invitationPage === 1" @click="invitationPage--">Previous</UButton>
-      <UButton variant="outline" :disabled="!invitationData?.hasNextPage" @click="invitationPage++">Next</UButton>
-    </div>
-    <h2 class="pt-5 text-xl font-semibold">Password resets</h2>
-    <UFormField label="Reset email delivery status" class="max-w-48">
-      <USelect v-model="resetFilter" :items="options" />
-    </UFormField>
-    <SspWheelLoader v-if="resetStatus === 'pending'" inline label="Loading reset attempts…" />
-    <div v-else-if="resetStatus === 'error'" role="alert">
-      Reset delivery status unavailable. <UButton variant="link" @click="refreshResets()">Retry</UButton>
-    </div>
-    <p v-else-if="!resetData?.attempts.length" role="status">No reset attempts match this filter.</p>
-    <ul v-else class="space-y-3">
-      <li v-for="attempt in resetData.attempts" :key="attempt.id">
-        <UCard>
-          <p class="font-medium capitalize">{{ attempt.status }}</p>
-          <p class="break-all text-sm">Reset attempt {{ attempt.id }}</p>
-          <p class="text-sm text-muted">Requested {{ formatter.format(attempt.requestedAt) }} (Sri Lanka)</p>
-          <p v-if="attempt.resolvedAt" class="text-sm text-muted">Resolved {{ formatter.format(attempt.resolvedAt) }} (Sri Lanka)</p>
-          <p v-if="attempt.providerMessageId" class="break-all text-sm">Brevo acceptance ID: {{ attempt.providerMessageId }}</p>
-          <p v-if="attempt.retryAuthorized" class="text-sm">Later reset request authorized</p>
-          <UButton
-            v-else-if="attempt.canAuthorize"
-            variant="outline" class="mt-2" :disabled="resetSaving"
-            @click="selectedResetAttempt = attempt.id">
-            Reconcile and authorize later request
-          </UButton>
-        </UCard>
-      </li>
-    </ul>
-    <form v-if="selectedResetAttempt" class="space-y-3" @submit.prevent="authorizeResetRetry">
-      <h2 class="font-semibold">Reset email Brevo reconciliation</h2>
-      <p class="break-all text-sm">Attempt {{ selectedResetAttempt }}</p>
-      <UFormField label="Brevo case or evidence reference" required>
-        <UInput v-model="resetEvidenceReference" :maxlength="200" required />
-      </UFormField>
-      <UFormField label="Reason" required>
-        <UTextarea v-model="resetReason" :maxlength="500" required />
-      </UFormField>
-      <label class="flex items-start gap-2 text-sm">
-        <input v-model="resetConfirmedNotAccepted" type="checkbox" required>
-        I confirmed with Brevo that this attempt was not accepted.
-      </label>
-      <div class="flex gap-2">
-        <UButton type="submit" :loading="resetSaving" :disabled="resetSaving || !resetConfirmedNotAccepted">Authorize later request</UButton>
-        <UButton type="button" variant="outline" :disabled="resetSaving" @click="selectedResetAttempt = null">Cancel</UButton>
+      <p v-else-if="!data?.attempts.length" class="import-subtle" role="status">No attempts match this filter.</p>
+      <div v-else class="reservation-table-wrap">
+        <table class="reservation-table">
+          <thead><tr><th scope="col">Status</th><th scope="col">Attempt</th><th scope="col">Requested</th><th scope="col">Brevo acceptance ID</th><th scope="col">Action</th></tr></thead>
+          <tbody>
+            <tr v-for="attempt in data.attempts" :key="attempt.id">
+              <td><span class="reservation-status" :class="`is-${attempt.status}`">{{ attempt.status }}</span></td>
+              <td class="break-all">Attempt {{ attempt.attemptNumber }}<small>{{ attempt.id }}</small></td>
+              <td>{{ formatter.format(attempt.requestedAt) }}<small v-if="attempt.resolvedAt">Resolved {{ formatter.format(attempt.resolvedAt) }}</small><small v-else>Sri Lanka time</small></td>
+              <td class="break-all">{{ attempt.providerMessageId ?? 'None' }}</td>
+              <td>
+                <span v-if="attempt.retryAuthorized" class="import-subtle">Manual resend authorized</span>
+                <button v-else-if="attempt.canAuthorize" type="button" class="inventory-secondary" :disabled="saving" @click="selectedAttempt = attempt.id">Reconcile and authorize resend</button>
+                <span v-else class="sale-muted">None</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
       </div>
-    </form>
-    <p v-if="resetFeedback" role="status">{{ resetFeedback }}</p>
-    <div class="flex gap-2">
-      <UButton variant="outline" :disabled="resetPage === 1" @click="resetPage--">Previous</UButton>
-      <UButton variant="outline" :disabled="!resetData?.hasNextPage" @click="resetPage++">Next</UButton>
-    </div>
-  </UContainer>
+      <form v-if="selectedAttempt" class="reservation-form import-form" @submit.prevent="authorizeRetry">
+        <div class="reservation-form-heading">
+          <p class="eyebrow">BREVO RECONCILIATION</p>
+          <h2>Brevo reconciliation</h2>
+        </div>
+        <p class="import-form-note break-all">Attempt {{ selectedAttempt }}</p>
+        <label>Brevo case or evidence reference
+          <input v-model="providerEvidenceReference" maxlength="200" required>
+        </label>
+        <label>Reason
+          <textarea v-model="reason" rows="3" maxlength="500" required />
+        </label>
+        <label class="email-delivery-confirm">
+          <input v-model="confirmedNotAccepted" type="checkbox" required>
+          I confirmed with Brevo that this attempt was not accepted.
+        </label>
+        <div class="reservation-detail-actions">
+          <button type="submit" class="primary-button" :disabled="saving || !confirmedNotAccepted">{{ saving ? 'Saving…' : 'Authorize manual resend' }}</button>
+          <button type="button" class="inventory-text-button" :disabled="saving" @click="selectedAttempt = null">Cancel</button>
+        </div>
+      </form>
+      <p v-if="feedback" class="reservation-feedback" role="status">{{ feedback }}</p>
+      <p v-if="errorMessage" class="reservation-feedback is-error" role="alert">{{ errorMessage }}</p>
+      <nav v-if="page > 1 || data?.hasNextPage" class="inventory-pagination" aria-label="Appointment confirmations pages">
+        <button type="button" class="inventory-secondary" :disabled="page === 1" @click="page--">Previous</button>
+        <span>Page {{ page }}</span>
+        <button type="button" class="inventory-secondary" :disabled="!data?.hasNextPage" @click="page++">Next</button>
+      </nav>
+    </section>
+    <section class="admin-panel email-delivery-panel" aria-labelledby="invitations-heading">
+      <div class="email-delivery-head">
+        <div>
+          <p class="eyebrow">STAFF EMAIL</p>
+          <h2 id="invitations-heading">Account invitations</h2>
+        </div>
+        <label>Invitation delivery status
+          <select v-model="invitationFilter">
+            <option v-for="option in options" :key="option.value" :value="option.value">{{ option.label }}</option>
+          </select>
+        </label>
+      </div>
+      <p v-if="invitationStatus === 'pending'" class="public-state"><SspWheelLoader inline label="Loading invitation attempts…" /></p>
+      <div v-else-if="invitationStatus === 'error'" class="reservation-feedback is-error" role="alert">
+        Invitation delivery status unavailable. <button type="button" class="inventory-text-button" @click="refreshInvitations()">Retry</button>
+      </div>
+      <p v-else-if="!invitationData?.attempts.length" class="import-subtle" role="status">No invitation attempts match this filter.</p>
+      <div v-else class="reservation-table-wrap">
+        <table class="reservation-table">
+          <thead><tr><th scope="col">Status</th><th scope="col">Attempt</th><th scope="col">Requested</th><th scope="col">Brevo acceptance ID</th><th scope="col">Action</th></tr></thead>
+          <tbody>
+            <tr v-for="attempt in invitationData.attempts" :key="attempt.id">
+              <td><span class="reservation-status" :class="`is-${attempt.status}`">{{ attempt.status }}</span></td>
+              <td class="break-all">Invitation attempt<small>{{ attempt.id }}</small></td>
+              <td>{{ formatter.format(attempt.requestedAt) }}<small v-if="attempt.resolvedAt">Resolved {{ formatter.format(attempt.resolvedAt) }}</small><small v-else>Sri Lanka time</small></td>
+              <td class="break-all">{{ attempt.providerMessageId ?? 'None' }}</td>
+              <td>
+                <span v-if="attempt.retryAuthorized" class="import-subtle">Manual replacement authorized</span>
+                <button v-else-if="attempt.canAuthorize" type="button" class="inventory-secondary" :disabled="invitationSaving" @click="selectedInvitationAttempt = attempt.id">Reconcile and authorize replacement</button>
+                <span v-else class="sale-muted">None</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <form v-if="selectedInvitationAttempt" class="reservation-form import-form" @submit.prevent="authorizeInvitationRetry">
+        <div class="reservation-form-heading">
+          <p class="eyebrow">BREVO RECONCILIATION</p>
+          <h2>Invitation Brevo reconciliation</h2>
+        </div>
+        <p class="import-form-note break-all">Attempt {{ selectedInvitationAttempt }}</p>
+        <label>Brevo case or evidence reference
+          <input v-model="invitationEvidenceReference" maxlength="200" required>
+        </label>
+        <label>Reason
+          <textarea v-model="invitationReason" rows="3" maxlength="500" required />
+        </label>
+        <label class="email-delivery-confirm">
+          <input v-model="invitationConfirmedNotAccepted" type="checkbox" required>
+          I confirmed with Brevo that this attempt was not accepted.
+        </label>
+        <div class="reservation-detail-actions">
+          <button type="submit" class="primary-button" :disabled="invitationSaving || !invitationConfirmedNotAccepted">{{ invitationSaving ? 'Saving…' : 'Authorize replacement' }}</button>
+          <button type="button" class="inventory-text-button" :disabled="invitationSaving" @click="selectedInvitationAttempt = null">Cancel</button>
+        </div>
+      </form>
+      <p v-if="invitationFeedback" class="reservation-feedback" role="status">{{ invitationFeedback }}</p>
+      <nav v-if="invitationPage > 1 || invitationData?.hasNextPage" class="inventory-pagination" aria-label="Account invitations pages">
+        <button type="button" class="inventory-secondary" :disabled="invitationPage === 1" @click="invitationPage--">Previous</button>
+        <span>Page {{ invitationPage }}</span>
+        <button type="button" class="inventory-secondary" :disabled="!invitationData?.hasNextPage" @click="invitationPage++">Next</button>
+      </nav>
+    </section>
+    <section class="admin-panel email-delivery-panel" aria-labelledby="resets-heading">
+      <div class="email-delivery-head">
+        <div>
+          <p class="eyebrow">STAFF EMAIL</p>
+          <h2 id="resets-heading">Password resets</h2>
+        </div>
+        <label>Reset email delivery status
+          <select v-model="resetFilter">
+            <option v-for="option in options" :key="option.value" :value="option.value">{{ option.label }}</option>
+          </select>
+        </label>
+      </div>
+      <p v-if="resetStatus === 'pending'" class="public-state"><SspWheelLoader inline label="Loading reset attempts…" /></p>
+      <div v-else-if="resetStatus === 'error'" class="reservation-feedback is-error" role="alert">
+        Reset delivery status unavailable. <button type="button" class="inventory-text-button" @click="refreshResets()">Retry</button>
+      </div>
+      <p v-else-if="!resetData?.attempts.length" class="import-subtle" role="status">No reset attempts match this filter.</p>
+      <div v-else class="reservation-table-wrap">
+        <table class="reservation-table">
+          <thead><tr><th scope="col">Status</th><th scope="col">Attempt</th><th scope="col">Requested</th><th scope="col">Brevo acceptance ID</th><th scope="col">Action</th></tr></thead>
+          <tbody>
+            <tr v-for="attempt in resetData.attempts" :key="attempt.id">
+              <td><span class="reservation-status" :class="`is-${attempt.status}`">{{ attempt.status }}</span></td>
+              <td class="break-all">Reset attempt<small>{{ attempt.id }}</small></td>
+              <td>{{ formatter.format(attempt.requestedAt) }}<small v-if="attempt.resolvedAt">Resolved {{ formatter.format(attempt.resolvedAt) }}</small><small v-else>Sri Lanka time</small></td>
+              <td class="break-all">{{ attempt.providerMessageId ?? 'None' }}</td>
+              <td>
+                <span v-if="attempt.retryAuthorized" class="import-subtle">Later reset request authorized</span>
+                <button v-else-if="attempt.canAuthorize" type="button" class="inventory-secondary" :disabled="resetSaving" @click="selectedResetAttempt = attempt.id">Reconcile and authorize later request</button>
+                <span v-else class="sale-muted">None</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <form v-if="selectedResetAttempt" class="reservation-form import-form" @submit.prevent="authorizeResetRetry">
+        <div class="reservation-form-heading">
+          <p class="eyebrow">BREVO RECONCILIATION</p>
+          <h2>Reset email Brevo reconciliation</h2>
+        </div>
+        <p class="import-form-note break-all">Attempt {{ selectedResetAttempt }}</p>
+        <label>Brevo case or evidence reference
+          <input v-model="resetEvidenceReference" maxlength="200" required>
+        </label>
+        <label>Reason
+          <textarea v-model="resetReason" rows="3" maxlength="500" required />
+        </label>
+        <label class="email-delivery-confirm">
+          <input v-model="resetConfirmedNotAccepted" type="checkbox" required>
+          I confirmed with Brevo that this attempt was not accepted.
+        </label>
+        <div class="reservation-detail-actions">
+          <button type="submit" class="primary-button" :disabled="resetSaving || !resetConfirmedNotAccepted">{{ resetSaving ? 'Saving…' : 'Authorize later request' }}</button>
+          <button type="button" class="inventory-text-button" :disabled="resetSaving" @click="selectedResetAttempt = null">Cancel</button>
+        </div>
+      </form>
+      <p v-if="resetFeedback" class="reservation-feedback" role="status">{{ resetFeedback }}</p>
+      <nav v-if="resetPage > 1 || resetData?.hasNextPage" class="inventory-pagination" aria-label="Password resets pages">
+        <button type="button" class="inventory-secondary" :disabled="resetPage === 1" @click="resetPage--">Previous</button>
+        <span>Page {{ resetPage }}</span>
+        <button type="button" class="inventory-secondary" :disabled="!resetData?.hasNextPage" @click="resetPage++">Next</button>
+      </nav>
+    </section>
+  </main>
 </template>

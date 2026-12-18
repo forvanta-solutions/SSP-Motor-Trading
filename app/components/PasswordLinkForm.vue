@@ -65,42 +65,21 @@ async function submitPassword() {
 </script>
 
 <template>
-  <UCard class="mx-auto w-full max-w-md">
-    <template #header>
-      <h1 class="text-xl font-semibold">{{ title }}</h1>
-    </template>
-
-    <p v-if="completed" role="status">{{ successMessage }}</p>
-    <p v-else-if="!ready" role="status">{{ waitingMessage }}</p>
-    <p v-else-if="!token" role="status">{{ missingLinkMessage }}</p>
-
-    <form v-else class="space-y-4" @submit.prevent="submitPassword">
-      <UFormField label="New password" :hint="`At least ${minimumPasswordLength} characters`" required>
-        <UInput
-          v-model="password"
-          class="w-full"
-          type="password"
-          autocomplete="new-password"
-          :maxlength="128"
-          required
-        />
-      </UFormField>
-
-      <UFormField label="Confirm password" required>
-        <UInput
-          v-model="confirmation"
-          class="w-full"
-          type="password"
-          autocomplete="new-password"
-          :maxlength="128"
-          required
-        />
-      </UFormField>
-
-      <p v-if="errorMessage" class="text-error" role="alert">{{ errorMessage }}</p>
-      <UButton type="submit" :loading="submitting" :disabled="submitting">
-        {{ submitLabel }}
-      </UButton>
+  <V1AuthCard :title="title">
+    <p v-if="completed" class="account-reset-success" role="status">{{ successMessage }}</p>
+    <p v-else-if="!ready" class="description" role="status">{{ waitingMessage }}</p>
+    <p v-else-if="!token" class="description" role="status">{{ missingLinkMessage }}</p>
+    <form v-else class="login-form" @submit.prevent="submitPassword">
+      <label>
+        <span>New password <span class="login-optional">(at least {{ minimumPasswordLength }} characters)</span></span>
+        <input v-model="password" type="password" autocomplete="new-password" maxlength="128" required>
+      </label>
+      <label>Confirm password<input v-model="confirmation" type="password" autocomplete="new-password" maxlength="128" required></label>
+      <p v-if="errorMessage" class="form-error" role="alert">{{ errorMessage }}</p>
+      <button type="submit" :disabled="submitting">{{ submitting ? 'Saving…' : submitLabel }}</button>
     </form>
-  </UCard>
+    <template v-if="$slots.links" #links>
+      <slot name="links" />
+    </template>
+  </V1AuthCard>
 </template>
