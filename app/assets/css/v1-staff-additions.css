@@ -1,0 +1,52 @@
+/*
+ * Additions to the ported v1 staff styles.
+ * 1. v1 had no Tailwind preflight, so pages built in the v1 style (.v1-page)
+ *    get the browser defaults back for headings, paragraphs and lists.
+ * 2. A few pieces v2 has and v1 did not (period picker, comparison bars,
+ *    settlement panel), drawn with the same tokens as the v1 dashboard.
+ */
+@layer components {
+  .v1-page { line-height: normal; }
+  .v1-page :where(h1) { margin: .67em 0; font-size: 2em; font-weight: 700; }
+  .v1-page :where(h2) { margin: .83em 0; font-size: 1.5em; font-weight: 700; }
+  .v1-page :where(h3) { margin: 1em 0; font-size: 1.17em; font-weight: 700; }
+  .v1-page :where(h4) { margin: 1.33em 0; font-size: 1em; font-weight: 700; }
+  .v1-page :where(p) { margin: 1em 0; }
+  .v1-page :where(ul, ol) { margin: 1em 0; padding-left: 40px; }
+  .v1-page :where(ul) { list-style: disc; }
+  .v1-page :where(ol) { list-style: decimal; }
+  .v1-page :where(b, strong) { font-weight: 700; }
+
+  .v1-staff .role-welcome-side { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .7rem; }
+  .v1-staff .role-period { display: flex; align-items: center; gap: .45rem; color: #5c6670; font-size: .68rem; font-weight: 750; }
+  .v1-staff .role-period select { min-height: 2.1rem; padding: .3rem 1.9rem .3rem .6rem; border: 1px solid #d4d9de; border-radius: .4rem; color: #17191c; background: #fff; font: inherit; font-size: .74rem; font-weight: 700; appearance: auto; }
+  .v1-staff .role-period select:focus-visible { outline: none; border-color: #c9252d; box-shadow: 0 0 0 3px rgb(201 37 45 / 24%); }
+
+  .v1-staff .role-analytics-grid.is-two { grid-template-columns: minmax(0, 1.4fr) minmax(18rem, 1fr); }
+  .v1-staff .role-comparison-total { display: grid; gap: .15rem; margin: 1rem 0 .9rem; }
+  .v1-staff .role-comparison-total strong { color: #15191d; font-size: 2rem; line-height: 1; font-variant-numeric: tabular-nums; }
+  .v1-staff .role-comparison-total span { color: #5d6872; font-size: .68rem; }
+  .v1-staff .role-comparison-bars { display: grid; gap: .6rem; }
+  .v1-staff .role-comparison-bars > div { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr) 2.2rem; align-items: center; gap: .65rem; color: #394149; font-size: .72rem; }
+  .v1-staff .role-comparison-bars i { display: block; height: .55rem; overflow: hidden; border-radius: 999px; background: #edf0f2; }
+  .v1-staff .role-comparison-bars b { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #c8202a, #ef5158); }
+  .v1-staff .role-comparison-bars b.is-previous { background: #aeb6be; }
+  .v1-staff .role-comparison-bars strong { color: #171b1f; text-align: right; font-variant-numeric: tabular-nums; }
+
+  .v1-staff .role-money-list { display: grid; gap: 0; margin: .55rem 0 0; padding: 0; list-style: none; }
+  .v1-staff .role-money-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .1rem .6rem; padding: .55rem 0; border-top: 1px solid #e6e9ec; }
+  .v1-staff .role-money-list li span { color: #3d454c; font-size: .7rem; font-weight: 650; }
+  .v1-staff .role-money-list li strong { color: #15191d; font-size: .8rem; font-variant-numeric: tabular-nums; text-align: right; }
+  .v1-staff .role-money-list li small { grid-column: 1 / -1; color: #727a81; font-size: .62rem; }
+  .v1-staff .role-money-list li.is-alert strong { color: #b51f28; }
+  .v1-staff .role-panel-note { margin: .5rem 0 0; color: #727a81; font-size: .6rem; line-height: 1.4; }
+  .v1-staff .role-inline-retry { padding: 0; border: 0; color: #b51f28; background: none; font: inherit; font-weight: 750; cursor: pointer; text-decoration: underline; }
+
+  @media (max-width: 1100px) {
+    .v1-staff .role-analytics-grid.is-two { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (max-width: 600px) {
+    .v1-staff .role-welcome-side { justify-content: flex-start; }
+    .v1-staff .role-comparison-bars > div { grid-template-columns: 6.3rem minmax(0, 1fr) 1.8rem; font-size: .63rem; }
+  }
+}

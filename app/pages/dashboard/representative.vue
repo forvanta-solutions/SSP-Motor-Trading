@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { formatLkrForDisplay } from '../../../shared/money/lkr'
-import { dashboardPeriodOptions } from '../../../shared/validation/dashboard-period'
 
 definePageMeta({ layout: 'account', roles: ['representative'] })
 useSeoMeta({ title: 'Representative dashboard | SSP Motor Trading', robots: 'noindex, nofollow' })
@@ -17,46 +16,30 @@ const period = ref('30')
 const { data, status, refresh } = await useFetch<RepresentativeDashboard>('/api/dashboard/representative', {
   key: 'representative-own-dashboard', query: { days: period }, server: false,
 })
+
+const links = [
+  { title: 'My Commissions', description: 'Review your eligible entries and payouts', to: '/commissions/mine', icon: 'payment' },
+  { title: 'Leaderboard', description: 'See where you rank this period', to: '/commissions/leaderboard', icon: 'chart' },
+]
 </script>
 
 <template>
-  <UContainer class="max-w-screen-2xl space-y-9 py-6 sm:py-9">
-    <div class="text-sm text-muted">Overview <span class="px-2">/</span> My dashboard</div>
-    <div class="flex flex-wrap items-end justify-between gap-5">
-      <div class="space-y-2">
-        <h1 class="text-3xl font-semibold tracking-tight sm:text-4xl">My dashboard</h1>
-        <p class="text-muted">Your assigned sales and earned commission.</p>
-      </div>
-      <UFormField label="Comparison period" class="w-full sm:w-44">
-        <USelect v-model="period" :items="dashboardPeriodOptions" class="w-full" />
-      </UFormField>
-    </div>
-    <SspWheelLoader v-if="status === 'pending'" inline label="Loading your summary…" />
-    <div v-else-if="status === 'error'" role="alert" class="space-y-3">
-      <p>Your summary is unavailable. Check your session and try again.</p>
-      <UButton variant="outline" @click="refresh()">Retry</UButton>
+  <main class="v1-page role-dashboard" aria-labelledby="role-dashboard-title">
+    <V1DashboardIntro v-model:period="period" eyebrow="REPRESENTATIVE WORKSPACE" title="Representative Dashboard" subtitle="Track your assigned sales and commission entries in one place." chip="Private representative account" />
+    <div v-if="status === 'pending'" class="role-dashboard-skeleton" role="status"><SspWheelLoader inline label="Loading live dashboard data…" /></div>
+    <div v-else-if="status === 'error'" class="role-dashboard-error" role="alert">
+      <div><strong>Dashboard data could not be loaded</strong><span>Check your session and try again.</span></div>
+      <button type="button" @click="refresh()">Retry</button>
     </div>
     <template v-else-if="data">
-      <section class="space-y-4" aria-labelledby="representative-summary">
-        <h2 id="representative-summary" class="text-xl font-semibold">My activity</h2>
-        <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <UCard><p class="text-sm text-muted">Assigned sales</p><p class="mt-2 text-3xl font-semibold tabular-nums text-primary">{{ data.assignedSales }}</p></UCard>
-          <UCard><p class="text-sm text-muted">Completed handovers</p><p class="mt-2 text-3xl font-semibold tabular-nums text-primary">{{ data.completedHandovers }}</p></UCard>
-          <UCard>
-            <p class="text-sm text-muted">Corrected earned commission</p>
-            <p class="mt-2 text-2xl font-semibold tabular-nums text-primary">LKR {{ formatLkrForDisplay(BigInt(data.correctedEarnedCommissionMinor)) }}</p>
-          </UCard>
-          <UCard><p class="text-sm text-muted">Leaderboard rank</p><p class="mt-2 text-3xl font-semibold tabular-nums text-primary">{{ data.leaderboardRank ?? '—' }}</p></UCard>
-        </div>
-      </section>
-      <DashboardPeriodComparison
-        heading="Completed handovers" :period-days="Number(period)"
-        :current="data.handoverComparison.currentPeriod"
-        :previous="data.handoverComparison.previousPeriod" />
-      <div class="flex flex-wrap gap-3">
-        <UButton to="/commissions/mine" variant="outline">My commissions</UButton>
-        <UButton to="/commissions/leaderboard" variant="outline">Leaderboard</UButton>
+      <div class="role-kpi-grid role-kpi-grid-four">
+        <V1Kpi label="Assigned Sales" :value="data.assignedSales" detail="Assigned to your profile" icon="tag" accent />
+        <V1Kpi label="Completed Handovers" :value="data.completedHandovers" detail="Finalized deliveries" icon="handover" />
+        <V1Kpi label="Earned Commission" :value="`LKR ${formatLkrForDisplay(BigInt(data.correctedEarnedCommissionMinor))}`" detail="After corrections" icon="payment" />
+        <V1Kpi label="Leaderboard Rank" :value="data.leaderboardRank ?? '—'" detail="Among representatives" icon="chart" />
       </div>
+      <V1Comparison eyebrow="DELIVERY OPERATIONS" heading="Completed Handovers" :period-days="Number(period)" :current="data.handoverComparison.currentPeriod" :previous="data.handoverComparison.previousPeriod" to="/commissions/mine" link-label="My commissions" />
+      <V1QuickLinks :links="links" />
     </template>
-  </UContainer>
+  </main>
 </template>

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import '~/assets/css/v1-staff.css'
+import '~/assets/css/v1-staff-additions.css'
 
 type MenuItem = { label: string, to: string }
 
