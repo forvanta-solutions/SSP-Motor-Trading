@@ -32,6 +32,7 @@
   "auth/totp/enrollment-start.post.ts": "totp-enrollment-token",
   "commissions/leaderboard.get.ts": "roles:ceo,manager,representative",
   "commissions/mine.get.ts": "roles:representative",
+  "commissions/payouts.get.ts": "roles:ceo,manager",
   "commissions/policies/index.get.ts": "roles:ceo",
   "commissions/policies/index.post.ts": "roles:ceo",
   "commissions/recoveries/[recoveryId]/repayments/[repaymentId]/decision.post.ts": "roles:ceo",
