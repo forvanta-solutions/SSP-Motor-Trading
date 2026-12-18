@@ -1,12 +1,12 @@
 import { sql } from 'drizzle-orm'
 import type { drizzle } from 'drizzle-orm/d1'
 import { users } from '../../../database/schema/users'
-import { verifyPassword } from './password'
+import { passwordHashIterations, verifyPassword } from './password'
 
 type Database = ReturnType<typeof drizzle>
 
 // A valid hash record for doing comparable work when no usable account exists.
-const dummyHash = `pbkdf2-sha256-v3$${'0'.repeat(32)}$${'0'.repeat(64)}`
+const dummyHash = `pbkdf2-sha256-v3$${passwordHashIterations}$${'0'.repeat(32)}$${'0'.repeat(64)}`
 
 /** Server-only credential snapshot for guarded authentication writes. */
 export async function verifyLoginCredentials(
