@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatLkrMinorUnits } from '../../../shared/money/lkr'
+import { formatLkrForDisplay } from '../../../shared/money/lkr'
 import { linkedImportSaleLookupSchema } from '../../../shared/validation/sale'
 
 definePageMeta({ layout: 'account' })
@@ -94,7 +94,7 @@ async function createDraft() {
         <UButton type="submit" :disabled="saving || candidatesStatus === 'pending'">Search</UButton>
         <UButton v-if="search" type="button" variant="ghost" @click="searchInput = ''; applySearch()">Clear</UButton>
       </form>
-      <p v-if="candidatesStatus === 'pending' || candidatesStatus === 'idle'" role="status">Loading customer imports…</p>
+      <SspWheelLoader v-if="candidatesStatus === 'pending' || candidatesStatus === 'idle'" inline label="Loading customer imports…" />
       <p v-else-if="candidatesError" role="alert">Customer imports could not be loaded. Check your session and permissions.</p>
       <template v-else-if="candidates">
         <p v-if="!candidates.imports.length" role="status">No customer imports match this page or search.</p>
@@ -123,7 +123,7 @@ async function createDraft() {
       <p v-if="validationError" role="alert" class="text-error">{{ validationError }}</p>
       <p v-if="notice" role="status">{{ notice }}</p>
       <p v-if="saveError" role="alert" class="text-error">{{ saveError }}</p>
-      <p v-if="status === 'pending'" role="status">Loading customer import…</p>
+      <SspWheelLoader v-if="status === 'pending'" inline label="Loading customer import…" />
       <p v-else-if="error" role="alert" class="text-error">
         {{ error.statusCode === 404 ? 'No purchased customer import with an approved final price matches that reference.' : 'Could not load the import. Check your session and try again.' }}
       </p>
@@ -133,10 +133,10 @@ async function createDraft() {
           <p class="text-sm">{{ order.customerName }} · {{ order.customerReference }} · {{ order.vehicleReference }}</p>
         </template>
         <dl class="grid gap-3 sm:grid-cols-2">
-          <div><dt>Approved final price</dt><dd>LKR {{ formatLkrMinorUnits(order.finalPriceMinor) }}</dd></div>
-          <div><dt>Agreed advance</dt><dd>LKR {{ formatLkrMinorUnits(order.advanceMinor) }}</dd></div>
-          <div><dt>Agreed down payment</dt><dd>LKR {{ formatLkrMinorUnits(order.downPaymentMinor) }}</dd></div>
-          <div><dt>Planned final balance</dt><dd>LKR {{ formatLkrMinorUnits(order.plannedFinalMinor) }} · {{ settlementLabels[order.finalSettlementSource] }}</dd></div>
+          <div><dt>Approved final price</dt><dd>LKR {{ formatLkrForDisplay(order.finalPriceMinor) }}</dd></div>
+          <div><dt>Agreed advance</dt><dd>LKR {{ formatLkrForDisplay(order.advanceMinor) }}</dd></div>
+          <div><dt>Agreed down payment</dt><dd>LKR {{ formatLkrForDisplay(order.downPaymentMinor) }}</dd></div>
+          <div><dt>Planned final balance</dt><dd>LKR {{ formatLkrForDisplay(order.plannedFinalMinor) }} · {{ settlementLabels[order.finalSettlementSource] }}</dd></div>
         </dl>
         <template #footer>
           <UButton v-if="order.saleId" :to="`/sales/${order.saleId}`" variant="outline">

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatLkrMinorUnits } from '../../../shared/money/lkr'
+import { formatLkrMinorUnits, formatLkrForDisplay } from '../../../shared/money/lkr'
 import { businessTimeZone } from '../../../shared/time/colombo'
 import { companyStockImportListStatuses, decideImportOrderSchema } from '../../../shared/validation/vehicle-import'
 
@@ -422,7 +422,7 @@ const decisionDateFormatter = new Intl.DateTimeFormat('en-GB', {
     <UFormField v-if="data && !error" label="Filter by status">
       <USelect v-model="statusFilter" :items="statusOptions" :disabled="status === 'pending' || hasOpenForm" />
     </UFormField>
-    <p v-if="status === 'idle' || status === 'pending'" role="status">Loading imports…</p>
+    <SspWheelLoader v-if="status === 'idle' || status === 'pending'" inline label="Loading imports…" />
     <div v-else-if="error" class="space-y-3">
       <p role="alert">Imports could not be loaded. Check your session and permissions.</p>
       <UButton v-if="error.statusCode === 401" to="/sign-in">Sign in</UButton>
@@ -492,7 +492,7 @@ const decisionDateFormatter = new Intl.DateTimeFormat('en-GB', {
             Customer tracking revoked on {{ decisionDateFormatter.format(draft.trackingRevokedAt) }}
           </p>
           <p v-if="session?.role === 'ceo' && draft.finalPriceMinor !== null" class="text-sm">
-            Approved final price LKR {{ formatLkrMinorUnits(draft.finalPriceMinor) }}
+            Approved final price LKR {{ formatLkrForDisplay(draft.finalPriceMinor) }}
           </p>
           <UButton
             v-if="session?.role === 'ceo' && draft.status === 'draft'"

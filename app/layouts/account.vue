@@ -39,7 +39,7 @@ async function signOut() {
 </script>
 
 <template>
-  <div class="min-h-screen bg-default lg:flex">
+  <div class="ssp-app min-h-screen bg-ssp-paper lg:flex">
     <CeoNavigation
       v-if="session?.role === 'ceo'"
       :unread="unread?.unread"

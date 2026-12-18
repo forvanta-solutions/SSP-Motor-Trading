@@ -71,7 +71,7 @@ async function appendNote() {
         <p v-if="errorMessage" role="alert" class="text-error">{{ errorMessage }}</p>
         <p v-if="message" role="status">{{ message }}</p>
       </form>
-      <p v-if="status === 'idle' || status === 'pending'" role="status">Loading contact history…</p>
+      <SspWheelLoader v-if="status === 'idle' || status === 'pending'" inline label="Loading contact history…" />
       <div v-else-if="status === 'error'" class="space-y-2">
         <p role="alert">Could not load contact history.</p>
         <UButton variant="outline" @click="refresh()">Try again</UButton>

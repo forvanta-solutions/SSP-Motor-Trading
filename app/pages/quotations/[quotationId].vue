@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatLkrMinorUnits } from '../../../shared/money/lkr'
+import { formatLkrForDisplay } from '../../../shared/money/lkr'
 import { businessTimeZone } from '../../../shared/time/colombo'
 import { cancelQuotationSchema, decideQuotationSchema } from '../../../shared/validation/quotation'
 
@@ -134,7 +134,7 @@ async function submitDecision() {
     <UButton to="/quotations" color="neutral" variant="ghost">Back to quotations</UButton>
     <p v-if="notice" role="status">{{ notice }}</p>
     <p v-if="snapshotError" role="alert" class="text-error">{{ snapshotError }}</p>
-    <p v-if="status === 'idle' || status === 'pending'" role="status">Loading quotation…</p>
+    <SspWheelLoader v-if="status === 'idle' || status === 'pending'" inline label="Loading quotation…" />
     <div v-else-if="error" class="space-y-3">
       <p role="alert" class="text-error">Quotation unavailable. Check the reference and your permissions.</p>
       <UButton v-if="selectedRevision !== undefined" variant="outline" @click="viewRevision()">View latest revision</UButton>
@@ -155,11 +155,11 @@ async function submitDecision() {
             <dt class="font-medium">{{ quote.vehicleReference ? 'Vehicle' : 'Vehicle requirements' }}</dt>
             <dd class="whitespace-pre-wrap break-words">{{ quote.vehicleReference || quote.vehicleRequirements }}</dd>
           </div>
-          <div><dt class="font-medium">Quoted price</dt><dd>LKR {{ formatLkrMinorUnits(quote.quotedPriceMinor) }} ({{ quote.priceBasis }})</dd></div>
+          <div><dt class="font-medium">Quoted price</dt><dd>LKR {{ formatLkrForDisplay(quote.quotedPriceMinor) }} ({{ quote.priceBasis }})</dd></div>
           <div><dt class="font-medium">Valid through</dt><dd>{{ dateFormatter.format(quote.expiresAt - 1) }} (Sri Lanka date)</dd></div>
-          <div v-if="quote.type === 'import'"><dt class="font-medium">Advance</dt><dd>LKR {{ formatLkrMinorUnits(quote.advanceMinor) }}</dd></div>
-          <div><dt class="font-medium">Down payment</dt><dd>LKR {{ formatLkrMinorUnits(quote.downPaymentMinor) }} · {{ quote.downPaymentTiming }}</dd></div>
-          <div><dt class="font-medium">Planned final balance</dt><dd>LKR {{ formatLkrMinorUnits(quote.finalBalanceMinor) }} · {{ settlementLabels[quote.finalSettlementSource] }}</dd></div>
+          <div v-if="quote.type === 'import'"><dt class="font-medium">Advance</dt><dd>LKR {{ formatLkrForDisplay(quote.advanceMinor) }}</dd></div>
+          <div><dt class="font-medium">Down payment</dt><dd>LKR {{ formatLkrForDisplay(quote.downPaymentMinor) }} · {{ quote.downPaymentTiming }}</dd></div>
+          <div><dt class="font-medium">Planned final balance</dt><dd>LKR {{ formatLkrForDisplay(quote.finalBalanceMinor) }} · {{ settlementLabels[quote.finalSettlementSource] }}</dd></div>
           <div v-if="quote.warranty"><dt class="font-medium">Warranty</dt><dd class="whitespace-pre-wrap break-words">{{ quote.warranty }}</dd></div>
           <div v-if="quote.deliveryEstimate"><dt class="font-medium">Delivery estimate</dt><dd class="whitespace-pre-wrap break-words">{{ quote.deliveryEstimate }}</dd></div>
           <div v-if="quote.terms" class="sm:col-span-2"><dt class="font-medium">Terms</dt><dd class="whitespace-pre-wrap break-words">{{ quote.terms }}</dd></div>

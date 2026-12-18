@@ -61,7 +61,7 @@ const validityFormatter = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium'
     <UFormField v-if="data && !error" label="Quotation status">
       <USelect v-model="statusFilter" :items="statusOptions" :disabled="status === 'pending'" />
     </UFormField>
-    <p v-if="status === 'idle' || status === 'pending'" role="status">Loading quotations…</p>
+    <SspWheelLoader v-if="status === 'idle' || status === 'pending'" inline label="Loading quotations…" />
     <div v-else-if="error" class="space-y-3">
       <p role="alert">Quotations could not be loaded. Check your session and permissions.</p>
       <UButton v-if="error.statusCode === 401" to="/sign-in">Sign in</UButton>

@@ -44,7 +44,7 @@ const activityCards = computed(() => data.value ? [
         </UFormField>
       </div>
     </div>
-    <p v-if="status === 'pending'" role="status">Loading Manager summary…</p>
+    <SspWheelLoader v-if="status === 'pending'" inline label="Loading Manager summary…" />
     <div v-else-if="status === 'error'" role="alert" class="space-y-3">
       <p>Manager summary unavailable. Check your session and try again.</p>
       <UButton variant="outline" @click="refresh()">Retry</UButton>

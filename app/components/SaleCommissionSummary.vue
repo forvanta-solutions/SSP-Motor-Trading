@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatLkrMinorUnits } from '../../shared/money/lkr'
+import { formatLkrForDisplay } from '../../shared/money/lkr'
 import { formatColomboDateInput } from '../../shared/time/colombo'
 
 const props = defineProps<{ saleId: string }>()
@@ -127,15 +127,15 @@ async function decidePayout() {
 <template>
   <UCard>
     <template #header><h2 class="font-semibold">Representative commission</h2></template>
-    <p v-if="status === 'pending'" role="status">Loading commission…</p>
+    <SspWheelLoader v-if="status === 'pending'" inline label="Loading commission…" />
     <p v-else-if="status === 'error'" role="alert">
       Commission could not be loaded. <UButton variant="link" @click="refresh()">Retry</UButton>
     </p>
     <div v-else-if="data" class="space-y-1">
       <p>{{ data.representativeName }} · Policy version {{ data.policyVersion }}</p>
-      <p class="font-medium">LKR {{ formatLkrMinorUnits(data.amountMinor) }}</p>
+      <p class="font-medium">LKR {{ formatLkrForDisplay(data.amountMinor) }}</p>
       <p class="capitalize">{{ data.status.replaceAll('_', ' ') }}</p>
-      <p v-if="data.approvedAmountMinor !== null">Approved payout LKR {{ formatLkrMinorUnits(data.approvedAmountMinor) }}</p>
+      <p v-if="data.approvedAmountMinor !== null">Approved payout LKR {{ formatLkrForDisplay(data.approvedAmountMinor) }}</p>
       <UButton
         v-if="data.status === 'earned' && data.approvedAmountMinor === null && session?.role === 'ceo'"
         type="button" :loading="approvingPayout" @click="approvePayout">Approve full payout</UButton>
@@ -167,7 +167,7 @@ async function decidePayout() {
       <div v-if="payoutHistory?.payouts.length" class="space-y-3 pt-3">
         <h3 class="font-medium">Payout history</h3>
         <div v-for="payout in payoutHistory.payouts" :key="payout.id" class="space-y-2 border-t border-default pt-2">
-          <p>{{ payout.reference }} · LKR {{ formatLkrMinorUnits(payout.amountMinor) }} · {{ payout.status }}</p>
+          <p>{{ payout.reference }} · LKR {{ formatLkrForDisplay(payout.amountMinor) }} · {{ payout.status }}</p>
           <UButton
             v-if="session?.role === 'ceo' || session?.role === 'manager'"
             :to="`/api/sales/${saleId}/commission/payouts/${payout.id}/evidence`" target="_blank" variant="link">

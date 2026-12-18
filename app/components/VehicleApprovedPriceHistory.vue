@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatLkrMinorUnits } from '../../shared/money/lkr'
+import { formatLkrForDisplay } from '../../shared/money/lkr'
 import { businessTimeZone } from '../../shared/time/colombo'
 
 const props = defineProps<{ vehicleId: string, version: number }>()
@@ -23,13 +23,13 @@ watch(() => props.version, () => {
     <template #header>
       <h2 class="text-lg font-semibold">Approved price history</h2>
     </template>
-    <p v-if="status === 'idle' || status === 'pending'" role="status">Loading price history…</p>
+    <SspWheelLoader v-if="status === 'idle' || status === 'pending'" inline label="Loading price history…" />
     <p v-else-if="status === 'error'" role="alert">Could not load price history.</p>
     <template v-else-if="data">
       <p v-if="!data.prices.length">No approved prices on this page.</p>
       <ul v-else class="divide-y divide-default">
         <li v-for="price in data.prices" :key="price.id" class="space-y-1 py-3">
-          <p class="font-medium">LKR {{ formatLkrMinorUnits(price.amountMinor) }}</p>
+          <p class="font-medium">LKR {{ formatLkrForDisplay(price.amountMinor) }}</p>
           <p class="text-sm">{{ price.approverName }} · {{ dateFormatter.format(price.approvedAt) }}</p>
           <p class="whitespace-pre-wrap break-words">{{ price.reason }}</p>
         </li>

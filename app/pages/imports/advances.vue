@@ -32,7 +32,7 @@ function applySearch() {
         </UFormField>
         <UButton type="submit">Search</UButton>
       </form>
-      <p v-if="status === 'pending'" role="status">Loading imports…</p>
+      <SspWheelLoader v-if="status === 'pending'" inline label="Loading imports…" />
       <p v-else-if="status === 'error'" role="alert">Import payments are unavailable. Check your session.</p>
       <template v-else-if="data">
         <p v-if="!data.imports.length" role="status">No customer-specific imports match.</p>

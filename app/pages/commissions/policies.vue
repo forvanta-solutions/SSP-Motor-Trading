@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatLkrMinorUnits, parseLkrMinorUnits } from '../../../shared/money/lkr'
+import { formatLkrMinorUnits, parseLkrMinorUnits, formatLkrForDisplay } from '../../../shared/money/lkr'
 import { commissionPolicySchema } from '../../../shared/validation/commission-policy'
 
 definePageMeta({ layout: 'account' })
@@ -96,7 +96,7 @@ async function save() {
         <p class="font-medium">Version {{ policy.version }} · Effective {{ policy.effectiveDate }}</p>
         <ul class="mt-2 space-y-1 text-sm">
           <li v-for="(bracket, index) in policy.brackets" :key="index">
-            LKR {{ formatLkrMinorUnits(bracket.minPriceMinor) }} to
+            LKR {{ formatLkrForDisplay(bracket.minPriceMinor) }} to
             {{ bracket.maxPriceMinor === null ? 'above' : `LKR ${formatLkrMinorUnits(bracket.maxPriceMinor)}` }}
             at {{ (bracket.ratePartsPerMillion / 10_000).toFixed(4) }}%
           </li>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatLkrMinorUnits } from '../../shared/money/lkr'
+import { formatLkrMinorUnits, formatLkrForDisplay } from '../../shared/money/lkr'
 import { businessTimeZone, formatColomboDateInput } from '../../shared/time/colombo'
 import { createCashImportAdvanceSchema, createCashImportDownPaymentSchema, createNonCashImportPaymentSchema, decideImportPaymentSchema, importAdvanceLookupSchema } from '../../shared/validation/import-advance-payment'
 
@@ -259,7 +259,7 @@ const dateFormatter = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', ti
         <UButton type="submit" :loading="status === 'pending'" :disabled="status === 'pending' || activeForm">{{ embedded ? 'View stage' : 'Find import' }}</UButton>
       </form>
       <p v-if="notice" role="status">{{ notice }}</p>
-      <p v-if="status === 'pending'" role="status">Loading import payments…</p>
+      <SspWheelLoader v-if="status === 'pending'" inline label="Loading import payments…" />
       <p v-else-if="reference && error" role="alert" class="text-error">
         {{ error.statusCode === 404 ? 'No confirmed or purchased customer import matches that reference.' : 'Could not load payments. Check your session and try again.' }}
       </p>
@@ -273,10 +273,10 @@ const dateFormatter = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', ti
             <a :href="`/api/imports/${data.import.id}/payment-statement.pdf`" download class="text-primary underline">Download payment statement preview</a>
           </template>
           <dl class="grid gap-3 sm:grid-cols-2">
-            <div><dt>Agreed {{ stageLabel }}</dt><dd>LKR {{ formatLkrMinorUnits(data.import.requiredMinor) }}</dd></div>
-            <div><dt>Net verified</dt><dd>LKR {{ formatLkrMinorUnits(data.import.verifiedMinor) }}</dd></div>
-            <div><dt>Pending</dt><dd>LKR {{ formatLkrMinorUnits(data.import.pendingMinor) }}</dd></div>
-            <div><dt>Remaining to verify</dt><dd>LKR {{ formatLkrMinorUnits(data.import.remainingMinor) }}</dd></div>
+            <div><dt>Agreed {{ stageLabel }}</dt><dd>LKR {{ formatLkrForDisplay(data.import.requiredMinor) }}</dd></div>
+            <div><dt>Net verified</dt><dd>LKR {{ formatLkrForDisplay(data.import.verifiedMinor) }}</dd></div>
+            <div><dt>Pending</dt><dd>LKR {{ formatLkrForDisplay(data.import.pendingMinor) }}</dd></div>
+            <div><dt>Remaining to verify</dt><dd>LKR {{ formatLkrForDisplay(data.import.remainingMinor) }}</dd></div>
           </dl>
         </UCard>
         <UButton v-if="canCollect && availableMinor > 0" :disabled="activeForm || saving" @click="openPaymentForm">
@@ -315,7 +315,7 @@ const dateFormatter = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', ti
             <UButton v-if="!needsReload" type="submit" :loading="saving" :disabled="saving">Save pending payment</UButton>
           </form>
           <form v-else-if="decisionDraft" class="space-y-4" @submit.prevent="decidePayment">
-            <p>LKR {{ formatLkrMinorUnits(decisionDraft.payment.amountMinor) }}</p>
+            <p>LKR {{ formatLkrForDisplay(decisionDraft.payment.amountMinor) }}</p>
             <fieldset class="space-y-4" :disabled="saving || needsReload">
               <UFormField label="Decision" required>
                 <USelect v-model="decisionDraft.decision" :items="canVerify ? decisionOptions : decisionOptions.filter(option => option.value === 'reject')" />
@@ -343,7 +343,7 @@ const dateFormatter = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', ti
               <p v-if="payment.receiptReference" class="text-sm">Receipt {{ payment.receiptReference }}</p>
             </div>
             <div class="text-sm">
-              <p>LKR {{ formatLkrMinorUnits(payment.amountMinor) }} · {{ methodLabels[payment.method] }}</p>
+              <p>LKR {{ formatLkrForDisplay(payment.amountMinor) }} · {{ methodLabels[payment.method] }}</p>
               <p>{{ dateFormatter.format(payment.paidAt) }} (Sri Lanka date)</p>
               <p v-if="payment.chequeClearedAt !== null">Cheque cleared {{ dateFormatter.format(payment.chequeClearedAt) }}</p>
               <a v-if="payment.hasEvidence" :href="`/api/imports/${data.import.id}/payments/${payment.id}/evidence`" download class="text-primary underline">Download evidence</a>

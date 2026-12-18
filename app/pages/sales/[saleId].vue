@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatLkrMinorUnits } from '../../../shared/money/lkr'
+import { formatLkrForDisplay } from '../../../shared/money/lkr'
 import { businessTimeZone, formatColomboDateInput } from '../../../shared/time/colombo'
 import { cancelSaleDraftSchema, decideSaleDraftSchema } from '../../../shared/validation/sale'
 
@@ -274,7 +274,7 @@ async function finalizeCancellation() {
   <main class="mx-auto max-w-3xl space-y-5 px-4 py-10">
     <UButton to="/sales" color="neutral" variant="ghost">Back to sales</UButton>
     <p v-if="notice" role="status">{{ notice }}</p>
-    <p v-if="(status === 'idle' || status === 'pending') && !sale" role="status">Loading sale…</p>
+    <SspWheelLoader v-if="(status === 'idle' || status === 'pending') && !sale" inline label="Loading sale…" />
     <p v-else-if="error" role="alert" class="text-error">Sale unavailable. Check the reference and your permissions.</p>
     <template v-else-if="sale">
       <UCard>
@@ -287,13 +287,13 @@ async function finalizeCancellation() {
         <dl class="grid gap-4 sm:grid-cols-2">
           <div><dt class="font-medium">Customer</dt><dd>{{ sale.customerName }} · {{ sale.customerReference }}</dd></div>
           <div><dt class="font-medium">Vehicle</dt><dd>{{ sale.vehicleMake }} {{ sale.vehicleModel }} · {{ sale.vehicleReference }}</dd></div>
-          <div><dt class="font-medium">{{ sale.importReference ? 'Approved import price' : 'Approved vehicle price basis' }}</dt><dd>LKR {{ formatLkrMinorUnits(sale.approvedPriceBasisMinor) }}</dd></div>
+          <div><dt class="font-medium">{{ sale.importReference ? 'Approved import price' : 'Approved vehicle price basis' }}</dt><dd>LKR {{ formatLkrForDisplay(sale.approvedPriceBasisMinor) }}</dd></div>
           <div v-if="sale.importReference"><dt class="font-medium">Linked import</dt><dd>{{ sale.importReference }}</dd></div>
-          <div><dt class="font-medium">{{ sale.invoice ? 'Confirmed selling price' : 'Proposed selling price' }}</dt><dd>LKR {{ formatLkrMinorUnits(sale.sellingPriceMinor) }}</dd></div>
+          <div><dt class="font-medium">{{ sale.invoice ? 'Confirmed selling price' : 'Proposed selling price' }}</dt><dd>LKR {{ formatLkrForDisplay(sale.sellingPriceMinor) }}</dd></div>
           <template v-if="!sale.paymentTargets">
-            <div><dt class="font-medium">Down payment</dt><dd>LKR {{ formatLkrMinorUnits(sale.downPaymentMinor) }}</dd></div>
-            <div v-if="sale.importReference"><dt class="font-medium">Agreed advance</dt><dd>LKR {{ formatLkrMinorUnits(sale.advanceMinor) }}</dd></div>
-            <div><dt class="font-medium">Planned final balance</dt><dd>LKR {{ formatLkrMinorUnits(sale.finalBalanceMinor) }} · {{ settlementLabels[sale.finalSettlementSource] }}</dd></div>
+            <div><dt class="font-medium">Down payment</dt><dd>LKR {{ formatLkrForDisplay(sale.downPaymentMinor) }}</dd></div>
+            <div v-if="sale.importReference"><dt class="font-medium">Agreed advance</dt><dd>LKR {{ formatLkrForDisplay(sale.advanceMinor) }}</dd></div>
+            <div><dt class="font-medium">Planned final balance</dt><dd>LKR {{ formatLkrForDisplay(sale.finalBalanceMinor) }} · {{ settlementLabels[sale.finalSettlementSource] }}</dd></div>
           </template>
           <div><dt class="font-medium">Created by role</dt><dd>{{ roleLabels[sale.createdByRole] }}</dd></div>
           <div v-if="!sale.invoice"><dt class="font-medium">Draft expiry</dt><dd>{{ sale.expiresAt === null ? 'No expiry for linked import' : `${dateFormatter.format(sale.expiresAt)} (Sri Lanka time)` }}</dd></div>
@@ -324,38 +324,38 @@ async function finalizeCancellation() {
         <dl class="grid gap-4 sm:grid-cols-2">
           <div v-if="sale.paymentTargets.advance.targetMinor > 0">
             <dt class="font-medium">Advance target</dt>
-            <dd>LKR {{ formatLkrMinorUnits(sale.paymentTargets.advance.targetMinor) }}</dd>
-            <dd class="text-sm">LKR {{ formatLkrMinorUnits(sale.verifiedPaymentTotals.advanceMinor) }} net verified</dd>
+            <dd>LKR {{ formatLkrForDisplay(sale.paymentTargets.advance.targetMinor) }}</dd>
+            <dd class="text-sm">LKR {{ formatLkrForDisplay(sale.verifiedPaymentTotals.advanceMinor) }} net verified</dd>
           </div>
           <div>
             <dt class="font-medium">Down payment target</dt>
-            <dd>LKR {{ formatLkrMinorUnits(sale.paymentTargets.downPayment.targetMinor) }}</dd>
-            <dd class="text-sm">LKR {{ formatLkrMinorUnits(sale.verifiedPaymentTotals.downPaymentMinor) }} net verified</dd>
+            <dd>LKR {{ formatLkrForDisplay(sale.paymentTargets.downPayment.targetMinor) }}</dd>
+            <dd class="text-sm">LKR {{ formatLkrForDisplay(sale.verifiedPaymentTotals.downPaymentMinor) }} net verified</dd>
           </div>
           <div>
             <dt class="font-medium">Final payment target</dt>
-            <dd>LKR {{ formatLkrMinorUnits(sale.paymentTargets.finalBalance.targetMinor) }} · {{ settlementLabels[sale.finalSettlementSource] }}</dd>
-            <dd class="text-sm">LKR {{ formatLkrMinorUnits(sale.verifiedPaymentTotals.finalBalanceMinor) }} net verified</dd>
+            <dd>LKR {{ formatLkrForDisplay(sale.paymentTargets.finalBalance.targetMinor) }} · {{ settlementLabels[sale.finalSettlementSource] }}</dd>
+            <dd class="text-sm">LKR {{ formatLkrForDisplay(sale.verifiedPaymentTotals.finalBalanceMinor) }} net verified</dd>
           </div>
           <div>
             <dt class="font-medium">Gross verified payments</dt>
-            <dd>LKR {{ formatLkrMinorUnits(BigInt(sale.verifiedPaymentTotals.grossMinor)) }}</dd>
+            <dd>LKR {{ formatLkrForDisplay(BigInt(sale.verifiedPaymentTotals.grossMinor)) }}</dd>
           </div>
           <div>
             <dt class="font-medium">Verified refunds</dt>
-            <dd>LKR {{ formatLkrMinorUnits(BigInt(sale.verifiedPaymentTotals.refundMinor)) }}</dd>
+            <dd>LKR {{ formatLkrForDisplay(BigInt(sale.verifiedPaymentTotals.refundMinor)) }}</dd>
           </div>
           <div v-if="sale.verifiedPaymentTotals.correctionReductionMinor !== '0'">
             <dt class="font-medium">Corrections and reversals</dt>
-            <dd>LKR {{ formatLkrMinorUnits(BigInt(sale.verifiedPaymentTotals.correctionReductionMinor)) }} deducted</dd>
+            <dd>LKR {{ formatLkrForDisplay(BigInt(sale.verifiedPaymentTotals.correctionReductionMinor)) }} deducted</dd>
           </div>
           <div>
             <dt class="font-medium">Net verified receipts</dt>
-            <dd>LKR {{ formatLkrMinorUnits(sale.verifiedPaymentTotals.totalMinor) }}</dd>
+            <dd>LKR {{ formatLkrForDisplay(sale.verifiedPaymentTotals.totalMinor) }}</dd>
           </div>
           <div v-if="sale.status !== 'cancelled'">
             <dt class="font-medium">{{ sale.verifiedPaymentTotals.totalMinor > sale.sellingPriceMinor ? 'Excess verified funds' : 'Outstanding balance' }}</dt>
-            <dd>LKR {{ formatLkrMinorUnits(Math.abs(sale.sellingPriceMinor - sale.verifiedPaymentTotals.totalMinor)) }}</dd>
+            <dd>LKR {{ formatLkrForDisplay(Math.abs(sale.sellingPriceMinor - sale.verifiedPaymentTotals.totalMinor)) }}</dd>
           </div>
         </dl>
       </UCard>
@@ -381,7 +381,7 @@ async function finalizeCancellation() {
         <template v-if="sale.invoice">
           <p>{{ sale.invoice.reference }} · Version {{ sale.invoice.version }}</p>
           <p>Issued {{ dateFormatter.format(sale.invoice.issuedAt) }} (Sri Lanka time)</p>
-          <p>Invoice total LKR {{ formatLkrMinorUnits(sale.invoice.sellingPriceMinor) }}</p>
+          <p>Invoice total LKR {{ formatLkrForDisplay(sale.invoice.sellingPriceMinor) }}</p>
           <a :href="`/api/sales/${sale.id}/invoice?version=${sale.invoice.version}&format=pdf`" download class="mt-2 inline-block text-primary underline">Download latest internal preview</a>
           <div v-if="sale.invoice.version > 1" class="mt-4 space-y-2 border-t border-default pt-4">
             <UFormField label="Earlier invoice version" :help="`Enter a version from 1 to ${sale.invoice.version - 1}.`">
@@ -396,11 +396,11 @@ async function finalizeCancellation() {
         <template v-if="sale.canRequestPriceRevision" #footer>
           <div class="space-y-2">
             <p v-if="sale.latestPriceRevisionRequest">
-              Latest proposed price LKR {{ formatLkrMinorUnits(sale.latestPriceRevisionRequest.sellingPriceMinor) }}
+              Latest proposed price LKR {{ formatLkrForDisplay(sale.latestPriceRevisionRequest.sellingPriceMinor) }}
               · {{ dateFormatter.format(sale.latestPriceRevisionRequest.requestedAt) }} (Sri Lanka time)
             </p>
             <p v-if="sale.latestPriceRevisionRequest && !sale.latestPriceRevisionRequest.decision">
-              Proposed down payment LKR {{ formatLkrMinorUnits(sale.latestPriceRevisionRequest.downPaymentMinor) }}
+              Proposed down payment LKR {{ formatLkrForDisplay(sale.latestPriceRevisionRequest.downPaymentMinor) }}
               · Final payer {{ settlementLabels[sale.latestPriceRevisionRequest.finalSettlementSource] }}
             </p>
             <p v-if="sale.latestPriceRevisionRequest?.decision === 'reject'" class="whitespace-pre-wrap break-words">Rejected · {{ sale.latestPriceRevisionRequest.decisionReason }}</p>
@@ -480,8 +480,8 @@ async function finalizeCancellation() {
       />
       <UCard v-if="sale.importReference && (!sale.paymentTargets || sale.canTransferImportPayments)">
         <template #header><h2 class="font-semibold">Import payment transfers</h2></template>
-        <p>Advance transferred LKR {{ formatLkrMinorUnits(sale.transferredAdvanceMinor) }} of LKR {{ formatLkrMinorUnits(sale.advanceMinor) }} required.</p>
-        <p v-if="sale.status === 'draft'">Down payment transferred LKR {{ formatLkrMinorUnits(sale.transferredDownPaymentMinor) }} of LKR {{ formatLkrMinorUnits(sale.downPaymentMinor) }} agreed.</p>
+        <p>Advance transferred LKR {{ formatLkrForDisplay(sale.transferredAdvanceMinor) }} of LKR {{ formatLkrForDisplay(sale.advanceMinor) }} required.</p>
+        <p v-if="sale.status === 'draft'">Down payment transferred LKR {{ formatLkrForDisplay(sale.transferredDownPaymentMinor) }} of LKR {{ formatLkrForDisplay(sale.downPaymentMinor) }} agreed.</p>
         <UButton v-if="sale.canTransferImportPayments && !transferOpen" class="mt-3" variant="outline" :disabled="draftFormOpen || saving || reloadRequired || priceRevisionOpen || revisionEvidenceOpen || !!revisionDecision" @click="transferOpen = true">
           Select verified payments
         </UButton>

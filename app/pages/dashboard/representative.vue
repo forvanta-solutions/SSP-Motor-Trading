@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatLkrMinorUnits } from '../../../shared/money/lkr'
+import { formatLkrForDisplay } from '../../../shared/money/lkr'
 import { dashboardPeriodOptions } from '../../../shared/validation/dashboard-period'
 
 definePageMeta({ layout: 'account', roles: ['representative'] })
@@ -31,7 +31,7 @@ const { data, status, refresh } = await useFetch<RepresentativeDashboard>('/api/
         <USelect v-model="period" :items="dashboardPeriodOptions" class="w-full" />
       </UFormField>
     </div>
-    <p v-if="status === 'pending'" role="status">Loading your summary…</p>
+    <SspWheelLoader v-if="status === 'pending'" inline label="Loading your summary…" />
     <div v-else-if="status === 'error'" role="alert" class="space-y-3">
       <p>Your summary is unavailable. Check your session and try again.</p>
       <UButton variant="outline" @click="refresh()">Retry</UButton>
@@ -44,7 +44,7 @@ const { data, status, refresh } = await useFetch<RepresentativeDashboard>('/api/
           <UCard><p class="text-sm text-muted">Completed handovers</p><p class="mt-2 text-3xl font-semibold tabular-nums text-primary">{{ data.completedHandovers }}</p></UCard>
           <UCard>
             <p class="text-sm text-muted">Corrected earned commission</p>
-            <p class="mt-2 text-2xl font-semibold tabular-nums text-primary">LKR {{ formatLkrMinorUnits(BigInt(data.correctedEarnedCommissionMinor)) }}</p>
+            <p class="mt-2 text-2xl font-semibold tabular-nums text-primary">LKR {{ formatLkrForDisplay(BigInt(data.correctedEarnedCommissionMinor)) }}</p>
           </UCard>
           <UCard><p class="text-sm text-muted">Leaderboard rank</p><p class="mt-2 text-3xl font-semibold tabular-nums text-primary">{{ data.leaderboardRank ?? '—' }}</p></UCard>
         </div>

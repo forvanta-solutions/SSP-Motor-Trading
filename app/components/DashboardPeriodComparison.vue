@@ -17,14 +17,14 @@ const previousWidth = computed(() => `${props.previous / scale.value * 100}%`)
     <div class="space-y-5">
       <div class="space-y-1">
         <p class="text-sm">Last {{ periodDays }} days: <strong>{{ current }}</strong></p>
-        <div class="h-3 rounded-full bg-[#e9ece5]" aria-hidden="true">
-          <div class="h-3 rounded-full bg-[#3f6d59]" :style="{ width: currentWidth }" />
+        <div class="h-3 rounded-full bg-ssp-line" aria-hidden="true">
+          <div class="h-3 rounded-full bg-primary" :style="{ width: currentWidth }" />
         </div>
       </div>
       <div class="space-y-1">
         <p class="text-sm">Previous {{ periodDays }} days: <strong>{{ previous }}</strong></p>
-        <div class="h-3 rounded-full bg-[#e9ece5]" aria-hidden="true">
-          <div class="h-3 rounded-full bg-[#a9b8a3]" :style="{ width: previousWidth }" />
+        <div class="h-3 rounded-full bg-ssp-line" aria-hidden="true">
+          <div class="h-3 rounded-full bg-ssp-ink/35" :style="{ width: previousWidth }" />
         </div>
       </div>
     </div>

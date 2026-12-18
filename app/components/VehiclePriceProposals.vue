@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatLkrMinorUnits } from '../../shared/money/lkr'
+import { formatLkrForDisplay } from '../../shared/money/lkr'
 import { vehiclePriceSchema } from '../../shared/validation/vehicle-price'
 
 const props = defineProps<{ vehicleId: string, version: number, canDecide: boolean }>()
@@ -85,12 +85,12 @@ async function saveDecision() {
         </UFormField>
         <UButton type="submit" :disabled="busy || !!decisionDraft">Submit proposal</UButton>
       </form>
-      <p v-if="status === 'idle' || status === 'pending'" role="status">Loading proposals…</p>
+      <SspWheelLoader v-if="status === 'idle' || status === 'pending'" inline label="Loading proposals…" />
       <p v-else-if="status === 'error'" role="alert">Could not load proposals.</p>
       <p v-else-if="!data?.proposals.length">No proposals on this page.</p>
       <ul v-else class="divide-y divide-default">
         <li v-for="proposal in data.proposals" :key="proposal.id" class="space-y-2 py-3">
-          <p class="font-medium">LKR {{ formatLkrMinorUnits(proposal.amountMinor) }} · <span class="capitalize">{{ proposal.status }}</span></p>
+          <p class="font-medium">LKR {{ formatLkrForDisplay(proposal.amountMinor) }} · <span class="capitalize">{{ proposal.status }}</span></p>
           <p class="text-sm">Proposed by {{ proposal.proposerName }}</p>
           <p class="whitespace-pre-wrap break-words">{{ proposal.reason }}</p>
           <p v-if="proposal.decisionReason" class="text-sm">Decision reason {{ proposal.decisionReason }}</p>

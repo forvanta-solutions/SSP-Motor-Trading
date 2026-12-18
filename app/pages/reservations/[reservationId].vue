@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { defaultDownPaymentLkr, formatLkrMinorUnits } from '../../../shared/money/lkr'
+import { defaultDownPaymentLkr, formatLkrForDisplay } from '../../../shared/money/lkr'
 import { businessTimeZone } from '../../../shared/time/colombo'
 import { extendReservationSchema } from '../../../shared/validation/reservation'
 import { convertReservationToSaleSchema } from '../../../shared/validation/sale'
@@ -198,7 +198,7 @@ const formatter = new Intl.DateTimeFormat('en-GB', {
       <template #header>
         <h1 class="text-xl font-semibold">Reservation details</h1>
       </template>
-      <p v-if="status === 'idle' || status === 'pending'" role="status">Loading reservation…</p>
+      <SspWheelLoader v-if="status === 'idle' || status === 'pending'" inline label="Loading reservation…" />
       <p v-else-if="error" role="alert">
         {{ error.statusCode === 404 ? 'Reservation not found.' : 'Reservation details are unavailable. Check your session and permissions.' }}
       </p>
@@ -245,7 +245,7 @@ const formatter = new Intl.DateTimeFormat('en-GB', {
     <UCard v-if="conversion">
       <template #header><h2 class="text-lg font-semibold">Convert to sale draft</h2></template>
       <form class="space-y-4" @submit.prevent="saveConversion">
-        <p>Latest approved selling price LKR {{ formatLkrMinorUnits(conversion.priceMinor) }}</p>
+        <p>Latest approved selling price LKR {{ formatLkrForDisplay(conversion.priceMinor) }}</p>
         <fieldset class="space-y-4" :disabled="saving">
           <UFormField label="Down payment (LKR)" required>
             <UInput v-model="conversion.downPayment" inputmode="decimal" :maxlength="17" required />

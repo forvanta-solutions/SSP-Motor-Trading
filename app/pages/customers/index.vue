@@ -63,7 +63,7 @@ function clearSearch() {
     <UFormField label="Status">
       <USelect v-model="statusFilter" :items="statusOptions" :disabled="status === 'pending'" />
     </UFormField>
-    <p v-if="status === 'pending' || status === 'idle'" role="status">Loading customers…</p>
+    <SspWheelLoader v-if="status === 'pending' || status === 'idle'" inline label="Loading customers…" />
     <p v-else-if="status === 'error'" role="alert">Customers could not be loaded. Check your session and permissions.</p>
     <template v-else-if="results">
       <p v-if="!results.customers.length" role="status">{{ searchTerm ? 'No customers match your search.' : 'No customers with this status on this page.' }}</p>

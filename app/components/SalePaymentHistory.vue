@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatLkrMinorUnits } from '../../shared/money/lkr'
+import { formatLkrMinorUnits, formatLkrForDisplay } from '../../shared/money/lkr'
 import { formatColomboDateInput } from '../../shared/time/colombo'
 import type { SalePaymentHistoryPage, SalePaymentHistoryRow } from '../../shared/types/sale-payment-history'
 import { decideSalePaymentSchema } from '../../shared/validation/sale-payment'
@@ -115,7 +115,7 @@ function reloadSale() {
       />
       <UButton v-else variant="outline" :disabled="!!review || deciding || !!paymentPanel" @click="recording = true">Record payment</UButton>
     </div>
-    <p v-if="status === 'idle' || status === 'pending'" role="status">Loading payment history…</p>
+    <SspWheelLoader v-if="status === 'idle' || status === 'pending'" inline label="Loading payment history…" />
     <div v-else-if="error" class="space-y-2">
       <p role="alert">Payment history could not be loaded.</p>
       <UButton variant="outline" @click="refresh()">Try again</UButton>
@@ -132,7 +132,7 @@ function reloadSale() {
             <a v-if="payment.hasEvidence" :href="`/api/sales/${saleId}/payments/${payment.id}/evidence`" download class="text-sm text-primary underline">Download payment evidence</a>
           </div>
           <div class="space-y-1">
-            <p>LKR {{ formatLkrMinorUnits(payment.amountMinor) }}</p>
+            <p>LKR {{ formatLkrForDisplay(payment.amountMinor) }}</p>
             <UBadge :color="statusColors[payment.status]" variant="subtle" class="capitalize">{{ payment.status }}</UBadge>
             <div v-if="payment.canDecide" class="flex flex-wrap gap-2">
               <UButton v-if="canVerify" type="button" variant="outline" :disabled="recording || !!review || deciding || !!paymentPanel" @click="openReview(payment, 'verify')">Verify</UButton>

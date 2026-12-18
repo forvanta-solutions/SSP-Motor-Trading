@@ -83,7 +83,7 @@ async function onRegistered() {
     <UFormField label="Sort by">
       <USelect v-model="sort" :items="sortOptions" :disabled="status === 'pending'" />
     </UFormField>
-    <p v-if="status === 'pending' || status === 'idle'" role="status">Loading vehicles…</p>
+    <SspWheelLoader v-if="status === 'pending' || status === 'idle'" inline label="Loading vehicles…" />
     <p v-else-if="status === 'error'" role="alert">Vehicle inventory is unavailable. Check your session and permissions.</p>
     <template v-else-if="data">
       <div v-if="data.vehicles.length" class="overflow-x-auto">

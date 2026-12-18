@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatLkrMinorUnits } from '../../../shared/money/lkr'
+import { formatLkrForDisplay } from '../../../shared/money/lkr'
 
 definePageMeta({ layout: 'account' })
 useSeoMeta({ title: 'Representative leaderboard', robots: 'noindex, nofollow' })
@@ -15,7 +15,7 @@ const { data, status, refresh } = await useFetch('/api/commissions/leaderboard',
       <h1 class="text-2xl font-semibold">Representative leaderboard</h1>
       <p class="text-sm text-muted">All-time earned commission after CEO-authorized corrections.</p>
     </div>
-    <p v-if="status === 'pending'" role="status">Loading leaderboard…</p>
+    <SspWheelLoader v-if="status === 'pending'" inline label="Loading leaderboard…" />
     <p v-else-if="status === 'error'" role="alert">
       Leaderboard could not be loaded. <UButton variant="link" @click="refresh()">Retry</UButton>
     </p>
@@ -24,7 +24,7 @@ const { data, status, refresh } = await useFetch('/api/commissions/leaderboard',
       <ol v-else class="divide-y divide-default">
         <li v-for="leader in data.leaders" :key="leader.rank" class="flex flex-wrap justify-between gap-2 py-3">
           <span>{{ leader.rank }}. {{ leader.name }}</span>
-          <span>LKR {{ formatLkrMinorUnits(BigInt(leader.amountMinor)) }}</span>
+          <span>LKR {{ formatLkrForDisplay(BigInt(leader.amountMinor)) }}</span>
         </li>
       </ol>
       <div class="mt-4 flex gap-2">

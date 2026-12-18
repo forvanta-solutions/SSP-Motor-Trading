@@ -3,13 +3,15 @@ const props = withDefaults(defineProps<{
   label?: string
   size?: 'sm' | 'md' | 'lg'
   showWordmark?: boolean
-}>(), { label: 'Loading…', size: 'md', showWordmark: false })
+  /** A small wheel beside the label, for loading states inside a page. */
+  inline?: boolean
+}>(), { label: 'Loading…', size: 'md', showWordmark: false, inline: false })
 
-const pixels = computed(() => ({ sm: 22, md: 56, lg: 96 })[props.size])
+const pixels = computed(() => props.inline ? 20 : ({ sm: 22, md: 56, lg: 96 })[props.size])
 </script>
 
 <template>
-  <div role="status" aria-live="polite" class="flex flex-col items-center justify-center gap-3 text-ssp-muted">
+  <div role="status" aria-live="polite" class="flex text-ssp-muted" :class="inline ? 'flex-row items-center gap-2.5 py-2' : 'flex-col items-center justify-center gap-3'">
     <span class="relative block" :style="{ width: `${pixels}px`, height: `${pixels}px` }">
       <svg aria-hidden="true" viewBox="0 0 96 96" class="absolute inset-0 size-full">
         <circle cx="48" cy="48" r="40" fill="none" stroke="#121417" stroke-width="10" />
@@ -25,6 +27,6 @@ const pixels = computed(() => ({ sm: 22, md: 56, lg: 96 })[props.size])
       </svg>
     </span>
     <span v-if="showWordmark" class="font-display text-[28px] font-black tracking-[-0.04em] text-ssp-ink italic">SSP</span>
-    <span :class="size === 'sm' ? 'sr-only' : 'text-[15px]'">{{ label }}</span>
+    <span :class="size === 'sm' && !inline ? 'sr-only' : 'text-[15px]'">{{ label }}</span>
   </div>
 </template>

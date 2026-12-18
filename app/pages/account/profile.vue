@@ -83,7 +83,7 @@ async function submitPasswordChange() {
       <template #header>
         <h1 class="text-xl font-semibold">My profile</h1>
       </template>
-      <p v-if="status === 'pending' || status === 'idle'" role="status">Loading profile…</p>
+      <SspWheelLoader v-if="status === 'pending' || status === 'idle'" inline label="Loading profile…" />
       <dl v-else-if="profile" class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-3 break-words">
         <dt>Name</dt>
         <dd class="min-w-0">{{ profile.name }}</dd>

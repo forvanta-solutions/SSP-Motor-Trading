@@ -60,7 +60,7 @@ onUnmounted(() => { if (timer) clearInterval(timer) })
   <UContainer class="space-y-5 py-8">
     <h1 class="text-2xl font-semibold">Notifications</h1>
     <p class="text-sm text-muted">Updates refresh every minute while this page is active.</p>
-    <p v-if="status === 'pending'" role="status">Loading notifications…</p>
+    <SspWheelLoader v-if="status === 'pending'" inline label="Loading notifications…" />
     <div v-else-if="status === 'error'" role="alert">
       Notifications unavailable. <UButton variant="link" @click="refresh()">Retry</UButton>
     </div>

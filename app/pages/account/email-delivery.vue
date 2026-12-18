@@ -149,7 +149,7 @@ async function authorizeRetry() {
     <UFormField label="Delivery status" class="max-w-48">
       <USelect v-model="filter" :items="options" />
     </UFormField>
-    <p v-if="status === 'pending'" role="status">Loading delivery attempts…</p>
+    <SspWheelLoader v-if="status === 'pending'" inline label="Loading delivery attempts…" />
     <div v-else-if="status === 'error'" role="alert">
       Delivery status unavailable. <UButton variant="link" @click="refresh()">Retry</UButton>
     </div>
@@ -200,7 +200,7 @@ async function authorizeRetry() {
     <UFormField label="Invitation delivery status" class="max-w-48">
       <USelect v-model="invitationFilter" :items="options" />
     </UFormField>
-    <p v-if="invitationStatus === 'pending'" role="status">Loading invitation attempts…</p>
+    <SspWheelLoader v-if="invitationStatus === 'pending'" inline label="Loading invitation attempts…" />
     <div v-else-if="invitationStatus === 'error'" role="alert">
       Invitation delivery status unavailable. <UButton variant="link" @click="refreshInvitations()">Retry</UButton>
     </div>
@@ -250,7 +250,7 @@ async function authorizeRetry() {
     <UFormField label="Reset email delivery status" class="max-w-48">
       <USelect v-model="resetFilter" :items="options" />
     </UFormField>
-    <p v-if="resetStatus === 'pending'" role="status">Loading reset attempts…</p>
+    <SspWheelLoader v-if="resetStatus === 'pending'" inline label="Loading reset attempts…" />
     <div v-else-if="resetStatus === 'error'" role="alert">
       Reset delivery status unavailable. <UButton variant="link" @click="refreshResets()">Retry</UButton>
     </div>

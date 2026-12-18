@@ -84,7 +84,7 @@ async function submit() {
       <h2 class="text-lg font-semibold">Record purchase for {{ reference }}</h2>
     </template>
     <p class="mb-4 whitespace-pre-wrap break-words">{{ vehicleRequirements }}</p>
-    <p v-if="branchStatus === 'idle' || branchStatus === 'pending'" role="status">Loading branches…</p>
+    <SspWheelLoader v-if="branchStatus === 'idle' || branchStatus === 'pending'" inline label="Loading branches…" />
     <div v-else-if="branchStatus === 'error'" class="space-y-2">
       <p role="alert">Branches could not be loaded.</p>
       <UButton variant="outline" @click="reloadBranches()">Try again</UButton>

@@ -23,7 +23,7 @@ const { data: customer, status, error, refresh } = await useAsyncData('internal-
       <template #header>
         <h1 class="text-xl font-semibold">Customer details</h1>
       </template>
-      <p v-if="status === 'idle' || status === 'pending'" role="status">Loading customer…</p>
+      <SspWheelLoader v-if="status === 'idle' || status === 'pending'" inline label="Loading customer…" />
       <p v-else-if="error" role="alert">
         {{ error.statusCode === 404 ? 'Customer not found.' : 'Customer details are unavailable. Check your session and permissions.' }}
       </p>

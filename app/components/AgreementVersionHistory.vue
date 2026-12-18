@@ -13,7 +13,7 @@ const { data, status, refresh } = await useFetch<{
 <template>
   <div class="space-y-2">
     <h3 class="font-medium">Signed agreement history</h3>
-    <p v-if="status === 'pending'" role="status">Loading agreement versions…</p>
+    <SspWheelLoader v-if="status === 'pending'" inline label="Loading agreement versions…" />
     <p v-else-if="status === 'error'" role="alert">
       Agreement history could not be loaded. <UButton variant="link" @click="refresh()">Retry</UButton>
     </p>

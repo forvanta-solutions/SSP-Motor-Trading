@@ -41,7 +41,7 @@ const activityCards = computed(() => data.value ? [
         <USelect v-model="period" :items="dashboardPeriodOptions" class="w-full" />
       </UFormField>
     </div>
-    <p v-if="status === 'pending'" role="status">Loading Staff summary…</p>
+    <SspWheelLoader v-if="status === 'pending'" inline label="Loading Staff summary…" />
     <div v-else-if="status === 'error'" role="alert" class="space-y-3">
       <p>Staff summary unavailable. Check your session and try again.</p>
       <UButton variant="outline" @click="refresh()">Retry</UButton>

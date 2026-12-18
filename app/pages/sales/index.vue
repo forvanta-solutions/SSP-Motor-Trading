@@ -60,7 +60,7 @@ const expiryFormatter = new Intl.DateTimeFormat('en-GB', {
     <UFormField v-if="data && !error" label="Sale status">
       <USelect v-model="statusFilter" :items="statusOptions" :disabled="status === 'pending'" />
     </UFormField>
-    <p v-if="status === 'idle' || status === 'pending'" role="status">Loading sales…</p>
+    <SspWheelLoader v-if="status === 'idle' || status === 'pending'" inline label="Loading sales…" />
     <div v-else-if="error" class="space-y-3">
       <p role="alert">Sales could not be loaded. Check your session and permissions.</p>
       <UButton v-if="error.statusCode === 401" to="/sign-in">Sign in</UButton>

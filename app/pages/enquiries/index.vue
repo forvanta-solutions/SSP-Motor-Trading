@@ -70,7 +70,7 @@ async function showNewestEnquiry() {
         <USelect v-model="channelFilter" :items="channelOptions" :disabled="status === 'pending'" />
       </UFormField>
     </div>
-    <p v-if="status === 'idle' || status === 'pending'" role="status">Loading enquiries…</p>
+    <SspWheelLoader v-if="status === 'idle' || status === 'pending'" inline label="Loading enquiries…" />
     <div v-else-if="error" class="space-y-3">
       <p role="alert">Enquiries could not be loaded. Check your session and permissions.</p>
       <UButton v-if="error.statusCode === 401" to="/sign-in">Sign in</UButton>

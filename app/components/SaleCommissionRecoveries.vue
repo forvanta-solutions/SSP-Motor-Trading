@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatLkrMinorUnits, parseLkrMinorUnits } from '../../shared/money/lkr'
+import { parseLkrMinorUnits, formatLkrForDisplay } from '../../shared/money/lkr'
 
 const props = defineProps<{ saleId: string, payoutId: string, payoutAmountMinor: number, status: string }>()
 const { data: session } = useNuxtData<{ role: string }>('account-layout-session')
@@ -48,9 +48,9 @@ async function authorize() {
 
 <template>
   <section class="space-y-2 pl-3">
-    <p v-if="data">CEO-authorized recovery: LKR {{ formatLkrMinorUnits(total) }} · Remaining eligible: LKR {{ formatLkrMinorUnits(remaining) }}</p>
+    <p v-if="data">CEO-authorized recovery: LKR {{ formatLkrForDisplay(total) }} · Remaining eligible: LKR {{ formatLkrForDisplay(remaining) }}</p>
     <div v-for="row in data?.recoveries ?? []" :key="row.id" class="text-sm">
-      LKR {{ formatLkrMinorUnits(row.amountMinor) }} · {{ row.reason }}
+      LKR {{ formatLkrForDisplay(row.amountMinor) }} · {{ row.reason }}
       <UButton
         :to="`/api/sales/${saleId}/commission/payouts/${payoutId}/recoveries/${row.id}/evidence`"
         target="_blank" variant="link">View evidence</UButton>

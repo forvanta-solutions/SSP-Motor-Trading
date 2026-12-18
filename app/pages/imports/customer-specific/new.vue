@@ -118,7 +118,7 @@ async function submit() {
       <p v-if="status === 'idle' || status === 'pending'" role="status">Checking access…</p>
       <p v-else-if="!canCreate" role="alert">Sign in with a CEO or Staff account to create imports.</p>
       <p v-else-if="sourceError" role="alert">{{ sourceError }}</p>
-      <p v-else-if="!sourceReady" role="status">Loading import request…</p>
+      <SspWheelLoader v-else-if="!sourceReady" inline label="Loading import request…" />
       <p v-else-if="reference" role="status">Import draft created as <strong>{{ reference }}</strong>.</p>
       <div v-else class="space-y-5">
         <fieldset :disabled="saving">

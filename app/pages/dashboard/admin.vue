@@ -38,7 +38,7 @@ const cards = computed(() => data.value ? [
     <UFormField label="Comparison period" class="w-full sm:w-44">
       <USelect v-model="period" :items="dashboardPeriodOptions" class="w-full" />
     </UFormField>
-    <p v-if="status === 'pending'" role="status">Loading technical summary…</p>
+    <SspWheelLoader v-if="status === 'pending'" inline label="Loading technical summary…" />
     <div v-else-if="status === 'error'" role="alert" class="space-y-3">
       <p>Technical summary unavailable. Check your session and try again.</p>
       <UButton variant="outline" @click="refresh()">Retry</UButton>

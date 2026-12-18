@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatLkrMinorUnits } from '../../shared/money/lkr'
+import { formatLkrMinorUnits, formatLkrForDisplay } from '../../shared/money/lkr'
 import { formatColomboDateInput } from '../../shared/time/colombo'
 import { authorizePaymentRefundSchema } from '../../shared/validation/payment-refund'
 
@@ -86,7 +86,7 @@ async function actionSaved(result: string, affectsBalance: boolean) {
       <UButton type="button" variant="ghost" :disabled="saving || !!activeAction" @click="canLeave() && emit('close')">Close refunds</UButton>
     </div>
     <p v-if="message" role="status">{{ message }}</p>
-    <p v-if="status === 'idle' || status === 'pending'" role="status">Loading refunds…</p>
+    <SspWheelLoader v-if="status === 'idle' || status === 'pending'" inline label="Loading refunds…" />
     <div v-else-if="error" class="space-y-2">
       <p role="alert">Refund history could not be loaded.</p>
       <UButton type="button" variant="outline" @click="reloadHistory">Try again</UButton>
@@ -95,7 +95,7 @@ async function actionSaved(result: string, affectsBalance: boolean) {
       <p v-if="!data.refunds.length">No refunds on this page.</p>
       <ul v-else class="divide-y divide-default">
         <li v-for="refund in data.refunds" :key="refund.id" class="py-2">
-          <p class="font-medium">{{ refund.reference }} · LKR {{ formatLkrMinorUnits(refund.amountMinor) }}</p>
+          <p class="font-medium">{{ refund.reference }} · LKR {{ formatLkrForDisplay(refund.amountMinor) }}</p>
           <p>{{ refund.decision ? decisionLabels[refund.decision] : refund.executedAt !== null ? 'Executed, pending verification' : 'Authorized' }} · {{ formatColomboDateInput(refund.authorizedAt) }}</p>
           <p class="whitespace-pre-wrap break-words">{{ refund.reason }}</p>
           <p v-if="refund.decisionReason" class="whitespace-pre-wrap break-words">{{ refund.decisionReason }}</p>

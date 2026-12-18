@@ -48,7 +48,7 @@ async function save() {
   <UCard>
     <template #header><h2 class="font-semibold">Representative assignment</h2></template>
     <p v-if="!hasCommissionPolicy" role="status">A CEO-created policy effective on the original confirmation date is required before assignment.</p>
-    <p v-if="status === 'pending'" role="status">Loading Representatives…</p>
+    <SspWheelLoader v-if="status === 'pending'" inline label="Loading Representatives…" />
     <p v-else-if="status === 'error'" role="alert">Representatives could not be loaded.</p>
     <form v-else class="space-y-3" @submit.prevent="save">
       <UFormField label="Representative" required>

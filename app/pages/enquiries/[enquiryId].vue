@@ -30,7 +30,7 @@ const formatter = new Intl.DateTimeFormat('en-GB', {
       <template #header>
         <h1 class="text-xl font-semibold">Enquiry details</h1>
       </template>
-      <p v-if="status === 'idle' || status === 'pending'" role="status">Loading enquiry…</p>
+      <SspWheelLoader v-if="status === 'idle' || status === 'pending'" inline label="Loading enquiry…" />
       <p v-else-if="error" role="alert">
         {{ error.statusCode === 404 ? 'Enquiry not found.' : 'Enquiry details are unavailable. Check your session and permissions.' }}
       </p>

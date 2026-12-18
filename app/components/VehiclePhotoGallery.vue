@@ -48,7 +48,7 @@ async function uploadPhoto(event: Event) {
       <h2 class="text-lg font-semibold">Vehicle photos</h2>
     </template>
     <div class="space-y-4">
-      <p v-if="status === 'pending' || status === 'idle'" role="status">Loading photos…</p>
+      <SspWheelLoader v-if="status === 'pending' || status === 'idle'" inline label="Loading photos…" />
       <p v-else-if="status === 'error'" role="alert">Could not load vehicle photos.</p>
       <p v-else-if="!photos?.length">No vehicle photos yet.</p>
       <ul v-else class="grid grid-cols-2 gap-3 sm:grid-cols-3">

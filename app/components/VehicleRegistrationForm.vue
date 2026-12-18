@@ -76,7 +76,7 @@ function cancel() {
       <UButton v-if="inDialog" color="neutral" variant="outline" @click="emit('close')">Close</UButton>
       <UButton v-else to="/inventory/vehicles" color="neutral" variant="outline">View inventory</UButton>
     </div>
-    <p v-else-if="status === 'pending' || status === 'idle'" role="status">Loading branches…</p>
+    <SspWheelLoader v-else-if="status === 'pending' || status === 'idle'" inline label="Loading branches…" />
     <p v-else-if="status === 'error'" role="alert">Unable to load branches. Sign in with an authorized account.</p>
     <p v-else-if="!branchOptions.length" role="status">A branch must be configured before registering vehicles.</p>
     <form v-else class="space-y-4" @submit.prevent="submit">

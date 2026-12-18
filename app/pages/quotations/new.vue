@@ -144,7 +144,7 @@ async function submit() {
         <template v-if="savedRevision">Draft revision {{ savedRevision }} created for <strong>{{ reference }}</strong>.</template>
         <template v-else>Quotation draft created as <strong>{{ reference }}</strong>.</template>
       </p>
-      <p v-else-if="revisionId && (originalStatus === 'idle' || originalStatus === 'pending')" role="status">Loading quotation…</p>
+      <SspWheelLoader v-else-if="revisionId && (originalStatus === 'idle' || originalStatus === 'pending')" inline label="Loading quotation…" />
       <p v-else-if="revisionId && !baseQuote" role="alert">Could not load the quotation to revise.</p>
       <div v-else class="space-y-5">
         <div v-if="baseQuote" class="space-y-1">

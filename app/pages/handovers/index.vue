@@ -21,7 +21,7 @@ function applySearch() {
       <UInput v-model="searchInput" aria-label="Search handovers" placeholder="Sale, vehicle or customer" />
       <UButton type="submit">Search</UButton>
     </form>
-    <p v-if="status === 'pending'" role="status">Loading handovers…</p>
+    <SspWheelLoader v-if="status === 'pending'" inline label="Loading handovers…" />
     <p v-else-if="error" role="alert">Handovers could not be loaded. <UButton variant="link" @click="refresh()">Retry</UButton></p>
     <p v-else-if="!data?.handovers.length" role="status">No matching handovers.</p>
     <ul v-else class="space-y-3">

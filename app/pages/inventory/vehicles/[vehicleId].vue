@@ -269,7 +269,7 @@ async function cancelEdit() {
       <template #header>
         <h1 class="text-xl font-semibold">Vehicle details</h1>
       </template>
-      <p v-if="status === 'pending' || status === 'idle'" role="status">Loading vehicle…</p>
+      <SspWheelLoader v-if="status === 'pending' || status === 'idle'" inline label="Loading vehicle…" />
       <p v-else-if="error" role="alert">
         {{ error.statusCode === 404 ? 'Vehicle not found.' : 'Vehicle details are unavailable. Check your session and permissions.' }}
       </p>
